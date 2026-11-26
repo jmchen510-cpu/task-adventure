@@ -18,10 +18,30 @@
       padding: 0;
       overflow: hidden;
       font-family: 'Noto Sans TC', sans-serif;
-      background-color: #0f172a;
+      background-color: #020617;
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
     .font-game {
       font-family: 'Fredoka', 'Noto Sans TC', sans-serif;
+    }
+    /* 電腦與平板使用 16:9 寬螢幕比例框，手機直向自動切換成 9:16 比例框，且完整塞進單一畫面免滾輪 */
+    #appViewportFrame {
+      position: relative;
+      width: min(100vw, calc(100dvh * 16 / 9));
+      height: min(100dvh, calc(100vw * 9 / 16));
+      overflow: hidden;
+      background-color: #064e3b;
+      box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.35), 0 25px 60px rgba(0, 0, 0, 0.85);
+    }
+    @media (max-width: 767px) and (orientation: portrait) {
+      #appViewportFrame {
+        width: min(100vw, calc(100dvh * 9 / 16));
+        height: min(100dvh, calc(100vw * 16 / 9));
+      }
     }
     canvas {
       display: block;
@@ -79,434 +99,435 @@
     }
   </style>
 </head>
-<body class="w-screen h-screen relative overflow-hidden bg-emerald-950">
+<body class="w-screen h-[100dvh] relative overflow-hidden bg-slate-950 flex items-center justify-center">
+
+  <!-- 自適應比例主舞台容器：電腦/平板 16:9 · 手機直屏 9:16（單屏免滾輪） -->
+  <div id="appViewportFrame" class="rounded-none sm:rounded-2xl">
 
   <!-- Fullscreen 2D RPG Game World Canvas -->
   <canvas id="gameCanvas"></canvas>
 
   <!-- Big Flash Overlay for Desktop PC Key Unlock -->
-  <div id="pcFlashOverlay" class="fixed inset-0 z-50 bg-white pointer-events-none hidden"></div>
+  <div id="pcFlashOverlay" class="absolute inset-0 z-50 bg-white pointer-events-none hidden"></div>
 
-  <!-- ==================== 0. 家庭房間、帳號與角色命名登入畫面 ==================== -->
-  <div id="loginOverlay" class="fixed inset-0 z-50 bg-gradient-to-br from-slate-950 via-indigo-950 to-emerald-950 flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-    <div class="bg-slate-900/95 border-4 border-amber-400 rounded-3xl max-w-xl w-full p-5 sm:p-6 text-white shadow-2xl space-y-4">
-      <div class="text-center space-y-1">
-        <div class="inline-flex items-center gap-1.5 bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs sm:text-sm font-black px-3.5 py-1 rounded-full">
-          <span>🌐 多人同屏大世界</span>
-          <span>·</span>
-          <span>⌨️ 支援全鍵盤操作</span>
+  <!-- ==================== 0. 家庭房間、帳號與角色命名登入畫面（單屏免滾輪緊湊版） ==================== -->
+  <div id="loginOverlay" class="absolute inset-0 z-50 bg-gradient-to-br from-slate-950 via-indigo-950 to-emerald-950 flex items-center justify-center p-2 sm:p-3 overflow-hidden">
+    <div class="bg-slate-900/95 border-2 sm:border-4 border-amber-400 rounded-2xl sm:rounded-3xl max-w-4xl w-full max-h-full p-2.5 sm:p-4 text-white shadow-2xl flex flex-col justify-between gap-1.5 sm:gap-2.5 overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-1 border-b border-slate-800 pb-1.5 shrink-0">
+        <div class="flex items-center gap-2">
+          <h1 class="font-black text-base sm:text-xl text-amber-300 tracking-wide">🏰 冒險者日常小鎮</h1>
+          <span id="viewportRatioBadge" class="text-[10px] sm:text-xs font-black px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/40">🖥️ 16:9 寬屏模式</span>
         </div>
-        <h1 class="font-black text-2xl sm:text-3xl text-amber-300 tracking-wide pt-1">🏰 冒險者日常小鎮</h1>
-        <p class="text-xs sm:text-sm text-slate-300">輸入家庭房間代碼、選擇帳號並幫自己取一個響亮的冒險名字！</p>
+        <span id="cloudStatusBadge" class="text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">● 連線準備就緒</span>
       </div>
 
-      <!-- STEP 1: 家庭房間代碼 -->
-      <div class="bg-slate-800/90 border border-slate-700 rounded-2xl p-4 space-y-2">
-        <div class="flex items-center justify-between">
-          <label class="text-xs sm:text-sm font-black text-amber-300">STEP 1 · 家庭房間代碼 (Family Room ID)</label>
-          <span id="cloudStatusBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">● 連線準備就緒</span>
-        </div>
-        <div class="flex gap-2">
-          <input id="roomCodeInput" type="text" maxlength="16" placeholder="輸入家庭代碼 (例: HAPPY888)" class="flex-1 bg-slate-950 border-2 border-slate-600 focus:border-amber-400 rounded-xl px-3.5 py-2.5 font-game font-bold text-base sm:text-lg text-amber-300 uppercase outline-none" />
-          <button onclick="generateRandomRoom()" class="rpg-btn bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs sm:text-sm px-3.5 py-2 rounded-xl border-b-4 border-slate-900 cursor-pointer shrink-0">
-            🎲 隨機代碼
-          </button>
-        </div>
-      </div>
-
-      <!-- STEP 2: 選擇角色帳號 -->
-      <div class="space-y-2">
-        <label class="text-xs sm:text-sm font-black text-amber-300 block">STEP 2 · 選擇身份（所有小朋友都從同一個入口加入！）</label>
-        <div class="grid grid-cols-2 gap-3">
-          <button onclick="selectLoginRole('kid')" id="roleCard-kid" class="role-card border-2 border-amber-400 bg-sky-950/60 hover:bg-sky-900/70 rounded-2xl p-3 text-center transition cursor-pointer ring-2 ring-amber-400">
-            <div class="text-3xl mb-1">🧒👧</div>
-            <div class="font-black text-sm sm:text-base text-sky-300">小朋友冒險者加入</div>
-            <div class="text-xs text-slate-300 mt-0.5">取名字 · 選20種外觀 · 選職業</div>
-          </button>
-          <button onclick="selectLoginRole('parent')" id="roleCard-parent" class="role-card border-2 border-slate-700 bg-slate-800/70 hover:bg-amber-950/50 rounded-2xl p-3 text-center transition cursor-pointer">
-            <div class="text-3xl mb-1">🤴</div>
-            <div class="font-black text-sm sm:text-base text-amber-300">國王管理員登入</div>
-            <div class="text-xs text-slate-300 mt-0.5">無限金幣 · 任務與審核管理</div>
-          </button>
-        </div>
-      </div>
-
-      <!-- STEP 3: 小朋友專屬三步驟（1.取名字 → 2.選20種外觀 → 3.選職業） -->
-      <div id="kidSetupStepsBox" class="space-y-3">
-        <!-- 3-1 取名字（含快速選擇已有角色，避免打錯字重複創角） -->
-        <div class="bg-slate-800/90 border border-slate-700 rounded-2xl p-3.5 space-y-2">
-          <label class="text-xs sm:text-sm font-black text-amber-300 block">STEP 3 · 點選已有角色繼續玩，或輸入新名字建立角色</label>
-          <div id="existingKidsQuickList" class="hidden flex flex-wrap gap-1.5 pb-1"></div>
-          <input id="playerNameInput" type="text" maxlength="10" placeholder="輸入你的名字 (例: 小明、小美)" class="w-full bg-slate-950 border-2 border-slate-600 focus:border-amber-400 rounded-xl px-3.5 py-2 font-black text-base sm:text-lg text-white outline-none" />
-        </div>
-
-        <!-- 3-2 選20種角色外觀（10種男生 + 10種女生） -->
-        <div class="bg-slate-800/90 border border-slate-700 rounded-2xl p-3.5 space-y-2.5">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <label class="text-xs sm:text-sm font-black text-amber-300">STEP 4 · 選擇角色基礎外觀（共20種，會套用到紙娃娃系統）</label>
-            <div class="flex gap-1.5 text-xs font-black">
-              <button type="button" onclick="switchAppearanceGenderTab('male')" id="appTab-male" class="px-3 py-1 rounded-xl bg-sky-600 text-white cursor-pointer">👦 男生外觀 (10種)</button>
-              <button type="button" onclick="switchAppearanceGenderTab('female')" id="appTab-female" class="px-3 py-1 rounded-xl bg-slate-700 text-slate-300 cursor-pointer">👧 女生外觀 (10種)</button>
+      <!-- 主內容雙欄/單欄自適應佈局，確保在 16:9 與 9:16 單屏內完整容納不需滾動 -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-2 sm:gap-3 items-stretch min-h-0 flex-1">
+        <!-- 左欄：STEP 1 房間代碼 + STEP 2 身份 + STEP 3 名字 -->
+        <div class="md:col-span-5 flex flex-col justify-between gap-1.5 sm:gap-2">
+          <!-- STEP 1: 家庭房間代碼 -->
+          <div class="bg-slate-800/90 border border-slate-700 rounded-xl sm:rounded-2xl p-2 sm:p-2.5 space-y-1">
+            <label class="text-[11px] sm:text-xs font-black text-amber-300 block">STEP 1 · 家庭房間代碼</label>
+            <div class="flex gap-1.5">
+              <input id="roomCodeInput" type="text" maxlength="16" placeholder="HAPPY888" class="flex-1 min-w-0 bg-slate-950 border border-slate-600 focus:border-amber-400 rounded-lg sm:rounded-xl px-2.5 py-1.5 font-game font-bold text-sm sm:text-base text-amber-300 uppercase outline-none" />
+              <button onclick="generateRandomRoom()" class="rpg-btn bg-slate-700 hover:bg-slate-600 text-white font-bold text-[11px] sm:text-xs px-2.5 py-1.5 rounded-lg sm:rounded-xl border-b-2 border-slate-900 cursor-pointer shrink-0">
+                🎲 隨機
+              </button>
             </div>
           </div>
 
-          <div class="flex flex-col sm:flex-row items-center gap-3">
-            <!-- 即時外觀預覽畫布 -->
-            <div class="bg-slate-950 border-2 border-amber-400/70 rounded-2xl p-2 flex flex-col items-center shrink-0">
-              <canvas id="loginAppearancePreview" width="110" height="125" class="rounded-xl bg-emerald-950/60"></canvas>
+          <!-- STEP 2: 選擇角色帳號 -->
+          <div class="bg-slate-800/90 border border-slate-700 rounded-xl sm:rounded-2xl p-2 sm:p-2.5 space-y-1">
+            <label class="text-[11px] sm:text-xs font-black text-amber-300 block">STEP 2 · 選擇身份入口</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="selectLoginRole('kid')" id="roleCard-kid" class="role-card border-2 border-amber-400 bg-sky-950/60 hover:bg-sky-900/70 rounded-xl p-1.5 sm:p-2 text-center transition cursor-pointer ring-1 ring-amber-400">
+                <div class="text-lg sm:text-2xl leading-none">🧒👧</div>
+                <div class="font-black text-xs sm:text-sm text-sky-300 mt-0.5">小朋友冒險者</div>
+              </button>
+              <button onclick="selectLoginRole('parent')" id="roleCard-parent" class="role-card border-2 border-slate-700 bg-slate-800/70 hover:bg-amber-950/50 rounded-xl p-1.5 sm:p-2 text-center transition cursor-pointer">
+                <div class="text-lg sm:text-2xl leading-none">🤴</div>
+                <div class="font-black text-xs sm:text-sm text-amber-300 mt-0.5">國王管理員</div>
+              </button>
             </div>
-            <!-- 一次顯示一個外觀 + 上一個/下一個切換按鈕（完整顯示名稱不截斷） -->
-            <div id="appearanceGridContainer" class="flex-1 w-full"></div>
+          </div>
+
+          <!-- STEP 3: 取名字（含快速選擇已有角色） -->
+          <div id="kidNameStepBox" class="bg-slate-800/90 border border-slate-700 rounded-xl sm:rounded-2xl p-2 sm:p-2.5 space-y-1 flex-1 flex flex-col justify-center">
+            <label class="text-[11px] sm:text-xs font-black text-amber-300 block">STEP 3 · 點選已有角色或輸入名字</label>
+            <div id="existingKidsQuickList" class="hidden flex flex-wrap gap-1 max-h-12 overflow-hidden"></div>
+            <input id="playerNameInput" type="text" maxlength="10" placeholder="輸入你的名字 (例: 小明、小美)" class="w-full bg-slate-950 border border-slate-600 focus:border-amber-400 rounded-lg sm:rounded-xl px-2.5 py-1.5 font-black text-sm sm:text-base text-white outline-none" />
+          </div>
+
+          <!-- Parent PIN Input when Parent Role is selected -->
+          <div id="loginParentPinBox" class="hidden bg-amber-500/15 border border-amber-400/50 rounded-xl sm:rounded-2xl p-2.5 flex items-center justify-between gap-2 flex-1">
+            <div class="text-xs">
+              <div class="font-black text-amber-300">🔐 國王密碼驗證</div>
+              <div class="text-slate-300 text-[11px]">預設密碼：<span class="font-mono font-bold text-amber-300">0000</span></div>
+            </div>
+            <input id="loginPinInput" type="password" maxlength="4" inputmode="numeric" value="0000" class="w-24 text-center font-game text-lg tracking-widest bg-slate-950 border border-amber-400 rounded-xl py-1.5 text-amber-300 outline-none" />
           </div>
         </div>
 
-        <!-- 3-3 再選職業（職業顯示在頭上） -->
-        <div class="bg-slate-800/90 border border-slate-700 rounded-2xl p-3.5 space-y-2.5">
-          <div class="flex items-center justify-between gap-2">
-            <label class="text-xs sm:text-sm font-black text-amber-300">STEP 5 · 點選神秘職業圖示揭曉名稱（共 10 大職業）</label>
-            <span id="starterJobRevealedTag" class="text-xs font-black bg-indigo-600/80 text-amber-200 px-2.5 py-0.5 rounded-full">🛡️ 已選：皇家騎士</span>
-          </div>
-          <div id="starterJobsIconGrid" class="grid grid-cols-5 gap-2"></div>
-          <div id="starterJobDetailBox" class="bg-slate-950/90 border border-amber-400/50 rounded-xl p-2.5 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5">
-              <span id="starterJobDetailIcon" class="text-3xl">🛡️</span>
-              <div>
-                <div id="starterJobDetailName" class="font-black text-sm sm:text-base text-amber-300">皇家騎士</div>
-                <div id="starterJobDetailSkill" class="text-xs text-slate-300">專屬招式【太陽神劍斬】· 職業名稱會顯示在頭上！</div>
+        <!-- 右欄：STEP 4 選20種基礎外觀 + STEP 5 選10大職業 -->
+        <div id="kidSetupStepsBox" class="md:col-span-7 flex flex-col justify-between gap-1.5 sm:gap-2">
+          <!-- STEP 4: 選20種角色外觀 -->
+          <div class="bg-slate-800/90 border border-slate-700 rounded-xl sm:rounded-2xl p-2 sm:p-2.5 space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-1">
+              <label class="text-[11px] sm:text-xs font-black text-amber-300">STEP 4 · 角色基礎外觀（共20種）</label>
+              <div class="flex gap-1 text-[11px] font-black">
+                <button type="button" onclick="switchAppearanceGenderTab('male')" id="appTab-male" class="px-2 py-0.5 rounded-lg bg-sky-600 text-white cursor-pointer">👦 男生 (10)</button>
+                <button type="button" onclick="switchAppearanceGenderTab('female')" id="appTab-female" class="px-2 py-0.5 rounded-lg bg-slate-700 text-slate-300 cursor-pointer">👧 女生 (10)</button>
               </div>
             </div>
-            <span id="starterJobDetailBadge" class="text-[11px] font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2.5 py-1 rounded-lg shrink-0">✓ 可直接選為初始職業</span>
+
+            <div class="flex items-center gap-2">
+              <div class="bg-slate-950 border border-amber-400/70 rounded-xl p-1 flex flex-col items-center shrink-0">
+                <canvas id="loginAppearancePreview" width="76" height="86" class="rounded-lg bg-emerald-950/60"></canvas>
+              </div>
+              <div id="appearanceGridContainer" class="flex-1 min-w-0"></div>
+            </div>
+          </div>
+
+          <!-- STEP 5: 選職業 -->
+          <div class="bg-slate-800/90 border border-slate-700 rounded-xl sm:rounded-2xl p-2 sm:p-2.5 space-y-1.5 flex-1 flex flex-col justify-between">
+            <div class="flex items-center justify-between gap-1">
+              <label class="text-[11px] sm:text-xs font-black text-amber-300">STEP 5 · 點選神秘職業圖示（共10大職業）</label>
+              <span id="starterJobRevealedTag" class="text-[10px] sm:text-xs font-black bg-indigo-600/80 text-amber-200 px-2 py-0.5 rounded-full">🛡️ 已選：皇家騎士</span>
+            </div>
+            <div id="starterJobsIconGrid" class="grid grid-cols-5 gap-1.5"></div>
+            <div id="starterJobDetailBox" class="bg-slate-950/90 border border-amber-400/50 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span id="starterJobDetailIcon" class="text-xl sm:text-2xl shrink-0">🛡️</span>
+                <div class="min-w-0">
+                  <div id="starterJobDetailName" class="font-black text-xs sm:text-sm text-amber-300 truncate">皇家騎士</div>
+                  <div id="starterJobDetailSkill" class="text-[10px] sm:text-[11px] text-slate-300 truncate">專屬招式【太陽神劍斬】</div>
+                </div>
+              </div>
+              <span id="starterJobDetailBadge" class="text-[10px] font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-lg shrink-0">✓ 可出戰</span>
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- Parent PIN Input when Parent Role is selected -->
-      <div id="loginParentPinBox" class="hidden bg-amber-500/15 border border-amber-400/50 rounded-2xl p-3.5 flex items-center justify-between gap-3">
-        <div class="text-xs sm:text-sm">
-          <div class="font-black text-amber-300">🔐 國王身份密碼驗證</div>
-          <div class="text-slate-300">預設密碼為 <span class="font-mono font-bold text-amber-300">0000</span></div>
-        </div>
-        <input id="loginPinInput" type="password" maxlength="4" inputmode="numeric" value="0000" class="w-28 text-center font-game text-xl tracking-widest bg-slate-950 border border-amber-400 rounded-xl py-2 text-amber-300 outline-none" />
-      </div>
-
-      <button id="btnEnterTown" onclick="enterTownWithRole()" class="rpg-btn w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-400 text-slate-950 font-black text-lg sm:text-xl border-b-4 border-amber-700 shadow-xl cursor-pointer">
+      <button id="btnEnterTown" onclick="enterTownWithRole()" class="rpg-btn w-full py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-400 text-slate-950 font-black text-sm sm:text-lg border-b-4 border-amber-700 shadow-xl cursor-pointer shrink-0">
         🚀 進入冒險者小鎮
       </button>
     </div>
   </div>
 
   <!-- ==================== 1. 頂部 HUD 狀態列（大字體兒童友善版 + 隱藏切換） ==================== -->
-  <div class="fixed top-2 right-2 sm:top-3 sm:right-3 z-30 pointer-events-auto flex items-center gap-2">
-    <button id="btnToggleHud" onclick="toggleHudVisibility()" title="隱藏或顯示上方狀態列 (H鍵)" class="rpg-btn bg-slate-900/90 hover:bg-slate-800 text-amber-300 border-2 border-amber-400/80 font-black text-xs sm:text-sm px-3.5 py-2.5 rounded-2xl shadow-xl cursor-pointer">
+  <div class="absolute top-2 right-2 sm:top-2.5 sm:right-2.5 z-30 pointer-events-auto flex items-center gap-2">
+    <button id="btnToggleHud" onclick="toggleHudVisibility()" title="隱藏或顯示上方狀態列 (H鍵)" class="rpg-btn bg-slate-900/90 hover:bg-slate-800 text-amber-300 border-2 border-amber-400/80 font-black text-xs px-3 py-2 rounded-2xl shadow-xl cursor-pointer">
       👁️ 隱藏介面
     </button>
   </div>
 
-  <header id="mainTopHud" class="fixed top-0 left-0 right-0 z-20 p-2 sm:p-3 pr-32 sm:pr-36 pointer-events-none flex flex-col gap-2 transition-all duration-200">
-    <div class="flex flex-wrap items-center justify-between gap-2.5">
+  <header id="mainTopHud" class="absolute top-0 left-0 right-0 z-20 p-2 sm:p-2.5 pr-28 sm:pr-32 pointer-events-none flex flex-col gap-1.5 transition-all duration-200">
+    <div class="flex flex-wrap items-center justify-between gap-2">
       <!-- 左側：角色職業、真實時間、金幣、職業硬幣與鑰匙 -->
-      <div class="pointer-events-auto flex flex-wrap items-center gap-3 bg-slate-900/95 backdrop-blur-md border-2 border-amber-400 rounded-2xl px-3.5 py-2.5 shadow-2xl text-white">
-        <div class="flex items-center gap-2.5">
+      <div class="pointer-events-auto flex flex-wrap items-center gap-2 sm:gap-3 bg-slate-900/95 backdrop-blur-md border-2 border-amber-400 rounded-2xl px-2.5 py-1.5 sm:px-3 sm:py-2 shadow-2xl text-white">
+        <div class="flex items-center gap-2">
           <!-- 即時紙娃娃大頭與全身變裝展示框（免開視窗直接看穿搭與變裝） -->
-          <div onclick="openWardrobeModal()" title="點擊開啟紙娃娃更衣室" class="relative w-16 h-20 rounded-2xl bg-gradient-to-b from-indigo-900 to-slate-800 border-2 border-amber-400 shadow-inner flex items-center justify-center cursor-pointer overflow-hidden shrink-0 hover:scale-105 transition">
+          <div onclick="openWardrobeModal()" title="點擊開啟紙娃娃更衣室" class="relative w-12 h-16 sm:w-14 sm:h-18 rounded-xl bg-gradient-to-b from-indigo-900 to-slate-800 border-2 border-amber-400 shadow-inner flex items-center justify-center cursor-pointer overflow-hidden shrink-0 hover:scale-105 transition">
             <canvas id="hudLivePaperDollCanvas" width="76" height="92" class="w-full h-full"></canvas>
             <span id="hudAvatarBox" class="absolute top-0.5 left-1 text-xs drop-shadow">🛡️</span>
           </div>
           <div>
-            <div class="flex flex-wrap items-center gap-2">
-              <span id="hudRoleName" class="font-black text-base sm:text-lg text-amber-300 leading-tight">小小勇者 (皇家騎士)</span>
-              <span id="hudRoomTag" class="font-game text-xs bg-slate-800 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-lg">房號: HAPPY888</span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span id="hudRoleName" class="font-black text-xs sm:text-base text-amber-300 leading-tight">小小勇者 (皇家騎士)</span>
+              <span id="hudRoomTag" class="font-game text-[10px] sm:text-xs bg-slate-800 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-lg">房號: HAPPY888</span>
             </div>
             <!-- 即時穿戴變裝徽章列（直接在主畫面顯示目前身上的頭飾/服裝/披風/主副手/鞋子） -->
-            <div id="hudEquippedStrip" class="flex flex-wrap items-center gap-1 mt-1"></div>
+            <div id="hudEquippedStrip" class="flex flex-wrap items-center gap-1 mt-0.5 max-h-6 overflow-hidden"></div>
             <!-- 真實時間顯示（國王可點切換預覽，孩子嚴格跟隨真實時間） -->
-            <div class="flex flex-wrap items-center gap-2 mt-1">
-              <button id="hudTimeBtn" onclick="cycleTimeOverride()" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold bg-slate-800 text-amber-200 border border-slate-600 px-2.5 py-0.5 rounded-lg transition">
+            <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+              <button id="hudTimeBtn" onclick="cycleTimeOverride()" class="inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold bg-slate-800 text-amber-200 border border-slate-600 px-2 py-0.5 rounded-lg transition">
                 <span id="hudTimeIcon">☀️</span>
                 <span id="hudClockText" class="font-game">12:00</span>
                 <span id="hudPhaseText">白天</span>
-                <span id="hudTimeModeTag" class="text-[11px] text-emerald-400">(真實時間)</span>
+                <span id="hudTimeModeTag" class="text-[10px] text-emerald-400">(真實時間)</span>
               </button>
-              <span id="hudAlwaysDayBadge" class="hidden text-xs font-black bg-amber-400 text-slate-950 px-2 py-0.5 rounded-lg">☀️ 永遠白天發動中</span>
+              <span id="hudAlwaysDayBadge" class="hidden text-[10px] font-black bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded-lg">☀️ 永遠白天發動中</span>
             </div>
             <!-- 職業等級與經驗條 -->
-            <div id="hudChildProgressWrap" class="flex items-center gap-2 mt-1.5">
-              <span id="hudLevelBadge" class="font-game text-xs sm:text-sm font-black bg-emerald-500 text-slate-950 px-2 py-0.5 rounded-lg">LV.1</span>
-              <div class="w-28 sm:w-36 h-3 bg-slate-700 rounded-full overflow-hidden border border-slate-500">
+            <div id="hudChildProgressWrap" class="flex items-center gap-1.5 mt-1">
+              <span id="hudLevelBadge" class="font-game text-[11px] sm:text-xs font-black bg-emerald-500 text-slate-950 px-1.5 py-0.5 rounded-lg">LV.1</span>
+              <div class="w-24 sm:w-32 h-2.5 bg-slate-700 rounded-full overflow-hidden border border-slate-500">
                 <div id="hudXpBar" class="h-full bg-gradient-to-r from-emerald-400 to-lime-300 transition-all duration-300" style="width: 0%"></div>
               </div>
-              <span id="hudXpText" class="font-game text-xs sm:text-sm font-bold text-slate-200">0/10 EXP</span>
+              <span id="hudXpText" class="font-game text-[11px] font-bold text-slate-200">0/10 EXP</span>
             </div>
-            <div id="hudParentSubtitle" class="hidden text-xs sm:text-sm text-amber-200 font-black mt-1">
+            <div id="hudParentSubtitle" class="hidden text-[11px] sm:text-xs text-amber-200 font-black mt-0.5">
               👑 國王無限金幣試穿模式 · 可點擊時間切換日夜
             </div>
           </div>
         </div>
 
         <!-- 經濟數值：金幣、職業硬幣、銅鑰匙、金鑰匙（含繪製圖示） -->
-        <div class="flex flex-wrap items-center gap-2 pl-1">
-          <div class="flex items-center gap-1.5 bg-amber-500/20 border border-amber-400/60 rounded-xl px-3 py-1.5">
-            <span class="text-xl">🪙</span>
+        <div class="flex flex-wrap items-center gap-1.5 pl-0.5">
+          <div class="flex items-center gap-1 bg-amber-500/20 border border-amber-400/60 rounded-xl px-2 py-1">
+            <span class="text-base sm:text-lg">🪙</span>
             <div>
-              <div class="text-[11px] font-bold text-amber-200 leading-none">金幣</div>
-              <div id="hudGold" class="font-game font-black text-base sm:text-lg text-amber-300 leading-tight">0</div>
+              <div class="text-[10px] font-bold text-amber-200 leading-none">金幣</div>
+              <div id="hudGold" class="font-game font-black text-sm sm:text-base text-amber-300 leading-tight">0</div>
             </div>
           </div>
 
-          <div class="flex items-center gap-1.5 bg-purple-500/20 border border-purple-400/60 rounded-xl px-3 py-1.5">
-            <span class="text-xl">🎖️</span>
+          <div class="flex items-center gap-1 bg-purple-500/20 border border-purple-400/60 rounded-xl px-2 py-1">
+            <span class="text-base sm:text-lg">🎖️</span>
             <div>
-              <div class="text-[11px] font-bold text-purple-200 leading-none">職業硬幣</div>
-              <div id="hudJobCoins" class="font-game font-black text-base sm:text-lg text-purple-300 leading-tight">5</div>
+              <div class="text-[10px] font-bold text-purple-200 leading-none">職業硬幣</div>
+              <div id="hudJobCoins" class="font-game font-black text-sm sm:text-base text-purple-300 leading-tight">0</div>
             </div>
           </div>
 
           <!-- 繪製銅鑰匙與金鑰匙圖示 -->
-          <div class="flex items-center gap-2.5 bg-slate-800/90 border border-slate-600 rounded-xl px-3 py-1.5">
+          <div class="flex items-center gap-2 bg-slate-800/90 border border-slate-600 rounded-xl px-2.5 py-1">
             <div class="flex items-center gap-1" title="銅鑰匙 (20金幣 / 開啟電腦1小時)">
-              <svg width="24" height="14" viewBox="0 0 28 16" class="shrink-0">
+              <svg width="20" height="12" viewBox="0 0 28 16" class="shrink-0">
                 <circle cx="7" cy="8" r="5" fill="#d97706" stroke="#fef3c7" stroke-width="1.5"/>
                 <circle cx="7" cy="8" r="2" fill="#1e293b"/>
                 <rect x="11" y="6.5" width="14" height="3" rx="1" fill="#d97706"/>
                 <rect x="19" y="9" width="2.5" height="4" fill="#d97706"/>
                 <rect x="23" y="9" width="2.5" height="5" fill="#d97706"/>
               </svg>
-              <span class="text-xs font-bold text-amber-300">銅</span>
-              <span id="hudCopperKeys" class="font-game font-black text-base text-white">0</span>
+              <span class="text-[11px] font-bold text-amber-300">銅</span>
+              <span id="hudCopperKeys" class="font-game font-black text-sm text-white">0</span>
             </div>
-            <div class="w-px h-5 bg-slate-600"></div>
+            <div class="w-px h-4 bg-slate-600"></div>
             <div class="flex items-center gap-1" title="金鑰匙 (35金幣 / 開啟電腦2小時)">
-              <svg width="24" height="14" viewBox="0 0 28 16" class="shrink-0">
+              <svg width="20" height="12" viewBox="0 0 28 16" class="shrink-0">
                 <circle cx="7" cy="8" r="5" fill="#facc15" stroke="#ffffff" stroke-width="1.5"/>
                 <circle cx="7" cy="8" r="2" fill="#1e293b"/>
                 <rect x="11" y="6.5" width="14" height="3" rx="1" fill="#facc15"/>
                 <rect x="19" y="9" width="2.5" height="4" fill="#facc15"/>
                 <rect x="23" y="9" width="2.5" height="5" fill="#facc15"/>
               </svg>
-              <span class="text-xs font-bold text-yellow-300">金</span>
-              <span id="hudGoldKeys" class="font-game font-black text-base text-yellow-300">0</span>
+              <span class="text-[11px] font-bold text-yellow-300">金</span>
+              <span id="hudGoldKeys" class="font-game font-black text-sm text-yellow-300">0</span>
             </div>
           </div>
 
           <!-- 可視化銀行定存狀態提示 -->
-          <div id="hudBankDepositWrap" class="hidden flex flex-wrap items-center gap-1.5"></div>
+          <div id="hudBankDepositWrap" class="hidden flex flex-wrap items-center gap-1"></div>
 
           <!-- 電腦倒數計時顯示（開啟後顯示） -->
-          <div id="hudPcTimerBox" class="hidden flex items-center gap-1.5 bg-cyan-500/25 border-2 border-cyan-400 rounded-xl px-3 py-1.5">
-            <span class="text-xl">🖥️</span>
+          <div id="hudPcTimerBox" class="hidden flex items-center gap-1 bg-cyan-500/25 border-2 border-cyan-400 rounded-xl px-2 py-1">
+            <span class="text-base">🖥️</span>
             <div>
-              <div class="text-[11px] font-bold text-cyan-200 leading-none">電腦倒數</div>
-              <div id="hudPcCountdown" class="font-game font-black text-base sm:text-lg text-cyan-300 leading-tight">60:00</div>
+              <div class="text-[10px] font-bold text-cyan-200 leading-none">電腦倒數</div>
+              <div id="hudPcCountdown" class="font-game font-black text-sm text-cyan-300 leading-tight">60:00</div>
             </div>
           </div>
         </div>
       </div>
 
       <!-- 右側：功能按鈕（國王後台僅國王帳號可見） -->
-      <div class="pointer-events-auto flex flex-wrap items-center gap-2">
-        <button id="btnOpenSchedule" onclick="openScheduleModal()" class="rpg-btn flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm sm:text-base px-3.5 py-2.5 rounded-2xl border-b-4 border-emerald-800 shadow-lg cursor-pointer">
+      <div class="pointer-events-auto flex flex-wrap items-center gap-1.5">
+        <button id="btnOpenSchedule" onclick="openScheduleModal()" class="rpg-btn flex items-center gap-1 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm px-2.5 py-2 rounded-xl border-b-4 border-emerald-800 shadow-lg cursor-pointer">
           <span>📅</span>
-          <span>任務日程表 (<span id="hudScheduleCount">0</span>)</span>
+          <span>日程 (<span id="hudScheduleCount">0</span>)</span>
         </button>
 
-        <button id="btnOpenWardrobe" onclick="openWardrobeModal()" class="rpg-btn flex items-center gap-1.5 bg-gradient-to-r from-pink-500 to-amber-500 text-white font-black text-sm sm:text-base px-3.5 py-2.5 rounded-2xl border-b-4 border-pink-700 shadow-lg cursor-pointer">
+        <button id="btnOpenWardrobe" onclick="openWardrobeModal()" class="rpg-btn flex items-center gap-1 bg-gradient-to-r from-pink-500 to-amber-500 text-white font-black text-xs sm:text-sm px-2.5 py-2 rounded-xl border-b-4 border-pink-700 shadow-lg cursor-pointer">
           <span>👗</span>
           <span>紙娃娃 (<span id="hudOwnedItemsCount">2</span>/100)</span>
         </button>
 
-        <button id="btnOpenGachaBag" onclick="openGachaBagModal()" class="rpg-btn flex items-center gap-1.5 bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white font-black text-sm sm:text-base px-3.5 py-2.5 rounded-2xl border-b-4 border-purple-900 shadow-lg cursor-pointer">
+        <button id="btnOpenGachaBag" onclick="openGachaBagModal()" class="rpg-btn flex items-center gap-1 bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white font-black text-xs sm:text-sm px-2.5 py-2 rounded-xl border-b-4 border-purple-900 shadow-lg cursor-pointer">
           <span>🔮</span>
-          <span>扭蛋背包 (<span id="hudOwnedGachaCount">0</span>/100)</span>
+          <span>扭蛋 (<span id="hudOwnedGachaCount">0</span>/100)</span>
         </button>
 
-        <button id="btnOpenJobs" onclick="openJobModal()" class="rpg-btn flex items-center gap-1.5 bg-purple-600 hover:bg-purple-500 text-white font-black text-sm sm:text-base px-3.5 py-2.5 rounded-2xl border-b-4 border-purple-800 shadow-lg cursor-pointer">
+        <button id="btnOpenJobs" onclick="openJobModal()" class="rpg-btn flex items-center gap-1 bg-purple-600 hover:bg-purple-500 text-white font-black text-xs sm:text-sm px-2.5 py-2 rounded-xl border-b-4 border-purple-800 shadow-lg cursor-pointer">
           <span>🎭</span>
           <span>10大職業</span>
         </button>
 
         <!-- 只有國王帳號登入時才顯示國王後台 -->
-        <button id="btnReviewCenter" onclick="openReviewCenter()" class="hidden rpg-btn flex items-center gap-1.5 bg-rose-600 hover:bg-rose-500 text-white font-black text-sm sm:text-base px-3.5 py-2.5 rounded-2xl border-b-4 border-rose-800 shadow-lg cursor-pointer">
+        <button id="btnReviewCenter" onclick="openReviewCenter()" class="hidden rpg-btn flex items-center gap-1 bg-rose-600 hover:bg-rose-500 text-white font-black text-xs sm:text-sm px-2.5 py-2 rounded-xl border-b-4 border-rose-800 shadow-lg cursor-pointer">
           <span>👑</span>
           <span>國王後台</span>
-          <span id="hudTotalPendingBadge" class="font-game bg-amber-300 text-slate-950 px-2 py-0.5 rounded-full text-xs font-black">0</span>
+          <span id="hudTotalPendingBadge" class="font-game bg-amber-300 text-slate-950 px-1.5 py-0.5 rounded-full text-[11px] font-black">0</span>
         </button>
 
-        <button id="btnToggleBgm" onclick="toggleBgm()" class="rpg-btn bg-slate-800/95 hover:bg-slate-700 text-amber-300 font-black text-xs sm:text-sm px-3 py-2.5 rounded-2xl border-b-4 border-slate-950 shadow-lg cursor-pointer">
+        <button id="btnToggleBgm" onclick="toggleBgm()" class="rpg-btn bg-slate-800/95 hover:bg-slate-700 text-amber-300 font-black text-xs px-2.5 py-2 rounded-xl border-b-4 border-slate-950 shadow-lg cursor-pointer">
           🎵 音樂開
         </button>
 
-        <button onclick="openLoginScreen()" class="rpg-btn bg-slate-800/95 hover:bg-slate-700 text-slate-200 font-bold text-xs sm:text-sm px-3 py-2.5 rounded-2xl border-b-4 border-slate-950 shadow-lg cursor-pointer">
+        <button onclick="openLoginScreen()" class="rpg-btn bg-slate-800/95 hover:bg-slate-700 text-slate-200 font-bold text-xs px-2.5 py-2 rounded-xl border-b-4 border-slate-950 shadow-lg cursor-pointer">
           🚪 換帳號
         </button>
       </div>
     </div>
 
     <!-- 第二排：同屏在線與探索進度 -->
-    <div class="flex flex-wrap items-center gap-2">
-      <div class="pointer-events-auto bg-slate-900/90 backdrop-blur-md border border-slate-700 rounded-xl px-3.5 py-1.5 text-white text-xs sm:text-sm flex flex-wrap items-center gap-3 shadow-lg">
-        <span class="text-emerald-400 font-black flex items-center gap-1.5">
-          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping inline-block"></span>
+    <div class="flex flex-wrap items-center gap-1.5">
+      <div class="pointer-events-auto bg-slate-900/90 backdrop-blur-md border border-slate-700 rounded-xl px-2.5 py-1 text-white text-[11px] sm:text-xs flex flex-wrap items-center gap-2 shadow-lg">
+        <span class="text-emerald-400 font-black flex items-center gap-1">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping inline-block"></span>
           同屏在線：
         </span>
-        <div id="onlinePlayersList" class="flex flex-wrap items-center gap-2 font-bold"></div>
+        <div id="onlinePlayersList" class="flex flex-wrap items-center gap-1.5 font-bold"></div>
         <span class="text-slate-600">|</span>
         <span class="text-amber-300 font-black">
-          ✨ 今日小鎮探索金幣：<span id="hudExploreCount">0</span>/5
+          ✨ 今日探索：<span id="hudExploreCount">0</span>/5
         </span>
         <span class="text-slate-600 hidden md:inline">|</span>
-        <span class="text-slate-300 text-xs hidden md:inline">⌨️ 方向鍵移動 · 空白鍵互動/確定 · ESC返回</span>
+        <span class="text-slate-300 text-[11px] hidden md:inline">⌨️ 方向鍵移動 · 空白鍵互動/跳躍 · ESC返回</span>
       </div>
     </div>
   </header>
 
   <!-- 左下角：僅國王帳號顯示快速傳送；手機顯示虛擬方向鍵 -->
-  <div class="fixed bottom-4 left-4 z-20 pointer-events-auto flex flex-col gap-2">
-    <div id="kingTeleportPanel" class="hidden bg-slate-900/90 backdrop-blur-md border-2 border-amber-400/70 rounded-2xl p-3 text-white shadow-xl max-w-sm">
-      <div class="text-xs sm:text-sm font-black text-amber-300 mb-2 flex items-center justify-between">
+  <div class="absolute bottom-3 left-3 z-20 pointer-events-auto flex flex-col gap-2">
+    <div id="kingTeleportPanel" class="hidden bg-slate-900/90 backdrop-blur-md border-2 border-amber-400/70 rounded-2xl p-2.5 text-white shadow-xl max-w-xs">
+      <div class="text-xs font-black text-amber-300 mb-1.5 flex items-center justify-between">
         <span>🧭 國王專屬快速傳送</span>
-        <span class="text-[11px] text-slate-400">一般帳號需步行探索</span>
       </div>
-      <div id="teleportButtonsGrid" class="grid grid-cols-2 gap-1.5 text-xs sm:text-sm"></div>
+      <div id="teleportButtonsGrid" class="grid grid-cols-2 gap-1 text-xs"></div>
     </div>
 
     <!-- 手機觸控虛擬方向鍵 -->
-    <div id="mobileDpad" class="sm:hidden grid grid-cols-3 gap-1 w-36 h-36 opacity-90">
+    <div id="mobileDpad" class="md:hidden grid grid-cols-3 gap-1 w-32 h-32 opacity-90">
       <div></div>
-      <button data-dir="up" class="dpad-btn bg-slate-900/90 active:bg-amber-500 text-white rounded-xl border border-slate-600 flex items-center justify-center text-xl shadow">▲</button>
+      <button data-dir="up" class="dpad-btn bg-slate-900/90 active:bg-amber-500 text-white rounded-xl border border-slate-600 flex items-center justify-center text-lg shadow">▲</button>
       <div></div>
-      <button data-dir="left" class="dpad-btn bg-slate-900/90 active:bg-amber-500 text-white rounded-xl border border-slate-600 flex items-center justify-center text-xl shadow">◀</button>
-      <div class="bg-slate-800/70 rounded-xl flex items-center justify-center text-xs text-slate-300 font-bold">移動</div>
-      <button data-dir="right" class="dpad-btn bg-slate-900/90 active:bg-amber-500 text-white rounded-xl border border-slate-600 flex items-center justify-center text-xl shadow">▶</button>
+      <button data-dir="left" class="dpad-btn bg-slate-900/90 active:bg-amber-500 text-white rounded-xl border border-slate-600 flex items-center justify-center text-lg shadow">◀</button>
+      <div class="bg-slate-800/70 rounded-xl flex items-center justify-center text-[11px] text-slate-300 font-bold">移動</div>
+      <button data-dir="right" class="dpad-btn bg-slate-900/90 active:bg-amber-500 text-white rounded-xl border border-slate-600 flex items-center justify-center text-lg shadow">▶</button>
       <div></div>
-      <button data-dir="down" class="dpad-btn bg-slate-900/90 active:bg-amber-500 text-white rounded-xl border border-slate-600 flex items-center justify-center text-xl shadow">▼</button>
+      <button data-dir="down" class="dpad-btn bg-slate-900/90 active:bg-amber-500 text-white rounded-xl border border-slate-600 flex items-center justify-center text-lg shadow">▼</button>
       <div></div>
     </div>
   </div>
 
   <!-- 靠近建築或探索閃光時的互動提示按鈕 -->
-  <div id="interactPromptContainer" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-20 hidden">
-    <button id="btnInteractAction" class="rpg-btn animate-bob flex items-center gap-2.5 bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-slate-950 font-black text-base sm:text-xl px-6 py-3.5 rounded-2xl border-b-4 border-amber-700 shadow-2xl cursor-pointer">
-      <span id="interactPromptIcon" class="text-2xl">🚪</span>
+  <div id="interactPromptContainer" class="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 hidden">
+    <button id="btnInteractAction" class="rpg-btn animate-bob flex items-center gap-2 bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-slate-950 font-black text-sm sm:text-lg px-5 py-2.5 rounded-2xl border-b-4 border-amber-700 shadow-2xl cursor-pointer">
+      <span id="interactPromptIcon" class="text-xl">🚪</span>
       <span id="interactPromptText">進入建築</span>
-      <span class="hidden sm:inline-block text-xs bg-slate-900/20 px-2.5 py-1 rounded-lg font-black">[空白鍵]</span>
+      <span class="hidden sm:inline-block text-xs bg-slate-900/20 px-2 py-0.5 rounded-lg font-black">[空白鍵]</span>
     </button>
   </div>
 
   <!-- 提示橫幅 -->
-  <div id="toastBanner" class="fixed top-28 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-300 opacity-0 -translate-y-4">
-    <div class="bg-slate-900/95 text-white border-2 border-amber-400 px-5 py-3 rounded-2xl shadow-2xl font-black text-sm sm:text-base flex items-center gap-2">
+  <div id="toastBanner" class="absolute top-24 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-300 opacity-0 -translate-y-4">
+    <div class="bg-slate-900/95 text-white border-2 border-amber-400 px-4 py-2 rounded-2xl shadow-2xl font-black text-xs sm:text-sm flex items-center gap-2">
       <span>✨</span>
       <span id="toastMessage">通知訊息</span>
     </div>
   </div>
 
-  <!-- ==================== 彈窗介面 ==================== -->
+  <!-- ==================== 彈窗介面（全部限制在容器高度內） ==================== -->
 
   <!-- 1. 建築物內部通用視窗 -->
-  <div id="zoneModal" class="fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-2.5 sm:p-4">
-    <div class="bg-amber-50 border-4 border-amber-500 rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
-      <div class="bg-gradient-to-r from-amber-500 to-orange-500 p-4 text-white flex items-center justify-between shrink-0">
-        <div class="flex items-center gap-3">
-          <div id="zoneNpcAvatar" class="w-12 h-12 rounded-2xl bg-white/25 border-2 border-white/50 flex items-center justify-center text-3xl shadow">🏠</div>
+  <div id="zoneModal" class="absolute inset-0 z-40 bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-2 sm:p-3">
+    <div class="bg-amber-50 border-4 border-amber-500 rounded-2xl sm:rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl flex flex-col max-h-full">
+      <div class="bg-gradient-to-r from-amber-500 to-orange-500 px-3.5 py-2.5 text-white flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div id="zoneNpcAvatar" class="w-10 h-10 rounded-xl bg-white/25 border-2 border-white/50 flex items-center justify-center text-2xl shadow">🏠</div>
           <div>
-            <h2 id="zoneModalTitle" class="font-black text-lg sm:text-2xl tracking-wide">建築名稱</h2>
-            <p id="zoneModalSubtitle" class="text-xs sm:text-sm text-amber-100 font-bold">建築說明</p>
+            <h2 id="zoneModalTitle" class="font-black text-base sm:text-xl tracking-wide">建築名稱</h2>
+            <p id="zoneModalSubtitle" class="text-[11px] sm:text-xs text-amber-100 font-bold">建築說明</p>
           </div>
         </div>
-        <button onclick="closeModal('zoneModal')" class="w-10 h-10 rounded-xl bg-black/25 hover:bg-black/35 text-white font-black text-xl flex items-center justify-center cursor-pointer">✕</button>
+        <button onclick="closeModal('zoneModal')" class="w-9 h-9 rounded-xl bg-black/25 hover:bg-black/35 text-white font-black text-lg flex items-center justify-center cursor-pointer">✕</button>
       </div>
-      <div id="zoneModalBody" class="p-4 overflow-y-auto space-y-3 flex-1"></div>
-      <div class="bg-amber-100 px-4 py-3 border-t border-amber-200 flex items-center justify-between text-xs sm:text-sm text-amber-950 font-black shrink-0">
+      <div id="zoneModalBody" class="p-3 overflow-y-auto space-y-2.5 flex-1"></div>
+      <div class="bg-amber-100 px-3.5 py-2 border-t border-amber-200 flex items-center justify-between text-xs text-amber-950 font-black shrink-0">
         <span id="zoneFooterHint">⌨️ 方向鍵選擇 · 空白鍵確定 · ESC 離開建築</span>
-        <button onclick="closeModal('zoneModal')" class="bg-slate-800 text-white px-4 py-2 rounded-xl font-black hover:bg-slate-700 cursor-pointer">離開 [ESC]</button>
+        <button onclick="closeModal('zoneModal')" class="bg-slate-800 text-white px-3.5 py-1.5 rounded-xl font-black hover:bg-slate-700 cursor-pointer">離開 [ESC]</button>
       </div>
     </div>
   </div>
 
-  <!-- 2. 冒險者個人任務日程表（06:00~22:30 每半小時為單位） -->
-  <div id="scheduleModal" class="fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-2.5 sm:p-4">
-    <div class="bg-white border-4 border-emerald-500 rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
-      <div class="p-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white flex items-center justify-between shrink-0">
-        <div class="flex items-center gap-2.5">
-          <span class="text-2xl sm:text-3xl">📅</span>
+  <!-- 2. 冒險者個人任務日程表 -->
+  <div id="scheduleModal" class="absolute inset-0 z-40 bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-2 sm:p-3">
+    <div class="bg-white border-4 border-emerald-500 rounded-2xl sm:rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl flex flex-col max-h-full">
+      <div class="px-3.5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 text-white flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="text-xl sm:text-2xl">📅</span>
           <div>
-            <h2 class="font-black text-lg sm:text-xl">冒險者今日任務日程表（每半小時為單位）</h2>
-            <p class="text-xs sm:text-sm text-emerald-100">點選任意半小時空格即可排入任務；完成任何任務皆享額外 +2 金幣！</p>
+            <h2 class="font-black text-base sm:text-lg">冒險者今日任務日程表（每半小時為單位）</h2>
+            <p class="text-[11px] sm:text-xs text-emerald-100">點選任意半小時空格排入任務；完成任何任務皆享額外 +2 金幣！</p>
           </div>
         </div>
-        <button onclick="closeModal('scheduleModal')" class="w-10 h-10 rounded-xl bg-black/20 hover:bg-black/30 font-black text-xl flex items-center justify-center cursor-pointer">✕</button>
+        <button onclick="closeModal('scheduleModal')" class="w-9 h-9 rounded-xl bg-black/20 hover:bg-black/30 font-black text-lg flex items-center justify-center cursor-pointer">✕</button>
       </div>
-      <div id="scheduleModalBody" class="p-4 overflow-y-auto space-y-3 flex-1"></div>
+      <div id="scheduleModalBody" class="p-3 overflow-y-auto space-y-2.5 flex-1"></div>
     </div>
   </div>
 
   <!-- 3. 紙娃娃更衣室視窗 -->
-  <div id="wardrobeModal" class="fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-2.5 sm:p-4">
-    <div class="bg-white border-4 border-pink-500 rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
-      <div class="p-4 bg-gradient-to-r from-pink-500 via-rose-500 to-amber-500 text-white flex items-center justify-between shrink-0">
+  <div id="wardrobeModal" class="absolute inset-0 z-40 bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-2 sm:p-3">
+    <div class="bg-white border-4 border-pink-500 rounded-2xl sm:rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl flex flex-col max-h-full">
+      <div class="px-3.5 py-2.5 bg-gradient-to-r from-pink-500 via-rose-500 to-amber-500 text-white flex items-center justify-between shrink-0">
         <div class="flex items-center gap-2">
-          <span class="text-2xl">👗</span>
+          <span class="text-xl">👗</span>
           <div>
-            <h2 class="font-black text-lg sm:text-xl">紙娃娃更衣室（即時穿戴在角色身上）</h2>
-            <p class="text-xs sm:text-sm text-pink-100">支援 6 大部位疊加穿戴，方向鍵切換、空白鍵穿脫、ESC 返回</p>
+            <h2 class="font-black text-base sm:text-lg">紙娃娃更衣室（即時穿戴在角色身上）</h2>
+            <p class="text-[11px] sm:text-xs text-pink-100">支援 6 大部位疊加穿戴，方向鍵切換、空白鍵穿脫、ESC 返回</p>
           </div>
         </div>
-        <button onclick="closeModal('wardrobeModal')" class="w-10 h-10 rounded-xl bg-black/20 hover:bg-black/30 font-black text-xl flex items-center justify-center cursor-pointer">✕</button>
+        <button onclick="closeModal('wardrobeModal')" class="w-9 h-9 rounded-xl bg-black/20 hover:bg-black/30 font-black text-lg flex items-center justify-center cursor-pointer">✕</button>
       </div>
-      <div id="wardrobeModalBody" class="p-4 overflow-y-auto flex-1"></div>
+      <div id="wardrobeModalBody" class="p-3 overflow-y-auto flex-1"></div>
     </div>
   </div>
 
   <!-- 4. 10 大職業轉職圖鑑視窗 -->
-  <div id="jobModal" class="fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-2.5 sm:p-4">
-    <div class="bg-slate-900 border-4 border-purple-400 rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl text-white flex flex-col max-h-[90vh]">
-      <div class="p-4 bg-gradient-to-r from-purple-700 to-indigo-800 flex items-center justify-between shrink-0">
+  <div id="jobModal" class="absolute inset-0 z-40 bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-2 sm:p-3">
+    <div class="bg-slate-900 border-4 border-purple-400 rounded-2xl sm:rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl text-white flex flex-col max-h-full">
+      <div class="px-3.5 py-2.5 bg-gradient-to-r from-purple-700 to-indigo-800 flex items-center justify-between shrink-0">
         <div class="flex items-center gap-2">
-          <span class="text-2xl">🎭</span>
+          <span class="text-xl">🎭</span>
           <div>
-            <h2 class="font-black text-lg sm:text-xl text-amber-300">10 大職業轉職神殿（5 男 5 女）</h2>
-            <p class="text-xs sm:text-sm text-purple-200">1~10等每級10EXP · 10~50等每級30EXP · 50等+每級50EXP（Lv.10開招、Lv.50加倍）</p>
+            <h2 class="font-black text-base sm:text-lg text-amber-300">10 大職業轉職神殿（5 男 5 女）</h2>
+            <p class="text-[11px] sm:text-xs text-purple-200">1~10等每級10EXP · 10~50等每級30EXP · 50等+每級50EXP（Lv.10開招、Lv.50加倍）</p>
           </div>
         </div>
-        <button onclick="closeModal('jobModal')" class="w-10 h-10 rounded-xl bg-black/25 hover:bg-black/35 font-black text-xl flex items-center justify-center cursor-pointer">✕</button>
+        <button onclick="closeModal('jobModal')" class="w-9 h-9 rounded-xl bg-black/25 hover:bg-black/35 font-black text-lg flex items-center justify-center cursor-pointer">✕</button>
       </div>
-      <div id="jobModalBody" class="p-4 overflow-y-auto space-y-4 flex-1"></div>
+      <div id="jobModalBody" class="p-3 overflow-y-auto space-y-3 flex-1"></div>
     </div>
   </div>
 
-  <!-- 4.5. 扭蛋背包與夥伴展示視窗 (100顆日本動漫明星扭蛋) -->
-  <div id="gachaBagModal" class="fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-2.5 sm:p-4">
-    <div class="bg-white border-4 border-fuchsia-500 rounded-3xl max-w-4xl w-full overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
-      <div class="p-4 bg-gradient-to-r from-fuchsia-600 via-purple-600 to-indigo-600 text-white flex items-center justify-between shrink-0">
+  <!-- 4.5. 扭蛋背包與夥伴展示視窗 -->
+  <div id="gachaBagModal" class="absolute inset-0 z-40 bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-2 sm:p-3">
+    <div class="bg-white border-4 border-fuchsia-500 rounded-2xl sm:rounded-3xl max-w-4xl w-full overflow-hidden shadow-2xl flex flex-col max-h-full">
+      <div class="px-3.5 py-2.5 bg-gradient-to-r from-fuchsia-600 via-purple-600 to-indigo-600 text-white flex items-center justify-between shrink-0">
         <div class="flex items-center gap-2">
-          <span class="text-2xl">🔮</span>
+          <span class="text-xl">🔮</span>
           <div>
-            <h2 class="font-black text-base sm:text-lg">動漫扭蛋背包（一次可選 1 個角色陪伴在紙娃娃旁邊！）</h2>
-            <p class="text-xs text-fuchsia-100">全套 100 顆超人氣日本動漫明星扭蛋：海賊王、咒術迴戰、三麗鷗、寶可夢、鬼滅、吉伊卡哇等</p>
+            <h2 class="font-black text-sm sm:text-base">動漫扭蛋背包（一次可選 1 個角色陪伴在紙娃娃旁邊！）</h2>
+            <p class="text-[11px] text-fuchsia-100">全套 100 顆超人氣日本動漫明星扭蛋</p>
           </div>
         </div>
         <button onclick="closeModal('gachaBagModal')" class="w-9 h-9 rounded-xl bg-black/20 hover:bg-black/30 font-black text-lg flex items-center justify-center cursor-pointer">✕</button>
       </div>
-      <div id="gachaBagModalBody" class="p-4 overflow-y-auto flex-1"></div>
+      <div id="gachaBagModalBody" class="p-3 overflow-y-auto flex-1"></div>
     </div>
   </div>
 
   <!-- 5. 國王（家長）極簡管理後台 -->
-  <div id="reviewModal" class="fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-2.5 sm:p-4">
-    <div class="bg-slate-900 border-4 border-amber-400 rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl text-white flex flex-col max-h-[92vh]">
-      <div class="p-4 bg-gradient-to-r from-slate-800 to-amber-950 border-b border-slate-700 flex items-center justify-between shrink-0">
-        <div class="flex items-center gap-2.5">
-          <span class="text-2xl sm:text-3xl">👑</span>
+  <div id="reviewModal" class="absolute inset-0 z-40 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-2 sm:p-3">
+    <div class="bg-slate-900 border-4 border-amber-400 rounded-2xl sm:rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl text-white flex flex-col max-h-full">
+      <div class="px-3.5 py-2.5 bg-gradient-to-r from-slate-800 to-amber-950 border-b border-slate-700 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="text-xl sm:text-2xl">👑</span>
           <div>
-            <h2 class="font-black text-lg sm:text-xl text-amber-300">國王管理後台（任務勾選 · 新增任務 · 彈性發金幣 · 審核）</h2>
-            <p class="text-xs sm:text-sm text-slate-300">勾選開放的任務孩子才能做；可隨時直接發放金幣與職業硬幣！</p>
+            <h2 class="font-black text-base sm:text-lg text-amber-300">國王管理後台（任務勾選 · 新增任務 · 彈性發金幣 · 審核）</h2>
+            <p class="text-[11px] sm:text-xs text-slate-300">勾選開放的任務孩子才能做；可隨時直接發放金幣與職業硬幣！</p>
           </div>
         </div>
-        <button onclick="closeModal('reviewModal')" class="w-10 h-10 rounded-xl bg-slate-700 hover:bg-slate-600 font-black text-xl flex items-center justify-center cursor-pointer">✕</button>
+        <button onclick="closeModal('reviewModal')" class="w-9 h-9 rounded-xl bg-slate-700 hover:bg-slate-600 font-black text-lg flex items-center justify-center cursor-pointer">✕</button>
       </div>
-      <div id="reviewModalBody" class="p-4 overflow-y-auto space-y-4 flex-1"></div>
+      <div id="reviewModalBody" class="p-3 overflow-y-auto space-y-3 flex-1"></div>
     </div>
   </div>
+
+  </div><!-- end #appViewportFrame -->
 
   <!-- ==================== FIREBASE & GAME ENGINE SCRIPT ==================== -->
   <script type="module">
@@ -1089,7 +1110,7 @@
         pcSession: { active: false, remainingSeconds: 0, isExtendedPhase: false }
       };
     }
-// ... existing code ... -->
+
     function checkDailyResetIfNeeded() {
       const today = getTodayDateString();
       if (roomData.lastResetDate !== today) {
@@ -1297,74 +1318,31 @@
       const kidCard = document.getElementById('roleCard-kid');
       const parentCard = document.getElementById('roleCard-parent');
       if (roleType === 'kid') {
-        kidCard.className = 'role-card border-2 border-amber-400 bg-sky-950/60 hover:bg-sky-900/70 rounded-2xl p-3 text-center transition cursor-pointer ring-2 ring-amber-400';
-        parentCard.className = 'role-card border-2 border-slate-700 bg-slate-800/70 hover:bg-amber-950/50 rounded-2xl p-3 text-center transition cursor-pointer';
+        kidCard.className = 'role-card border-2 border-amber-400 bg-sky-950/60 hover:bg-sky-900/70 rounded-xl p-1.5 sm:p-2 text-center transition cursor-pointer ring-1 ring-amber-400';
+        parentCard.className = 'role-card border-2 border-slate-700 bg-slate-800/70 hover:bg-amber-950/50 rounded-xl p-1.5 sm:p-2 text-center transition cursor-pointer';
+        document.getElementById('kidNameStepBox').classList.remove('hidden');
         document.getElementById('kidSetupStepsBox').classList.remove('hidden');
         document.getElementById('loginParentPinBox').classList.add('hidden');
       } else {
-        parentCard.className = 'role-card border-2 border-amber-400 bg-amber-950/60 hover:bg-amber-900/70 rounded-2xl p-3 text-center transition cursor-pointer ring-2 ring-amber-400';
-        kidCard.className = 'role-card border-2 border-slate-700 bg-slate-800/70 hover:bg-sky-950/50 rounded-2xl p-3 text-center transition cursor-pointer';
+        parentCard.className = 'role-card border-2 border-amber-400 bg-amber-950/60 hover:bg-amber-900/70 rounded-xl p-1.5 sm:p-2 text-center transition cursor-pointer ring-1 ring-amber-400';
+        kidCard.className = 'role-card border-2 border-slate-700 bg-slate-800/70 hover:bg-sky-950/50 rounded-xl p-1.5 sm:p-2 text-center transition cursor-pointer';
+        document.getElementById('kidNameStepBox').classList.add('hidden');
         document.getElementById('kidSetupStepsBox').classList.add('hidden');
         document.getElementById('loginParentPinBox').classList.remove('hidden');
       }
     };
 
-    window.refreshExistingKidsQuickList = function() {
-      const wrap = document.getElementById('existingKidsQuickList');
-      if (!wrap) return;
-      const rState = getCurrentRoomStateForLogin();
-      const kids = Object.entries(rState.roles || {}).filter(([id]) => id !== 'parent');
-      if (kids.length === 0) {
-        wrap.classList.add('hidden');
-        wrap.innerHTML = '';
-        return;
-      }
-      wrap.classList.remove('hidden');
-      wrap.innerHTML = kids.map(([id, k]) => {
-        const jObj = JOBS_DATA.find(j => j.id === k.currentJobId) || JOBS_DATA[0];
-        const lv = k.jobs?.[jObj.id]?.level || 1;
-        return `
-          <button type="button" onclick="quickPickExistingKid('${id}')" class="rpg-btn inline-flex items-center gap-1.5 bg-slate-700 hover:bg-amber-500 hover:text-slate-950 text-amber-200 border border-amber-400/50 text-xs font-black px-2.5 py-1 rounded-xl cursor-pointer">
-            <span>${jObj.icon}</span>
-            <span>${k.customName}</span>
-            <span class="opacity-80">(Lv.${lv})</span>
-          </button>
-        `;
-      }).join('');
-    };
-
-    window.quickPickExistingKid = function(kidId) {
-      const rState = getCurrentRoomStateForLogin();
-      const kid = rState.roles?.[kidId];
-      if (!kid) return;
-      sfx.playInteract();
-      document.getElementById('playerNameInput').value = kid.customName || '';
-      if (kid.appearanceId) {
-        selectedAppearanceId = kid.appearanceId;
-        selectedAppearanceGender = kid.appearanceId.startsWith('APP-F') ? 'female' : 'male';
-      }
-      if (kid.currentJobId) {
-        selectedStarterJobId = kid.currentJobId;
-        previewedJobId = kid.currentJobId;
-      }
-      renderAppearanceSelectorGrid();
-      syncLoginJobGridWithAccount();
-    };
-
     window.switchAppearanceGenderTab = function(gender) {
       sfx.playNav();
       selectedAppearanceGender = gender;
-      const list = APPEARANCES_20.filter(a => a.gender === gender);
-      if (list.length > 0 && !list.some(a => a.id === selectedAppearanceId)) {
-        selectedAppearanceId = list[0].id;
-      }
+      const firstOfGender = APPEARANCES_20.find(a => a.gender === gender);
+      if (firstOfGender) selectedAppearanceId = firstOfGender.id;
       renderAppearanceSelectorGrid();
     };
 
     window.stepAppearanceIndex = function(delta) {
       sfx.playNav();
       const list = APPEARANCES_20.filter(a => a.gender === selectedAppearanceGender);
-      if (list.length === 0) return;
       let idx = list.findIndex(a => a.id === selectedAppearanceId);
       if (idx < 0) idx = 0;
       idx = (idx + delta + list.length) % list.length;
@@ -1373,11 +1351,15 @@
     };
 
     function renderAppearanceSelectorGrid() {
-      const maleTab = document.getElementById('appTab-male');
-      const femaleTab = document.getElementById('appTab-female');
-      if (maleTab && femaleTab) {
-        maleTab.className = `px-3 py-1 rounded-xl cursor-pointer ${selectedAppearanceGender === 'male' ? 'bg-sky-600 text-white' : 'bg-slate-700 text-slate-300'}`;
-        femaleTab.className = `px-3 py-1 rounded-xl cursor-pointer ${selectedAppearanceGender === 'female' ? 'bg-pink-600 text-white' : 'bg-slate-700 text-slate-300'}`;
+      const maleBtn = document.getElementById('appTab-male');
+      const femaleBtn = document.getElementById('appTab-female');
+      if (maleBtn && femaleBtn) {
+        maleBtn.className = selectedAppearanceGender === 'male'
+          ? 'px-2 py-0.5 rounded-lg bg-sky-600 text-white cursor-pointer'
+          : 'px-2 py-0.5 rounded-lg bg-slate-700 text-slate-300 cursor-pointer';
+        femaleBtn.className = selectedAppearanceGender === 'female'
+          ? 'px-2 py-0.5 rounded-lg bg-pink-600 text-white cursor-pointer'
+          : 'px-2 py-0.5 rounded-lg bg-slate-700 text-slate-300 cursor-pointer';
       }
 
       const list = APPEARANCES_20.filter(a => a.gender === selectedAppearanceGender);
@@ -1389,155 +1371,193 @@
       const currentApp = list[idx];
 
       const container = document.getElementById('appearanceGridContainer');
-      if (container && currentApp) {
+      if (container) {
         container.innerHTML = `
-          <div class="bg-slate-950/90 border-2 border-amber-400/70 rounded-2xl p-3 flex flex-col justify-between gap-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-black bg-amber-400/20 text-amber-300 border border-amber-400/40 px-2.5 py-0.5 rounded-full">
-                ${selectedAppearanceGender === 'male' ? '👦 男生造型' : '👧 女生造型'} · 第 ${idx + 1} / ${list.length} 款
-              </span>
-              <span class="text-xs font-bold text-slate-400">可套用全部紙娃娃服裝</span>
+          <div class="bg-slate-950/90 border border-slate-700 rounded-xl p-2 flex items-center justify-between gap-2">
+            <button type="button" onclick="stepAppearanceIndex(-1)" class="rpg-btn px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-white font-black text-xs cursor-pointer shrink-0">
+              ◀ 上一個
+            </button>
+            <div class="text-center min-w-0 flex-1">
+              <div class="text-[10px] font-bold text-slate-400">${idx + 1} / ${list.length}</div>
+              <div class="font-black text-xs sm:text-sm text-amber-300 truncate">${currentApp.icon} ${currentApp.name}</div>
             </div>
-            <div class="flex items-center justify-between gap-2 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5">
-              <button type="button" onclick="stepAppearanceIndex(-1)" class="rpg-btn bg-slate-700 hover:bg-amber-500 hover:text-slate-950 text-white font-black text-xs sm:text-sm px-3 py-2 rounded-xl cursor-pointer shrink-0">
-                ◀ 上一個
-              </button>
-              <div class="text-center px-1">
-                <div class="text-2xl mb-0.5">${currentApp.icon}</div>
-                <div class="font-black text-base sm:text-lg text-amber-300 leading-snug">${currentApp.name}</div>
-              </div>
-              <button type="button" onclick="stepAppearanceIndex(1)" class="rpg-btn bg-slate-700 hover:bg-amber-500 hover:text-slate-950 text-white font-black text-xs sm:text-sm px-3 py-2 rounded-xl cursor-pointer shrink-0">
-                下一個 ▶
-              </button>
-            </div>
+            <button type="button" onclick="stepAppearanceIndex(1)" class="rpg-btn px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-white font-black text-xs cursor-pointer shrink-0">
+              下一個 ▶
+            </button>
           </div>
         `;
       }
 
-      const prevCanvas = document.getElementById('loginAppearancePreview');
-      if (prevCanvas) {
-        const pCtx = prevCanvas.getContext('2d');
-        pCtx.clearRect(0, 0, prevCanvas.width, prevCanvas.height);
-        drawPaperDollCharacter(pCtx, 55, 88, 1.35, 'preview', {
-          appearanceId: selectedAppearanceId,
+      const previewCanvas = document.getElementById('loginAppearancePreview');
+      if (previewCanvas) {
+        const pCtx = previewCanvas.getContext('2d');
+        pCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+        drawPaperDollCharacter(pCtx, 38, 62, 0.95, 'preview', {
+          appearanceId: currentApp.id,
           currentJobId: selectedStarterJobId,
-          equipped: { head: null, outfit: null, cape: null, mainHand: null, offHand: null, shoes: null }
+          equipped: {}
         }, 0, false);
       }
     }
 
-    function getAccountUnlockedJobsMap() {
-      const nameVal = document.getElementById('playerNameInput')?.value.trim() || '';
-      const existing = findExistingKidByName(nameVal);
-      if (existing && existing.data.jobs) {
-        return existing.data.jobs;
+    function refreshExistingKidsQuickList() {
+      const box = document.getElementById('existingKidsQuickList');
+      if (!box) return;
+      const rState = getCurrentRoomStateForLogin();
+      const entries = Object.entries(rState.roles || {}).filter(([id]) => id !== 'parent');
+      if (entries.length === 0) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
       }
-      const defaultMap = {};
-      JOBS_DATA.forEach(j => {
-        defaultMap[j.id] = { unlocked: j.tier === 'starter', level: 1, exp: 0 };
-      });
-      return defaultMap;
+      box.classList.remove('hidden');
+      box.innerHTML = entries.map(([, k]) => {
+        const j = JOBS_DATA.find(x => x.id === k.currentJobId) || JOBS_DATA[0];
+        const lv = k.jobs?.[j.id]?.level || 1;
+        return `
+          <button type="button" onclick="quickSelectExistingKid('${(k.customName || '').replace(/'/g, "\\'")}')" class="px-2 py-0.5 rounded-lg bg-sky-900/90 hover:bg-amber-400 hover:text-slate-950 border border-sky-400/50 text-[11px] font-black text-sky-200 cursor-pointer transition">
+            ${j.icon} ${k.customName} (Lv.${lv})
+          </button>
+        `;
+      }).join('');
     }
 
-    window.syncLoginJobGridWithAccount = function() {
-      const unlockedMap = getAccountUnlockedJobsMap();
-      if (!unlockedMap[selectedStarterJobId]?.unlocked) {
-        const firstUnlocked = JOBS_DATA.find(j => unlockedMap[j.id]?.unlocked) || JOBS_DATA[0];
-        selectedStarterJobId = firstUnlocked.id;
+    window.quickSelectExistingKid = function(name) {
+      sfx.playNav();
+      const inp = document.getElementById('playerNameInput');
+      if (inp) inp.value = name;
+      syncLoginJobGridWithAccount();
+    };
+
+    function syncLoginJobGridWithAccount() {
+      const nameVal = document.getElementById('playerNameInput')?.value.trim() || '';
+      const existing = findExistingKidByName(nameVal);
+
+      if (existing && existing.data) {
+        if (existing.data.appearanceId) {
+          selectedAppearanceId = existing.data.appearanceId;
+          const appObj = APPEARANCES_20.find(a => a.id === selectedAppearanceId);
+          if (appObj) selectedAppearanceGender = appObj.gender;
+          renderAppearanceSelectorGrid();
+        }
+        if (existing.data.currentJobId) {
+          selectedStarterJobId = existing.data.currentJobId;
+          previewedJobId = existing.data.currentJobId;
+        }
       }
-      if (!previewedJobId) previewedJobId = selectedStarterJobId;
 
       const grid = document.getElementById('starterJobsIconGrid');
-      if (grid) {
-        grid.innerHTML = JOBS_DATA.map(job => {
-          const isUnlocked = !!unlockedMap[job.id]?.unlocked;
-          const isSelected = selectedStarterJobId === job.id && isUnlocked;
-          const isPreviewed = previewedJobId === job.id;
-          return `
-            <button type="button" onclick="clickStarterJobIcon('${job.id}')" title="點擊揭曉職業名稱"
-              class="relative py-2.5 rounded-2xl border-2 flex flex-col items-center justify-center transition cursor-pointer
-              ${isSelected ? 'border-amber-400 bg-indigo-900/90 ring-2 ring-amber-400 scale-105' : isPreviewed ? 'border-sky-400 bg-slate-800' : 'border-slate-700 bg-slate-900/80 hover:border-slate-500'}
-              ${!isUnlocked ? 'grayscale opacity-55' : ''}">
-              <span class="text-2xl sm:text-3xl">${job.icon}</span>
-              ${!isUnlocked ? `<span class="absolute top-1 right-1 text-[10px]">🔒</span>` : `<span class="text-[10px] font-black text-emerald-300 mt-0.5">LV.${unlockedMap[job.id]?.level || 1}</span>`}
-            </button>
-          `;
-        }).join('');
+      if (!grid) return;
+
+      grid.innerHTML = JOBS_DATA.map(job => {
+        const isUnlocked = existing
+          ? Boolean(existing.data.jobs?.[job.id]?.unlocked)
+          : job.tier === 'starter';
+        const isSelected = previewedJobId === job.id;
+
+        return `
+          <button type="button" onclick="selectStarterJobIcon('${job.id}')" class="relative rounded-xl p-1.5 border-2 transition cursor-pointer flex flex-col items-center justify-center ${
+            isSelected
+              ? 'border-amber-400 bg-indigo-900/90 scale-105 shadow-lg'
+              : isUnlocked
+                ? 'border-slate-600 bg-slate-900 hover:border-amber-300'
+                : 'border-slate-800 bg-slate-950/80 opacity-60 hover:opacity-90'
+          }">
+            <span class="text-lg sm:text-xl ${!isUnlocked ? 'grayscale' : ''}">${job.icon}</span>
+            ${!isUnlocked ? '<span class="absolute top-0.5 right-1 text-[9px]">🔒</span>' : ''}
+          </button>
+        `;
+      }).join('');
+
+      const job = JOBS_DATA.find(j => j.id === previewedJobId) || JOBS_DATA[0];
+      const isPreviewUnlocked = existing
+        ? Boolean(existing.data.jobs?.[job.id]?.unlocked)
+        : job.tier === 'starter';
+
+      if (isPreviewUnlocked) {
+        selectedStarterJobId = job.id;
       }
 
-      const activeJobObj = JOBS_DATA.find(j => j.id === selectedStarterJobId) || JOBS_DATA[0];
+      const activeJob = JOBS_DATA.find(j => j.id === selectedStarterJobId) || JOBS_DATA[0];
       const tagEl = document.getElementById('starterJobRevealedTag');
-      if (tagEl) tagEl.textContent = `${activeJobObj.icon} 已選：${activeJobObj.name}`;
+      if (tagEl) tagEl.textContent = `${activeJob.icon} 已選：${activeJob.name}`;
 
-      const prevJob = JOBS_DATA.find(j => j.id === previewedJobId) || activeJobObj;
-      const prevUnlocked = !!unlockedMap[prevJob.id]?.unlocked;
       const dIcon = document.getElementById('starterJobDetailIcon');
       const dName = document.getElementById('starterJobDetailName');
       const dSkill = document.getElementById('starterJobDetailSkill');
       const dBadge = document.getElementById('starterJobDetailBadge');
-      if (dIcon) dIcon.textContent = prevJob.icon;
-      if (dName) dName.textContent = `${prevJob.name}（${prevJob.gender === 'male' ? '男生風格' : '女生風格'}）`;
-      if (dSkill) dSkill.textContent = `專屬招式【${prevJob.skillName}】· ${prevJob.lv10Desc}`;
+      if (dIcon) dIcon.textContent = job.icon;
+      if (dName) dName.textContent = job.name;
+      if (dSkill) dSkill.textContent = `專屬招式【${job.skillName}】· ${job.lv10Desc}`;
       if (dBadge) {
-        if (prevUnlocked) {
-          dBadge.textContent = '✓ 已開啟 · 可出戰';
-          dBadge.className = 'text-[11px] font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2.5 py-1 rounded-lg shrink-0';
+        if (isPreviewUnlocked) {
+          dBadge.className = 'text-[10px] font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-lg shrink-0';
+          dBadge.textContent = '✓ 可出戰';
         } else {
-          dBadge.textContent = `🔒 未開啟（需 ${prevJob.unlockCoins} 職業硬幣解鎖，僅可預覽）`;
-          dBadge.className = 'text-[11px] font-black bg-slate-800 text-slate-300 border border-slate-600 px-2.5 py-1 rounded-lg shrink-0';
+          dBadge.className = 'text-[10px] font-black bg-slate-700/70 text-amber-300 border border-amber-400/40 px-2 py-0.5 rounded-lg shrink-0';
+          dBadge.textContent = `🔒 需 ${job.unlockCoins} 🎖️`;
         }
       }
-    };
+    }
 
-    window.clickStarterJobIcon = function(jobId) {
+    window.selectStarterJobIcon = function(jobId) {
       sfx.playNav();
       previewedJobId = jobId;
-      const unlockedMap = getAccountUnlockedJobsMap();
-      if (unlockedMap[jobId]?.unlocked) {
-        selectedStarterJobId = jobId;
-      }
       syncLoginJobGridWithAccount();
     };
 
     window.enterTownWithRole = async function() {
       sfx.init();
-      const rCode = (document.getElementById('roomCodeInput')?.value.trim().toUpperCase()) || 'HAPPY888';
-      currentRoomId = rCode;
+      const rawRoom = document.getElementById('roomCodeInput')?.value.trim().toUpperCase() || 'HAPPY888';
+      currentRoomId = rawRoom || 'HAPPY888';
+      document.getElementById('roomCodeInput').value = currentRoomId;
 
-      if (!isCloudConnected) {
+      if (!isCloudConnected || !db) {
         roomData = loadLocalRoomFallback(currentRoomId);
+      } else {
+        subscribeToRoom(currentRoomId);
       }
 
       if (selectedLoginRole === 'parent') {
         const pin = document.getElementById('loginPinInput')?.value.trim() || '';
         const expectedPin = roomData.parentPin || '0000';
         if (pin !== expectedPin) {
-          return showToast('❌ 國王密碼錯誤！預設密碼為 0000');
+          return showToast('❌ 國王密碼錯誤，請重新確認！');
         }
         currentRoleId = 'parent';
-      } else {
-        const nameInput = document.getElementById('playerNameInput')?.value.trim() || '';
-        if (!nameInput) {
-          return showToast('✏️ 請先輸入你的冒險名字喔！');
+        if (!roomData.roles.parent) {
+          roomData.roles.parent = createDefaultRoomState().roles.parent;
         }
-        const unlockedMap = getAccountUnlockedJobsMap();
-        if (!unlockedMap[previewedJobId]?.unlocked) {
-          return showToast('🔒 目前預覽的是尚未購買開啟的職業（反灰），請先點選彩色已開啟的職業進入小鎮！');
+      } else {
+        const kidName = document.getElementById('playerNameInput')?.value.trim() || '';
+        if (!kidName) {
+          return showToast('✏️ 請先輸入你的冒險名字，或點選上方已有角色！');
         }
 
-        const existing = findExistingKidByName(nameInput);
+        const previewJob = JOBS_DATA.find(j => j.id === previewedJobId) || JOBS_DATA[0];
+        const existing = findExistingKidByName(kidName);
+        const isPreviewUnlocked = existing
+          ? Boolean(existing.data.jobs?.[previewJob.id]?.unlocked)
+          : previewJob.tier === 'starter';
+
+        if (!isPreviewUnlocked) {
+          return showToast(`🔒 【${previewJob.name}】尚未購買開啟！請先點選彩色的已開啟職業進入小鎮`);
+        }
+
         if (existing) {
           currentRoleId = existing.id;
+          roomData.roles[currentRoleId].currentJobId = selectedStarterJobId;
           roomData.roles[currentRoleId].appearanceId = selectedAppearanceId;
-          if (roomData.roles[currentRoleId].jobs?.[selectedStarterJobId]?.unlocked) {
-            roomData.roles[currentRoleId].currentJobId = selectedStarterJobId;
-          }
         } else {
-          const newId = 'kid_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
+          const newId = 'kid_' + Date.now().toString(36);
           currentRoleId = newId;
-          const spawnX = 680 + Math.floor(Math.random() * 120);
-          const spawnY = 480 + Math.floor(Math.random() * 80);
-          roomData.roles[newId] = createChildProfile(nameInput, selectedStarterJobId, spawnX, spawnY, selectedAppearanceId);
+          roomData.roles[newId] = createChildProfile(
+            kidName,
+            selectedStarterJobId,
+            720 + Math.floor(Math.random() * 60),
+            500 + Math.floor(Math.random() * 40),
+            selectedAppearanceId
+          );
         }
       }
 
@@ -1546,93 +1566,92 @@
       player.x = me.x || 740;
       player.y = me.y || 520;
       player.dir = me.dir || 'down';
-      me.lastSeen = Date.now();
-
       isLoggedIn = true;
+
       document.getElementById('loginOverlay').classList.add('hidden');
-      subscribeToRoom(currentRoomId);
-      await saveRoomState();
       updateHud();
-      showToast(`🎉 歡迎【${me.customName}】來到冒險者日常小鎮！`);
+      await saveRoomState();
+      sfx.playInteract();
+      showToast(`🎉 歡迎來到冒險者日常小鎮，${me.customName}！`);
     };
 
     window.openLoginScreen = function() {
+      sfx.playNav();
       isLoggedIn = false;
       closeAllModals();
       document.getElementById('loginOverlay').classList.remove('hidden');
       refreshExistingKidsQuickList();
-      renderAppearanceSelectorGrid();
       syncLoginJobGridWithAccount();
     };
 
-    // --- 7. 時間與「永遠白天」被動技能系統 ---
-    let timePreviewOffsetHours = 0;
-
-    window.cycleTimeOverride = function() {
-      if (currentRoleId !== 'parent') return;
-      sfx.playNav();
-      timePreviewOffsetHours = (timePreviewOffsetHours + 6) % 24;
-      showToast(`🕰️ 國王時間預覽已切換（+${timePreviewOffsetHours} 小時）`);
-    };
+    // --- 7. 真實時間日夜系統與玩家畫布狀態 ---
+    let timeOverrideMode = 'auto'; // 'auto' | 'day' | 'dusk' | 'night'
 
     function getEffectiveTimeState() {
       const now = new Date();
-      const rawHour = (now.getHours() + timePreviewOffsetHours) % 24;
-      const minute = now.getMinutes();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const clockText = `${hh}:${mm}`;
 
-      let alwaysDayActive = false;
-      Object.values(roomData.roles || {}).forEach(r => {
-        const jId = r.currentJobId;
-        if ((jId === 'M-05' || jId === 'F-05') && (r.jobs?.[jId]?.level || 1) >= 10) {
-          alwaysDayActive = true;
-        }
-      });
+      const me = roomData.roles?.[currentRoleId];
+      const activeJob = JOBS_DATA.find(j => j.id === me?.currentJobId);
+      const jobLv = me?.jobs?.[activeJob?.id]?.level || 1;
+      const alwaysDay = activeJob?.skillType === 'always_daytime' && jobLv >= 10;
 
-      const badgeEl = document.getElementById('hudAlwaysDayBadge');
-      if (badgeEl) badgeEl.classList.toggle('hidden', !alwaysDayActive);
+      const dayBadge = document.getElementById('hudAlwaysDayBadge');
+      if (dayBadge) dayBadge.classList.toggle('hidden', !alwaysDay);
 
-      const effectiveHour = alwaysDayActive ? 12 : rawHour;
       let phase = 'day';
-      let icon = '☀️';
-      let label = '白天';
-      let skyTint = 'rgba(0,0,0,0)';
-
-      if (effectiveHour >= 6 && effectiveHour < 17) {
+      if (alwaysDay) {
         phase = 'day';
-        icon = '☀️';
-        label = '白天';
-        skyTint = 'rgba(0,0,0,0)';
-      } else if (effectiveHour >= 17 && effectiveHour < 19) {
-        phase = 'dusk';
-        icon = '🌇';
-        label = '黃昏';
-        skyTint = 'rgba(234, 88, 12, 0.22)';
+      } else if (currentRoleId === 'parent' && timeOverrideMode !== 'auto') {
+        phase = timeOverrideMode;
       } else {
-        phase = 'night';
-        icon = '🌙';
-        label = '夜晚';
-        skyTint = 'rgba(15, 23, 42, 0.36)';
+        const h = now.getHours();
+        if (h >= 6 && h < 17) phase = 'day';
+        else if (h >= 17 && h < 19) phase = 'dusk';
+        else phase = 'night';
       }
 
-      const clockStr = `${String(rawHour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+      const meta = {
+        day: { icon: '☀️', label: '白天', skyTint: 'rgba(0,0,0,0)' },
+        dusk: { icon: '🌇', label: '黃昏', skyTint: 'rgba(249, 115, 22, 0.16)' },
+        night: { icon: '🌙', label: '夜晚', skyTint: 'rgba(15, 23, 42, 0.48)' }
+      }[phase];
+
       const iconEl = document.getElementById('hudTimeIcon');
       const clockEl = document.getElementById('hudClockText');
       const phaseEl = document.getElementById('hudPhaseText');
-      if (iconEl) iconEl.textContent = icon;
-      if (clockEl) clockEl.textContent = clockStr;
-      if (phaseEl) phaseEl.textContent = alwaysDayActive ? '永遠白天' : label;
+      const modeEl = document.getElementById('hudTimeModeTag');
+      if (iconEl) iconEl.textContent = meta.icon;
+      if (clockEl) clockEl.textContent = clockText;
+      if (phaseEl) phaseEl.textContent = meta.label;
+      if (modeEl) {
+        modeEl.textContent = alwaysDay
+          ? '(永遠白天)'
+          : (currentRoleId === 'parent' && timeOverrideMode !== 'auto' ? '(國王預覽)' : '(真實時間)');
+      }
 
-      return { phase, skyTint, rawHour };
+      return { phase, skyTint: meta.skyTint, clockText };
     }
 
-    // --- 8. 玩家物理移動、空白鍵跳躍與互動碰撞引擎 ---
+    window.cycleTimeOverride = function() {
+      if (currentRoleId !== 'parent') {
+        return showToast('⏰ 冒險者的時間嚴格跟隨現實世界喔！');
+      }
+      sfx.playNav();
+      const order = ['auto', 'day', 'dusk', 'night'];
+      timeOverrideMode = order[(order.indexOf(timeOverrideMode) + 1) % order.length];
+      getEffectiveTimeState();
+    };
+
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
 
     const player = {
       x: 740,
       y: 520,
-      speed: 250,
+      speed: 225,
       dir: 'down',
       walkAnim: 0,
       jumpZ: 0,
@@ -1640,17 +1659,28 @@
     };
 
     const keysDown = {};
-    const remotePlayers = {};
     const particles = [];
     const floatingTexts = [];
     let nearbyTarget = null;
     let lastSyncPush = 0;
 
     function resizeCanvas() {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
+      const frame = document.getElementById('appViewportFrame');
+      if (frame) {
+        canvas.width = frame.clientWidth || window.innerWidth;
+        canvas.height = frame.clientHeight || window.innerHeight;
+      } else {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+      const ratioBadge = document.getElementById('viewportRatioBadge');
+      if (ratioBadge) {
+        const isMobilePortrait = window.innerWidth <= 767 && window.innerHeight > window.innerWidth;
+        ratioBadge.textContent = isMobilePortrait ? '📱 手機 9:16 直屏模式' : '🖥️ 電腦/平板 16:9 寬屏模式';
+      }
     }
     window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('orientationchange', resizeCanvas);
     resizeCanvas();
 
     function spawnBurstParticles(x, y, color, count = 16) {
@@ -2198,20 +2228,20 @@
 
       // 6. 醒目的「🛸 神秘墜毀飛碟 · 即將開放」木牌告示
       ctx.fillStyle = '#78350f';
-      ctx.fillRect(cx - 4, cy + 36, 8, 22);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
+      ctx.fillRect(cx - 5, cy + 36, 10, 24);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
       ctx.beginPath();
-      ctx.roundRect(cx - 84, cy + 28, 168, 26, 9);
+      ctx.roundRect(cx - 115, cy + 26, 230, 32, 11);
       ctx.fill();
       ctx.strokeStyle = '#facc15';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.5;
       ctx.stroke();
 
       ctx.fillStyle = '#fde047';
-      ctx.font = '900 12px "Noto Sans TC", sans-serif';
+      ctx.font = '900 16px "Noto Sans TC", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('🛸 神秘墜毀飛碟 · 即將開放', cx, cy + 41);
+      ctx.fillText('🛸 神秘墜毀飛碟 · 即將開放', cx, cy + 42);
 
       ctx.restore();
     }
@@ -2836,20 +2866,23 @@
       ctx.ellipse(z.doorX, z.doorY, 28, 12, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 建築招牌
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+      // 建築招牌（放大字體與看板，讓小朋友一眼看清楚）
+      const signLabel = `${z.npcEmoji} ${z.name}`;
+      ctx.font = '900 17px "Noto Sans TC", sans-serif';
+      const signW = Math.max(166, ctx.measureText(signLabel).width + 28);
+      const signH = 32;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
       ctx.beginPath();
-      ctx.roundRect(z.x - 66, top - 16, 132, 24, 8);
+      ctx.roundRect(z.x - signW / 2, top - 24, signW, signH, 10);
       ctx.fill();
       ctx.strokeStyle = '#fbbf24';
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 2.2;
       ctx.stroke();
 
       ctx.fillStyle = '#fef08a';
-      ctx.font = '900 12px "Noto Sans TC", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`${z.npcEmoji} ${z.name}`, z.x, top - 4);
+      ctx.fillText(signLabel, z.x, top - 8);
       ctx.restore();
     }
 
@@ -3424,85 +3457,95 @@
       document.getElementById('zoneModalTitle').textContent = z.name;
 
       if (zoneId === 'bulletin') {
-        document.getElementById('zoneModalSubtitle').textContent = '小鎮所有貨幣、鑰匙與職業經驗值的獲取方式總整理！';
+        document.getElementById('zoneModalSubtitle').textContent = '小鎮所有貨幣、鑰匙與經驗值的完整規則說明';
         body.innerHTML = `
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div class="bg-amber-100 border-2 border-amber-400 rounded-2xl p-4 space-y-1.5">
+            <div class="bg-amber-50 border-2 border-amber-400 rounded-2xl p-4 space-y-2">
               <div class="font-black text-base sm:text-lg text-amber-900 flex items-center gap-2"><span>🪙</span><span>金幣（購買裝備、服裝、鑰匙與扭蛋）</span></div>
-              <ul class="text-xs sm:text-sm font-bold text-amber-950 space-y-1 list-disc pl-5">
-                <li><strong>日常任務屋：</strong>完成並核准可獲 <strong>+5 金幣</strong></li>
-                <li><strong>專業任務工坊：</strong>完成並核准可獲 <strong>+10 金幣</strong></li>
-                <li><strong>課業任務塔：</strong>完成並核准可獲 <strong>+10 金幣</strong></li>
-                <li><strong>日程表完成加碼：</strong>排入日程表完成額外 <strong>+2 金幣</strong></li>
-                <li><strong>每日小鎮探索：</strong>每 3 小時在草叢/池邊調查可獲 <strong>+2 金幣</strong>（每天最多 5 次）</li>
-                <li><strong>小鎮銀行定存 & 幸運遊樂場：</strong>存錢賺利息或猜骰子翻倍！</li>
+              <ul class="text-xs sm:text-sm font-bold text-slate-800 space-y-1.5 list-disc pl-5">
+                <li><strong class="text-amber-800">🧸 日常任務屋：</strong>完成核准獲 <span class="font-black text-rose-600">+5 金幣</span></li>
+                <li><strong class="text-orange-700">⚒️ 專業任務工坊：</strong>完成核准獲 <span class="font-black text-rose-600">+10 金幣</span></li>
+                <li><strong class="text-indigo-700">🦉 課業任務塔：</strong>完成核准獲 <span class="font-black text-rose-600">+20 金幣</span></li>
+                <li><strong class="text-emerald-700">📅 日程表加碼：</strong>排入日程完成額外 <span class="font-black text-emerald-700">+2 金幣</span></li>
+                <li><strong class="text-sky-700">✨ 每日小鎮探索：</strong>每 <span class="font-black text-sky-700">3 小時</span> 調查草叢/池邊獲 <span class="font-black text-rose-600">+2 金幣</span>（每天上限 <span class="font-black text-slate-950">5 次</span>）</li>
+                <li><strong class="text-purple-700">🏦 銀行定存 & 🎲 遊樂場：</strong>定存滿期領利息，猜中骰子 <span class="font-black text-rose-600">10 變 20 金幣</span>！</li>
               </ul>
             </div>
 
-            <div class="bg-purple-100 border-2 border-purple-400 rounded-2xl p-4 space-y-1.5">
+            <div class="bg-purple-50 border-2 border-purple-400 rounded-2xl p-4 space-y-2">
               <div class="font-black text-base sm:text-lg text-purple-900 flex items-center gap-2"><span>🎖️</span><span>職業硬幣（解鎖 10 大職業）</span></div>
-              <ul class="text-xs sm:text-sm font-bold text-purple-950 space-y-1 list-disc pl-5">
-                <li><strong>職業每升 1 級：</strong>經驗條集滿升級時自動獲得 <strong>+1 枚職業硬幣</strong>！</li>
-                <li><strong>國王特別獎勵：</strong>表現優異時可由國王在後台直接發放職業硬幣。</li>
-                <li><strong>使用方式：</strong>前往右下角<strong>【🗿 轉職神殿】</strong>或點上方<strong>【🎭 10大職業】</strong>，花費 5～10 枚職業硬幣解鎖新職業！</li>
+              <ul class="text-xs sm:text-sm font-bold text-slate-800 space-y-1.5 list-disc pl-5">
+                <li><strong class="text-purple-800">⬆️ 職業每升 1 級：</strong>經驗條集滿升級自動獲得 <span class="font-black text-purple-700">+1 枚職業硬幣</span>！</li>
+                <li><strong class="text-amber-700">👑 國王特別獎勵：</strong>表現優異時由國王在後台直接發放。</li>
+                <li><strong class="text-indigo-700">🗿 轉職神殿解鎖：</strong>前往右下角<strong>【轉職神殿】</strong>，花費 <span class="font-black text-rose-600">5～10 枚</span> 職業硬幣解鎖新職業！</li>
               </ul>
             </div>
 
-            <div class="bg-yellow-100 border-2 border-yellow-500 rounded-2xl p-4 space-y-1.5">
+            <div class="bg-yellow-50 border-2 border-yellow-500 rounded-2xl p-4 space-y-2">
               <div class="font-black text-base sm:text-lg text-yellow-950 flex items-center gap-2"><span>🗝️🔑</span><span>銅鑰匙 & 金鑰匙（開啟桌上型電腦）</span></div>
-              <ul class="text-xs sm:text-sm font-bold text-yellow-950 space-y-1 list-disc pl-5">
-                <li><strong>銅鑰匙（20 金幣）：</strong>在【武器裝備店】購買（每人每天限購 <strong>3 隻</strong>），可開啟桌上型電腦 <strong>1 小時</strong>。</li>
-                <li><strong>金鑰匙（35 金幣）：</strong>在【武器裝備店】購買（每人每天限購 <strong>1 隻</strong>），可開啟桌上型電腦 <strong>2 小時</strong>。</li>
-                <li><strong>使用方式：</strong>購買後走到【🖥️ 桌上型電腦】按下啟動即可開始倒數計時！</li>
+              <ul class="text-xs sm:text-sm font-bold text-slate-800 space-y-1.5 list-disc pl-5">
+                <li><strong class="text-amber-700">🗝️ 銅鑰匙（20 金幣）：</strong>於【武器裝備店】購買（每人每天限購 <span class="font-black text-rose-600">3 隻</span>），開啟電腦 <span class="font-black text-sky-700">1 小時</span>。</li>
+                <li><strong class="text-yellow-700">🔑 金鑰匙（35 金幣）：</strong>於【武器裝備店】購買（每人每天限購 <span class="font-black text-rose-600">1 隻</span>），開啟電腦 <span class="font-black text-sky-700">2 小時</span>。</li>
+                <li><strong class="text-cyan-700">🖥️ 啟動方式：</strong>走到下方<strong>【桌上型電腦】</strong>使用鑰匙即開始倒數！</li>
               </ul>
             </div>
 
-            <div class="bg-emerald-100 border-2 border-emerald-400 rounded-2xl p-4 space-y-1.5">
-              <div class="font-black text-base sm:text-lg text-emerald-950 flex items-center gap-2"><span>⭐</span><span>職業經驗值 EXP（升級與開啟招式）</span></div>
-              <ul class="text-xs sm:text-sm font-bold text-emerald-950 space-y-1 list-disc pl-5">
-                <li><strong>日常任務：</strong>每完成 1 項獲得 <strong>+1 EXP</strong></li>
-                <li><strong>專業任務：</strong>每完成 1 項獲得 <strong>+2 EXP</strong></li>
-                <li><strong>課業任務：</strong>每完成 1 項獲得 <strong>+3 EXP</strong></li>
-                <li><strong>等級里程碑：</strong>Lv.1～10 每級需 10 EXP（<strong>Lv.10 覺醒職業專屬被動技能</strong>，Lv.50 技能效果再加倍！）</li>
+            <div class="bg-emerald-50 border-2 border-emerald-400 rounded-2xl p-4 space-y-2">
+              <div class="font-black text-base sm:text-lg text-emerald-950 flex items-center gap-2"><span>⭐</span><span>職業經驗值 EXP（升級與覺醒招式）</span></div>
+              <ul class="text-xs sm:text-sm font-bold text-slate-800 space-y-1.5 list-disc pl-5">
+                <li><strong class="text-amber-800">🧸 日常任務：</strong>每完成 1 項獲得 <span class="font-black text-emerald-700">+1 EXP</span></li>
+                <li><strong class="text-orange-700">⚒️ 專業任務：</strong>每完成 1 項獲得 <span class="font-black text-emerald-700">+2 EXP</span></li>
+                <li><strong class="text-indigo-700">🦉 課業任務：</strong>每完成 1 項獲得 <span class="font-black text-emerald-700">+3 EXP</span></li>
+                <li><strong class="text-rose-700">🔥 技能覺醒：</strong><span class="font-black text-rose-600">Lv.10</span> 開啟職業專屬被動技能，<span class="font-black text-rose-600">Lv.50</span> 效果加倍！</li>
               </ul>
             </div>
           </div>
         `;
       } else if (zoneId === 'daily' || zoneId === 'skill' || zoneId === 'study') {
-        const rewardGold = zoneId === 'daily' ? 5 : 10;
+        const rewardGold = zoneId === 'daily' ? 5 : (zoneId === 'study' ? 20 : 10);
         const rewardExp = zoneId === 'daily' ? 1 : (zoneId === 'skill' ? 2 : 3);
-        document.getElementById('zoneModalSubtitle').textContent = `先在這裡按「📜 接取任務」，再打開「📅 任務日程表」安排半小時時段（完成可得 +${rewardGold} 金幣與 +${rewardExp} EXP）`;
+        document.getElementById('zoneModalSubtitle').textContent = `📜 接取任務 → 📅 排入日程 → 👑 核准領獎`;
 
         const zoneQuests = (roomData.quests || []).filter(q => q.zone === zoneId && q.enabled);
         const acceptedIds = Array.isArray(me.acceptedQuestIds) ? me.acceptedQuestIds : [];
 
         body.innerHTML = `
-          <div class="bg-amber-100 border-2 border-amber-300 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-black text-amber-950">
-            <span>💡 冒險步驟：1. 在此接取任務 → 2. 點上方「📅 任務日程表」排入時段！</span>
-            <button onclick="closeModal('zoneModal'); openScheduleModal();" class="rpg-btn bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-3 py-1.5 rounded-xl cursor-pointer">
-              📅 前往任務日程表
+          <div class="bg-amber-100 border-2 border-amber-300 rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-xs sm:text-sm font-black text-amber-950">
+              <span class="bg-white px-2.5 py-1 rounded-xl border border-amber-300">1️⃣ 📜 接取</span>
+              <span>➔</span>
+              <span class="bg-white px-2.5 py-1 rounded-xl border border-amber-300">2️⃣ 📅 排日程</span>
+              <span>➔</span>
+              <span class="bg-amber-400 px-2.5 py-1 rounded-xl text-slate-950">🎁 +${rewardGold}🪙 +${rewardExp}⭐</span>
+            </div>
+            <button onclick="closeModal('zoneModal'); openScheduleModal();" class="rpg-btn bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs px-3 py-1.5 rounded-xl cursor-pointer">
+              📅 日程表
             </button>
           </div>
           ${
             zoneQuests.length === 0
-              ? `<div class="bg-white rounded-2xl p-6 text-center text-slate-500 font-bold">國王目前尚未在此建築開放任務喔！</div>`
+              ? `<div class="bg-white rounded-2xl p-6 text-center text-slate-500 font-bold">📭 目前尚未開放任務</div>`
               : zoneQuests.map(q => {
                   const isAccepted = acceptedIds.includes(q.id);
                   return `
-                    <div class="bg-white border-2 ${isAccepted ? 'border-emerald-400 bg-emerald-50/50' : 'border-amber-200'} rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+                    <div class="bg-white border-2 ${isAccepted ? 'border-emerald-400 bg-emerald-50/50' : 'border-amber-200'} rounded-2xl p-3 flex items-center justify-between gap-3">
                       <div>
-                        <div class="font-black text-base text-slate-900">${q.title}</div>
-                        <div class="text-xs font-bold text-amber-700 mt-0.5">基礎獎勵：+${rewardGold} 🪙 · +${rewardExp} EXP（排入日程完成再加碼 +2 🪙）</div>
+                        <div class="font-black text-sm sm:text-base text-slate-900">${q.title}</div>
+                        <div class="flex items-center gap-1.5 mt-1">
+                          <span class="text-xs font-black bg-amber-100 text-amber-900 px-2 py-0.5 rounded-lg">+${rewardGold} 🪙</span>
+                          <span class="text-xs font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-lg">+${rewardExp} EXP</span>
+                          <span class="text-[11px] font-bold text-slate-500">+2🪙(日程)</span>
+                        </div>
                       </div>
                       ${
                         currentRoleId === 'parent'
-                          ? `<span class="text-xs font-black bg-amber-100 text-amber-900 px-3 py-1.5 rounded-xl">👑 國王檢視中</span>`
+                          ? `<span class="text-xs font-black bg-amber-100 text-amber-900 px-3 py-1.5 rounded-xl">👑 檢視中</span>`
                           : isAccepted
-                            ? `<button onclick="closeModal('zoneModal'); openScheduleModal();" class="rpg-btn bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm px-4 py-2 rounded-xl cursor-pointer">
-                                ✓ 已接取（去排日程）
+                            ? `<button onclick="closeModal('zoneModal'); openScheduleModal();" class="rpg-btn bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm px-3.5 py-2 rounded-xl cursor-pointer shrink-0">
+                                ✓ 去排日程
                               </button>`
-                            : `<button onclick="acceptQuestAtBuilding('${q.id}')" class="rpg-btn bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm px-4 py-2 rounded-xl border-b-4 border-amber-700 cursor-pointer">
-                                📜 接取任務
+                            : `<button onclick="acceptQuestAtBuilding('${q.id}')" class="rpg-btn bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm px-3.5 py-2 rounded-xl border-b-4 border-amber-700 cursor-pointer shrink-0">
+                                📜 接取
                               </button>`
                       }
                     </div>
@@ -3511,60 +3554,58 @@
           }
         `;
       } else if (zoneId === 'bank') {
-        document.getElementById('zoneModalSubtitle').textContent = '把金幣存進小鎮銀行賺利息！未到期提前領回會扣 20% 手續費且無利息';
+        document.getElementById('zoneModalSubtitle').textContent = '🏦 存金幣 ➔ ⏳ 到期領利息（提前領回 -20%）';
         const deposits = Array.isArray(me.deposits) ? me.deposits : [];
         const plans = [
-          { principal: 10, termDays: 7, maturityAmount: 13, label: '7 天期迷你定存', desc: '存入 10 🪙 → 7 天滿期領回 13 🪙（淨賺 +3 🪙）' },
-          { principal: 20, termDays: 7, maturityAmount: 26, label: '7 天期標準定存', desc: '存入 20 🪙 → 7 天滿期領回 26 🪙（淨賺 +6 🪙）' },
-          { principal: 50, termDays: 7, maturityAmount: 65, label: '7 天期黃金定存', desc: '存入 50 🪙 → 7 天滿期領回 65 🪙（淨賺 +15 🪙）' },
-          { principal: 100, termDays: 14, maturityAmount: 140, label: '14 天期皇家定存', desc: '存入 100 🪙 → 14 天滿期領回 140 🪙（淨賺 +40 🪙）' }
+          { principal: 10, termDays: 7, maturityAmount: 13, label: '7天 · 迷你存', bonus: '+3 🪙' },
+          { principal: 20, termDays: 7, maturityAmount: 26, label: '7天 · 標準存', bonus: '+6 🪙' },
+          { principal: 50, termDays: 7, maturityAmount: 65, label: '7天 · 黃金存', bonus: '+15 🪙' },
+          { principal: 100, termDays: 14, maturityAmount: 140, label: '14天 · 皇家存', bonus: '+40 🪙' }
         ];
 
         body.innerHTML = `
-          <div class="bg-slate-900 text-white rounded-2xl p-4 border-2 border-amber-400 space-y-2.5">
-            <div class="flex items-center justify-between">
-              <div class="font-black text-amber-300 text-base">🏦 選擇定存方案（目前持有：${currentRoleId === 'parent' ? '∞' : me.gold} 🪙）</div>
-              <span class="text-xs text-slate-300">滿期自動累積利息</span>
+          <div class="bg-slate-900 text-white rounded-2xl p-3.5 border-2 border-amber-400 space-y-2.5">
+            <div class="flex items-center justify-between text-xs sm:text-sm font-black">
+              <span class="text-amber-300">💰 持有：${currentRoleId === 'parent' ? '∞' : me.gold} 🪙</span>
+              <span class="text-rose-300">⚠️ 提前解約扣 20%</span>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="grid grid-cols-2 gap-2">
               ${plans.map(p => `
-                <div class="bg-slate-800 border border-slate-700 rounded-xl p-3 flex flex-col justify-between gap-2">
-                  <div>
-                    <div class="font-black text-sm text-amber-300">${p.label}</div>
-                    <div class="text-xs text-slate-300 mt-0.5">${p.desc}</div>
-                  </div>
-                  <button onclick="createBankDeposit(${p.principal}, ${p.termDays}, ${p.maturityAmount})" class="rpg-btn w-full py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm cursor-pointer">
-                    存入 ${p.principal} 🪙
+                <div class="bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-center space-y-1.5">
+                  <div class="text-xs font-bold text-slate-300">${p.label}</div>
+                  <div class="font-black text-sm text-amber-300">${p.principal} 🪙 ➔ ${p.maturityAmount} 🪙</div>
+                  <button onclick="createBankDeposit(${p.principal}, ${p.termDays}, ${p.maturityAmount})" class="rpg-btn w-full py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs cursor-pointer">
+                    存入 ${p.principal} 🪙 (${p.bonus})
                   </button>
                 </div>
               `).join('')}
             </div>
           </div>
 
-          <div class="bg-white border-2 border-indigo-200 rounded-2xl p-4 space-y-2.5">
-            <div class="font-black text-indigo-900 text-base">📑 我的定存存摺（${deposits.length} 筆進行中）</div>
+          <div class="bg-white border-2 border-indigo-200 rounded-2xl p-3.5 space-y-2">
+            <div class="font-black text-indigo-900 text-sm sm:text-base">📑 我的定存單（${deposits.length} 筆）</div>
             ${
               deposits.length === 0
-                ? `<div class="text-xs sm:text-sm font-bold text-slate-400 py-4 text-center">目前還沒有進行中的定存單，快選一個方案開始存錢賺利息吧！</div>`
+                ? `<div class="text-xs font-bold text-slate-400 py-3 text-center">📭 尚無定存單</div>`
                 : deposits.map(dep => {
                     const info = calcDepositStatus(dep);
                     return `
-                      <div class="p-3 rounded-xl border-2 ${info.isMatured ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 bg-slate-50'} space-y-2">
+                      <div class="p-2.5 rounded-xl border-2 ${info.isMatured ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 bg-slate-50'} space-y-1.5">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                          <div>
-                            <span class="font-black text-sm text-slate-900">本金 ${dep.principal} 🪙 → 滿期領回 ${dep.maturityAmount} 🪙</span>
-                            <span class="ml-1.5 text-xs font-black px-2 py-0.5 rounded-lg ${info.isMatured ? 'bg-emerald-600 text-white' : 'bg-indigo-600 text-white'}">
-                              ${info.isMatured ? '🎉 已滿期可全額領回！' : `剩餘 ${info.remainingDays} 天（已累積 +${info.accruedInterest} 🪙）`}
+                          <div class="flex items-center gap-1.5">
+                            <span class="font-black text-sm text-slate-900">${dep.principal}🪙 ➔ ${dep.maturityAmount}🪙</span>
+                            <span class="text-xs font-black px-2 py-0.5 rounded-lg ${info.isMatured ? 'bg-emerald-600 text-white' : 'bg-indigo-600 text-white'}">
+                              ${info.isMatured ? '🎉 已滿期' : `⏳ 剩 ${info.remainingDays} 天`}
                             </span>
                           </div>
                           <div class="flex items-center gap-1.5">
-                            ${!info.isMatured ? `<button onclick="simulateAdvanceBankDays('${dep.id}', 7)" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-[11px] px-2 py-1 rounded-lg cursor-pointer">⏩ 模擬+7天</button>` : ''}
-                            <button onclick="withdrawBankDeposit('${dep.id}')" class="rpg-btn font-black text-xs px-3 py-1.5 rounded-xl cursor-pointer ${info.isMatured ? 'bg-emerald-600 text-white' : 'bg-rose-100 hover:bg-rose-200 text-rose-800'}">
-                              ${info.isMatured ? `💰 滿期領回 ${dep.maturityAmount} 🪙` : `⚠️ 提前解約領回 ${info.earlyReturnAmount} 🪙`}
+                            ${!info.isMatured ? `<button onclick="simulateAdvanceBankDays('${dep.id}', 7)" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-[11px] px-2 py-1 rounded-lg cursor-pointer">⏩ +7天</button>` : ''}
+                            <button onclick="withdrawBankDeposit('${dep.id}')" class="rpg-btn font-black text-xs px-2.5 py-1.5 rounded-xl cursor-pointer ${info.isMatured ? 'bg-emerald-600 text-white' : 'bg-rose-100 text-rose-800'}">
+                              ${info.isMatured ? `💰 領 ${dep.maturityAmount}🪙` : `⚠️ 解約 ${info.earlyReturnAmount}🪙`}
                             </button>
                           </div>
                         </div>
-                        <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                        <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
                           <div class="h-full ${info.isMatured ? 'bg-emerald-500' : 'bg-indigo-500'}" style="width: ${info.progressPct}%"></div>
                         </div>
                       </div>
@@ -3574,7 +3615,7 @@
           </div>
         `;
       } else if (zoneId === 'gacha') {
-        document.getElementById('zoneModalSubtitle').textContent = '300 金幣轉一次！全套 100 顆超人氣日本動漫明星扭蛋（重複自動退回 150 金幣）';
+        document.getElementById('zoneModalSubtitle').textContent = '🎰 300🪙 / 次 · 全套 100 顆（重複退 150🪙）';
         const ownedIds = currentRoleId === 'parent'
           ? GACHA_CAPSULES_100.map(g => g.id)
           : (Array.isArray(me.ownedGachas) ? me.ownedGachas : []);
@@ -3584,39 +3625,44 @@
           : GACHA_CAPSULES_100.filter(g => g.series === currentGachaSeriesFilter);
 
         body.innerHTML = `
-          <div class="bg-gradient-to-br from-fuchsia-900 via-purple-900 to-indigo-950 text-white rounded-3xl p-4 border-4 border-pink-400 text-center space-y-3">
-            <div id="gachaHallMachineIcon" class="text-5xl inline-block">🔮</div>
-            <div class="font-black text-lg sm:text-xl text-amber-300">動漫明星夢幻扭蛋機（已收集 ${ownedIds.length}/100 顆）</div>
-            <button onclick="pullAnimeGacha()" class="rpg-btn w-full max-w-sm mx-auto py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-pink-400 to-fuchsia-400 text-slate-950 font-black text-base sm:text-lg border-b-4 border-purple-900 cursor-pointer">
-              🎰 投入 300 🪙 轉一顆扭蛋！
+          <div class="bg-gradient-to-br from-fuchsia-900 via-purple-900 to-indigo-950 text-white rounded-3xl p-3.5 border-4 border-pink-400 text-center space-y-2.5">
+            <div class="flex items-center justify-center gap-3">
+              <span id="gachaHallMachineIcon" class="text-4xl">🔮</span>
+              <div class="text-left">
+                <div class="font-black text-base sm:text-lg text-amber-300">動漫明星扭蛋機</div>
+                <div class="text-xs font-bold text-pink-200">已收集 ${ownedIds.length}/100 顆 · 重複退 150🪙</div>
+              </div>
+            </div>
+            <button onclick="pullAnimeGacha()" class="rpg-btn w-full max-w-xs mx-auto py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 via-pink-400 to-fuchsia-400 text-slate-950 font-black text-sm sm:text-base border-b-4 border-purple-900 cursor-pointer">
+              🎰 300 🪙 轉一顆！
             </button>
             ${
               lastPulledGachaResult
-                ? `<div class="bg-white/15 border border-white/30 rounded-2xl p-2.5 max-w-md mx-auto flex items-center justify-between gap-2">
+                ? `<div class="bg-white/15 border border-white/30 rounded-2xl p-2 max-w-sm mx-auto flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2 text-left">
-                      <span class="text-3xl">${lastPulledGachaResult.item.icon}</span>
+                      <span class="text-2xl">${lastPulledGachaResult.item.icon}</span>
                       <div>
-                        <div class="text-xs text-pink-200 font-bold">《${lastPulledGachaResult.item.series}》· ${lastPulledGachaResult.item.rarity}</div>
-                        <div class="font-black text-sm text-amber-300">${lastPulledGachaResult.item.name}</div>
+                        <div class="text-[10px] text-pink-200 font-bold">《${lastPulledGachaResult.item.series}》· ${lastPulledGachaResult.item.rarity}</div>
+                        <div class="font-black text-xs sm:text-sm text-amber-300">${lastPulledGachaResult.item.name}</div>
                       </div>
                     </div>
-                    <button onclick="equipGachaCompanion('${lastPulledGachaResult.item.id}')" class="rpg-btn bg-emerald-400 text-slate-950 font-black text-xs px-3 py-1.5 rounded-xl cursor-pointer">
-                      ${me.equippedGacha === lastPulledGachaResult.item.id ? '✓ 展示中' : '帶在身邊'}
+                    <button onclick="equipGachaCompanion('${lastPulledGachaResult.item.id}')" class="rpg-btn bg-emerald-400 text-slate-950 font-black text-xs px-2.5 py-1 rounded-xl cursor-pointer">
+                      ${me.equippedGacha === lastPulledGachaResult.item.id ? '✓ 陪伴中' : '帶身邊'}
                     </button>
                   </div>`
                 : ''
             }
           </div>
 
-          <div class="bg-white border-2 border-purple-200 rounded-2xl p-3 space-y-2">
+          <div class="bg-white border-2 border-purple-200 rounded-2xl p-2.5 space-y-2">
             <div class="flex flex-wrap gap-1">
               ${seriesTabs.map(s => `
-                <button onclick="filterGachaHallSeries('${s}')" class="px-2 py-0.5 rounded-lg text-xs font-black cursor-pointer ${currentGachaSeriesFilter === s ? 'bg-fuchsia-600 text-white' : 'bg-slate-100 text-slate-600'}">
+                <button onclick="filterGachaHallSeries('${s}')" class="px-2 py-0.5 rounded-lg text-[11px] font-black cursor-pointer ${currentGachaSeriesFilter === s ? 'bg-fuchsia-600 text-white' : 'bg-slate-100 text-slate-600'}">
                   ${s}
                 </button>
               `).join('')}
             </div>
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-52 overflow-y-auto pr-1">
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-48 overflow-y-auto pr-1">
               ${filteredPool.map(g => {
                 const isOwned = ownedIds.includes(g.id);
                 return `
@@ -3624,7 +3670,7 @@
                     <span class="text-xl">${isOwned ? g.icon : '❓'}</span>
                     <div class="min-w-0">
                       <div class="text-[10px] font-bold text-purple-600 truncate">${g.series} · ${g.rarity}</div>
-                      <div class="text-xs font-black text-slate-800 truncate">${isOwned ? g.name : '未獲得扭蛋'}</div>
+                      <div class="text-xs font-black text-slate-800 truncate">${isOwned ? g.name : '未獲得'}</div>
                     </div>
                   </div>
                 `;
@@ -3633,20 +3679,25 @@
           </div>
         `;
       } else if (zoneId === 'weapon' || zoneId === 'costume') {
-        document.getElementById('zoneModalSubtitle').textContent = '點「👀 試穿」可先在左側紙娃娃看穿搭效果，喜歡再買！';
-
+        document.getElementById('zoneModalSubtitle').textContent = '👀 先試穿 ➔ 🪙 喜歡再買！';
         const shopItems = PAPER_DOLL_ITEMS.filter(i => i.shop === zoneId);
         const filteredItems = currentShopPriceFilter === 0
           ? shopItems
           : shopItems.filter(i => i.price === currentShopPriceFilter);
         const ownedList = currentRoleId === 'parent'
           ? PAPER_DOLL_ITEMS.map(i => i.id)
-          : (me.ownedItems || []);
+          : (Array.isArray(me.ownedItems) ? me.ownedItems : []);
+        const slotNames = {
+          mainHand: '主手',
+          offHand: '副手',
+          head: '頭飾',
+          outfit: '服裝',
+          cape: '披風',
+          shoes: '鞋子'
+        };
         const activePreviewEq = previewShopEquipped || { ...(me.equipped || {}) };
-
-        const slotNames = { head: '頭飾', outfit: '服裝', cape: '披風', mainHand: '主手', offHand: '副手', shoes: '鞋子' };
         const previewBadges = Object.entries(activePreviewEq)
-          .filter(([, id]) => !!id)
+          .filter(([, id]) => Boolean(id))
           .map(([, id]) => {
             const it = PAPER_DOLL_ITEMS.find(x => x.id === id);
             return it ? `<span class="text-[10px] font-black bg-indigo-900/90 text-amber-200 px-2 py-0.5 rounded-md">${it.icon} ${it.name}</span>` : '';
@@ -3713,49 +3764,50 @@
           </div>
         `;
       } else if (zoneId === 'pc') {
-        document.getElementById('zoneModalSubtitle').textContent = '使用銅鑰匙（開啟 1 小時）或金鑰匙（開啟 2 小時），需經國王同意核准！';
+        document.getElementById('zoneModalSubtitle').textContent = '🗝️ 銅鑰匙 1 小時 · 🔑 金鑰匙 2 小時';
         const sess = me.pcSession || { active: false, remainingSeconds: 0, isExtendedPhase: false };
         const mins = Math.floor((sess.remainingSeconds || 0) / 60);
         const secs = (sess.remainingSeconds || 0) % 60;
 
         body.innerHTML = `
-          <div class="bg-slate-900 text-white rounded-3xl p-5 border-4 border-cyan-400 text-center space-y-4">
-            <div class="text-5xl">🖥️</div>
-            <div class="font-black text-xl text-cyan-300">冒險者專屬桌上型電腦</div>
+          <div class="bg-slate-900 text-white rounded-3xl p-4 border-4 border-cyan-400 text-center space-y-3">
+            <div class="text-4xl">🖥️</div>
             ${
               sess.active
-                ? `<div class="bg-cyan-950 border-2 border-cyan-400 rounded-2xl p-4 space-y-1">
-                    <div class="text-xs font-bold text-cyan-200">✨ 電腦時間進行中</div>
+                ? `<div class="bg-cyan-950 border-2 border-cyan-400 rounded-2xl p-3">
+                    <div class="text-xs font-bold text-cyan-200">⏱️ 剩餘時間</div>
                     <div class="font-game text-4xl font-black text-amber-300">${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}</div>
                   </div>`
-                : `<div class="text-sm text-slate-300">目前持有：<span class="text-amber-300 font-black">${me.copperKeys || 0} 隻銅鑰匙</span> · <span class="text-yellow-300 font-black">${me.goldKeys || 0} 隻金鑰匙</span></div>`
+                : `<div class="flex justify-center gap-3 text-sm font-black">
+                    <span class="bg-slate-800 px-3 py-1.5 rounded-xl text-amber-300">🗝️ 銅鑰匙：${me.copperKeys || 0}</span>
+                    <span class="bg-slate-800 px-3 py-1.5 rounded-xl text-yellow-300">🔑 金鑰匙：${me.goldKeys || 0}</span>
+                  </div>`
             }
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-              <button onclick="useKeyForPc('copper')" class="rpg-btn py-3 px-4 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm sm:text-base border-b-4 border-amber-800 cursor-pointer">
-                🗝️ 使用 1 隻銅鑰匙<br><span class="text-xs font-bold">(開啟電腦 1 小時)</span>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button onclick="useKeyForPc('copper')" class="rpg-btn py-3 px-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm border-b-4 border-amber-800 cursor-pointer">
+                🗝️ 銅鑰匙<br><span class="text-xs">開啟 1 小時</span>
               </button>
-              <button onclick="useKeyForPc('gold')" class="rpg-btn py-3 px-4 rounded-2xl bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-black text-sm sm:text-base border-b-4 border-yellow-700 cursor-pointer">
-                🔑 使用 1 隻金鑰匙<br><span class="text-xs font-bold">(開啟電腦 2 小時)</span>
+              <button onclick="useKeyForPc('gold')" class="rpg-btn py-3 px-3 rounded-2xl bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-black text-sm border-b-4 border-yellow-700 cursor-pointer">
+                🔑 金鑰匙<br><span class="text-xs">開啟 2 小時</span>
               </button>
             </div>
           </div>
         `;
       } else if (zoneId === 'playground') {
-        document.getElementById('zoneModalSubtitle').textContent = '10 金幣猜一次骰子點數（1~6），猜中立刻翻倍獲得 20 金幣！';
+        document.getElementById('zoneModalSubtitle').textContent = '🎲 猜中點數：10 🪙 ➔ 20 🪙！';
         body.innerHTML = `
-          <div class="bg-gradient-to-br from-rose-900 via-red-900 to-amber-950 text-white rounded-3xl p-5 border-4 border-amber-400 text-center space-y-4">
-            <div id="diceRollDisplay" class="text-6xl inline-block">🎲</div>
-            <div class="font-black text-xl text-amber-300">幸運大骰子猜猜樂</div>
-            <p class="text-xs sm:text-sm text-rose-100">先選一個你覺得會擲出的幸運數字（1 ~ 6），再花費 10 金幣擲骰子！</p>
+          <div class="bg-gradient-to-br from-rose-900 via-red-900 to-amber-950 text-white rounded-3xl p-4 border-4 border-amber-400 text-center space-y-3">
+            <div id="diceRollDisplay" class="text-5xl inline-block">🎲</div>
+            <div class="text-xs font-black text-amber-200">1️⃣ 選點數 ➔ 2️⃣ 10🪙 擲骰（猜中 2 倍！）</div>
             <div class="grid grid-cols-6 gap-2 max-w-md mx-auto">
               ${[1, 2, 3, 4, 5, 6].map(n => `
-                <button onclick="selectDiceNumber(${n})" class="py-3 rounded-2xl font-game font-black text-xl border-2 cursor-pointer transition ${selectedDiceGuess === n ? 'bg-amber-400 text-slate-950 border-white scale-105' : 'bg-slate-900/80 text-white border-rose-400/50'}">
+                <button onclick="selectDiceNumber(${n})" class="py-2.5 rounded-2xl font-game font-black text-xl border-2 cursor-pointer transition ${selectedDiceGuess === n ? 'bg-amber-400 text-slate-950 border-white scale-105' : 'bg-slate-900/80 text-white border-rose-400/50'}">
                   ${n}
                 </button>
               `).join('')}
             </div>
-            <button onclick="playLuckyDice()" class="rpg-btn w-full max-w-sm mx-auto py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 font-black text-base sm:text-lg border-b-4 border-amber-700 cursor-pointer">
-              🎲 投入 10 🪙 猜數字【${selectedDiceGuess}】！
+            <button onclick="playLuckyDice()" class="rpg-btn w-full max-w-xs mx-auto py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 font-black text-base border-b-4 border-amber-700 cursor-pointer">
+              🎲 10 🪙 猜【${selectedDiceGuess}】！
             </button>
           </div>
         `;
@@ -4398,7 +4450,7 @@
             <select id="newQuestZoneSelect" class="bg-slate-950 border border-slate-600 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold text-white">
               <option value="daily">🧸 日常任務屋 (+5🪙 / +1EXP)</option>
               <option value="skill">⚒️ 專業任務工坊 (+10🪙 / +2EXP)</option>
-              <option value="study">🦉 課業任務塔 (+10🪙 / +3EXP)</option>
+              <option value="study">🦉 課業任務塔 (+20🪙 / +3EXP)</option>
             </select>
             <input id="newQuestTitleInput" type="text" placeholder="輸入新任務名稱..." class="flex-1 bg-slate-950 border border-slate-600 rounded-xl px-3 py-2 text-xs sm:text-sm text-white outline-none" />
             <button onclick="kingAddNewQuest()" class="rpg-btn bg-emerald-500 text-slate-950 font-black text-xs sm:text-sm px-4 py-2 rounded-xl cursor-pointer">＋ 新增</button>
@@ -4457,7 +4509,7 @@
       if (!k || !item) return;
       item.status = 'completed';
 
-      const baseGold = item.zone === 'daily' ? 5 : 10;
+      const baseGold = item.zone === 'daily' ? 5 : (item.zone === 'study' ? 20 : 10);
       const baseExp = item.zone === 'daily' ? 1 : (item.zone === 'skill' ? 2 : 3);
       k.gold = (k.gold || 0) + baseGold + 2;
 
