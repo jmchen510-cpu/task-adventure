@@ -3244,6 +3244,7 @@
 
     let currentOpenZoneId = null;
     let selectedDiceGuess = 6;
+    let selectedDiceBet = 100;
     let previewShopEquipped = null;
 
     function triggerZoneInteraction(zone) {
@@ -3284,7 +3285,7 @@
                 <li><strong class="text-indigo-700">🦉 課業任務塔：</strong>完成核准獲 <span class="font-black text-rose-600">+20 金幣</span></li>
                 <li><strong class="text-emerald-700">📅 日程表加碼：</strong>排入日程完成額外 <span class="font-black text-emerald-700">+2 金幣</span></li>
                 <li><strong class="text-sky-700">✨ 每日小鎮探索：</strong>每 <span class="font-black text-sky-700">3 小時</span> 調查草叢/池邊獲 <span class="font-black text-rose-600">+2 金幣</span>（每天上限 <span class="font-black text-slate-950">5 次</span>）</li>
-                <li><strong class="text-purple-700">🏦 銀行定存 & 🎲 遊樂場：</strong>定存滿期領利息，猜中骰子 <span class="font-black text-rose-600">10 變 20 金幣</span>！</li>
+                <li><strong class="text-purple-700">🏦 銀行定存 & 🎲 遊樂場：</strong>定存滿期領利息，猜中骰子 <span class="font-black text-rose-600">100～1000 享 5 倍</span>！</li>
               </ul>
             </div>
 
@@ -3373,10 +3374,10 @@
         document.getElementById('zoneModalSubtitle').textContent = '🏦 存金幣 ➔ ⏳ 到期領利息（提前領回 -20%）';
         const deposits = Array.isArray(me.deposits) ? me.deposits : [];
         const plans = [
-          { principal: 10, termDays: 7, maturityAmount: 13, label: '7天 · 迷你存', bonus: '+3 🪙' },
-          { principal: 20, termDays: 7, maturityAmount: 26, label: '7天 · 標準存', bonus: '+6 🪙' },
-          { principal: 50, termDays: 7, maturityAmount: 65, label: '7天 · 黃金存', bonus: '+15 🪙' },
-          { principal: 100, termDays: 14, maturityAmount: 140, label: '14天 · 皇家存', bonus: '+40 🪙' }
+          { principal: 100, termDays: 7, maturityAmount: 105, label: '7天 · 小額週存', bonus: '+5 🪙' },
+          { principal: 100, termDays: 30, maturityAmount: 130, label: '1個月(30天) · 小額月存', bonus: '+30 🪙' },
+          { principal: 1000, termDays: 7, maturityAmount: 1060, label: '7天 · 大額週存', bonus: '+60 🪙' },
+          { principal: 1000, termDays: 30, maturityAmount: 1350, label: '1個月(30天) · 皇家月存', bonus: '+350 🪙' }
         ];
 
         body.innerHTML = `
@@ -3415,7 +3416,7 @@
                             </span>
                           </div>
                           <div class="flex items-center gap-1.5">
-                            ${!info.isMatured ? `<button onclick="simulateAdvanceBankDays('${dep.id}', 7)" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-[11px] px-2 py-1 rounded-lg cursor-pointer">⏩ +7天</button>` : ''}
+                            ${!info.isMatured ? `<button onclick="simulateAdvanceBankDays('${dep.id}', ${dep.termDays})" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-[11px] px-2 py-1 rounded-lg cursor-pointer">⏩ +${dep.termDays}天</button>` : ''}
                             <button onclick="withdrawBankDeposit('${dep.id}')" class="rpg-btn font-black text-xs px-2.5 py-1.5 rounded-xl cursor-pointer ${info.isMatured ? 'bg-emerald-600 text-white' : 'bg-rose-100 text-rose-800'}">
                               ${info.isMatured ? `💰 領 ${dep.maturityAmount}🪙` : `⚠️ 解約 ${info.earlyReturnAmount}🪙`}
                             </button>
@@ -3456,7 +3457,7 @@
               lastPulledGachaResult
                 ? `<div class="bg-white/15 border border-white/30 rounded-2xl p-2 max-w-sm mx-auto flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2 text-left">
-                      <span class="text-2xl">${lastPulledGachaResult.item.icon}</span>
+                      <img src="${getPixelizedGachaDataUrl(lastPulledGachaResult.item)}" alt="${lastPulledGachaResult.item.name}" style="image-rendering: pixelated;" class="w-11 h-11 rounded-xl border-2 border-amber-300 shrink-0" />
                       <div>
                         <div class="text-[10px] text-pink-200 font-bold">《${lastPulledGachaResult.item.series}》· ${lastPulledGachaResult.item.rarity}</div>
                         <div class="font-black text-xs sm:text-sm text-amber-300">${lastPulledGachaResult.item.name}</div>
@@ -3482,11 +3483,11 @@
               ${filteredPool.map(g => {
                 const isOwned = ownedIds.includes(g.id);
                 return `
-                  <div class="p-2 rounded-xl border ${isOwned ? 'border-fuchsia-400 bg-fuchsia-50' : 'border-slate-200 bg-slate-50 opacity-65'} flex items-center gap-2">
-                    <span class="text-xl">${isOwned ? g.icon : '❓'}</span>
+                  <div class="p-2 rounded-xl border ${isOwned ? 'border-fuchsia-400 bg-fuchsia-50' : 'border-slate-200 bg-slate-50 opacity-75'} flex items-center gap-2">
+                    <img src="${getPixelizedGachaDataUrl(g)}" alt="${g.name}" style="image-rendering: pixelated;" class="w-10 h-10 rounded-lg border border-slate-300 shrink-0 ${isOwned ? '' : 'grayscale opacity-55'}" />
                     <div class="min-w-0">
                       <div class="text-[10px] font-bold text-purple-600 truncate">${g.series} · ${g.rarity}</div>
-                      <div class="text-xs font-black text-slate-800 truncate">${isOwned ? g.name : '未獲得'}</div>
+                      <div class="text-xs font-black text-slate-800 truncate">${g.name} ${isOwned ? '✓' : ''}</div>
                     </div>
                   </div>
                 `;
@@ -3629,11 +3630,28 @@
           </div>
         `;
       } else if (zoneId === 'playground') {
-        document.getElementById('zoneModalSubtitle').textContent = '🎲 猜中點數：10 🪙 ➔ 20 🪙！';
+        document.getElementById('zoneModalSubtitle').textContent = '🎲 下注 100～1000 🪙 · 猜中獲得 5 倍獎金！';
+        const betPresets = [100, 200, 500, 1000];
         body.innerHTML = `
           <div class="bg-gradient-to-br from-rose-900 via-red-900 to-amber-950 text-white rounded-3xl p-4 border-4 border-amber-400 text-center space-y-3">
             <div id="diceRollDisplay" class="text-5xl inline-block">🎲</div>
-            <div class="text-xs font-black text-amber-200">1️⃣ 選點數 ➔ 2️⃣ 10🪙 擲骰（猜中 2 倍！）</div>
+            <div class="text-xs font-black text-amber-200">1️⃣ 選下注金額 (100~1000🪙) ➔ 2️⃣ 選點數 ➔ 3️⃣ 擲骰（猜中 5 倍！）</div>
+
+            <div class="space-y-1.5 max-w-md mx-auto">
+              <div class="flex flex-wrap justify-center gap-1.5">
+                ${betPresets.map(b => `
+                  <button onclick="selectDiceBet(${b})" class="px-3 py-1 rounded-xl font-game font-black text-xs border-2 cursor-pointer transition ${selectedDiceBet === b ? 'bg-amber-400 text-slate-950 border-white scale-105' : 'bg-slate-900/80 text-amber-200 border-amber-400/40'}">
+                    ${b} 🪙
+                  </button>
+                `).join('')}
+              </div>
+              <div class="flex items-center justify-center gap-2">
+                <span class="text-xs font-black text-amber-200">自訂金額：</span>
+                <input id="customDiceBetInput" type="number" min="100" max="1000" step="10" value="${selectedDiceBet}" onchange="setCustomDiceBet(this.value)" class="w-28 text-center font-game font-black text-sm bg-slate-950 border-2 border-amber-400 rounded-xl py-1 text-amber-300 outline-none" />
+                <span class="text-xs font-black text-emerald-300">猜中可得 ${selectedDiceBet * 5} 🪙</span>
+              </div>
+            </div>
+
             <div class="grid grid-cols-6 gap-2 max-w-md mx-auto">
               ${[1, 2, 3, 4, 5, 6].map(n => `
                 <button onclick="selectDiceNumber(${n})" class="py-2.5 rounded-2xl font-game font-black text-xl border-2 cursor-pointer transition ${selectedDiceGuess === n ? 'bg-amber-400 text-slate-950 border-white scale-105' : 'bg-slate-900/80 text-white border-rose-400/50'}">
@@ -3641,8 +3659,8 @@
                 </button>
               `).join('')}
             </div>
-            <button onclick="playLuckyDice()" class="rpg-btn w-full max-w-xs mx-auto py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 font-black text-base border-b-4 border-amber-700 cursor-pointer">
-              🎲 10 🪙 猜【${selectedDiceGuess}】！
+            <button onclick="playLuckyDice()" class="rpg-btn w-full max-w-sm mx-auto py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 font-black text-base border-b-4 border-amber-700 cursor-pointer">
+              🎲 下注 ${selectedDiceBet} 🪙 猜【${selectedDiceGuess}】（中得 ${selectedDiceBet * 5} 🪙）！
             </button>
           </div>
         `;
@@ -3824,6 +3842,20 @@
       showToast(`🖥️ 鑰匙啟動成功！電腦時間開始倒數（${keyType === 'copper' ? '60' : '120'} 分鐘）！`);
     };
 
+    window.selectDiceBet = function(amt) {
+      sfx.playNav();
+      selectedDiceBet = Math.max(100, Math.min(1000, Math.round(Number(amt) || 100)));
+      openZoneModal('playground');
+    };
+
+    window.setCustomDiceBet = function(val) {
+      let n = Math.round(Number(val) || 100);
+      if (n < 100) n = 100;
+      if (n > 1000) n = 1000;
+      selectedDiceBet = n;
+      openZoneModal('playground');
+    };
+
     window.selectDiceNumber = function(num) {
       sfx.playNav();
       selectedDiceGuess = num;
@@ -3833,9 +3865,18 @@
     window.playLuckyDice = async function() {
       const me = roomData.roles[currentRoleId];
       if (!me) return;
+      const inputEl = document.getElementById('customDiceBetInput');
+      if (inputEl && inputEl.value !== '') {
+        let parsedBet = Math.round(Number(inputEl.value));
+        if (!Number.isFinite(parsedBet) || parsedBet < 100 || parsedBet > 1000) {
+          return showToast('⚠️ 下注金額必須在 100 ～ 1000 金幣之間！');
+        }
+        selectedDiceBet = parsedBet;
+      }
+      const bet = selectedDiceBet;
       if (currentRoleId !== 'parent') {
-        if (me.gold < 10) return showToast('🪙 金幣不足 10 枚，無法玩幸運骰子！');
-        me.gold -= 10;
+        if ((me.gold || 0) < bet) return showToast(`🪙 金幣不足 ${bet} 枚，無法下注！`);
+        me.gold -= bet;
       }
       sfx.playDice();
       const rolled = Math.floor(Math.random() * 6) + 1;
@@ -3843,12 +3884,13 @@
       if (diceEl) diceEl.textContent = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'][rolled - 1];
 
       if (rolled === selectedDiceGuess) {
-        if (currentRoleId !== 'parent') me.gold += 20;
+        const winAmount = bet * 5;
+        if (currentRoleId !== 'parent') me.gold += winAmount;
         sfx.playCoin();
         spawnBurstParticles(player.x, player.y, '#facc15', 26);
-        showToast(`🎉 擲出了【${rolled}】點！完全猜中，獲得 20 枚金幣！`);
+        showToast(`🎉 擲出了【${rolled}】點！猜中 5 倍獎金，獲得 ${winAmount} 枚金幣！`);
       } else {
-        showToast(`🎲 擲出了【${rolled}】點（你猜 ${selectedDiceGuess}），差一點點再接再厲！`);
+        showToast(`🎲 擲出了【${rolled}】點（你猜 ${selectedDiceGuess}），沒猜中輸掉 ${bet} 金幣！`);
       }
       await saveRoomState(false);
     };
@@ -3912,6 +3954,80 @@
       openZoneModal('bank');
       showToast(info.isMatured ? `🎉 定存滿期領回 ${payout} 金幣！` : `⚠️ 提前解約領回 ${payout} 金幣（已扣 20% 手續費）`);
     };
+
+    // 像素化動漫角色立繪渲染器（以高對比多層色塊與像素網格繪製動漫角色像素畫）
+    const gachaPixelDataUrlCache = {};
+    function getPixelizedGachaDataUrl(gachaItem) {
+      if (!gachaItem) return '';
+      if (gachaPixelDataUrlCache[gachaItem.id]) return gachaPixelDataUrlCache[gachaItem.id];
+      const off = document.createElement('canvas');
+      off.width = 24;
+      off.height = 24;
+      const oCtx = off.getContext('2d');
+      oCtx.imageSmoothingEnabled = false;
+
+      // 背景像素漸層塊
+      oCtx.fillStyle = gachaItem.bg || '#f472b6';
+      oCtx.fillRect(0, 0, 24, 24);
+      oCtx.fillStyle = 'rgba(255,255,255,0.18)';
+      oCtx.fillRect(2, 2, 20, 20);
+
+      // 依系列決定像素髮色與服飾色系
+      const seriesPalette = {
+        '海賊王': { hair: '#1e293b', cloth: '#dc2626', accent: '#facc15' },
+        '咒術迴戰': { hair: '#f8fafc', cloth: '#1e3a8a', accent: '#38bdf8' },
+        '三麗鷗': { hair: '#fbcfe8', cloth: '#f472b6', accent: '#ffffff' },
+        '鬼滅之刃': { hair: '#0d9488', cloth: '#0f172a', accent: '#f97316' },
+        '寶可夢': { hair: '#facc15', cloth: '#ef4444', accent: '#fef08a' },
+        '吉伊卡哇': { hair: '#ffffff', cloth: '#fbcfe8', accent: '#38bdf8' },
+        '間諜家家酒': { hair: '#f9a8d4', cloth: '#14532d', accent: '#facc15' },
+        '哆啦A夢': { hair: '#0284c7', cloth: '#ef4444', accent: '#facc15' },
+        '蠟筆小新': { hair: '#0f172a', cloth: '#ef4444', accent: '#facc15' },
+        '葬送的芙莉蓮': { hair: '#e2e8f0', cloth: '#f8fafc', accent: '#a855f7' },
+        '我推的孩子': { hair: '#c084fc', cloth: '#db2777', accent: '#facc15' },
+        '排球少年': { hair: '#ea580c', cloth: '#0f172a', accent: '#facc15' },
+        '七龍珠': { hair: '#facc15', cloth: '#ea580c', accent: '#1d4ed8' },
+        '火影忍者': { hair: '#f97316', cloth: '#1e293b', accent: '#38bdf8' },
+        '進擊的巨人': { hair: '#1e293b', cloth: '#15803d', accent: '#e2e8f0' },
+        '膽大黨': { hair: '#e2e8f0', cloth: '#facc15', accent: '#ef4444' }
+      };
+      const pal = seriesPalette[gachaItem.series] || { hair: '#6366f1', cloth: '#ec4899', accent: '#facc15' };
+
+      // 像素身體與披風/領巾
+      oCtx.fillStyle = pal.cloth;
+      oCtx.fillRect(6, 15, 12, 7);
+      oCtx.fillStyle = pal.accent;
+      oCtx.fillRect(10, 15, 4, 3);
+
+      // 像素頭部與膚色
+      oCtx.fillStyle = '#fde68a';
+      oCtx.fillRect(6, 6, 12, 10);
+
+      // 像素頭髮與瀏海
+      oCtx.fillStyle = pal.hair;
+      oCtx.fillRect(5, 3, 14, 4);
+      oCtx.fillRect(5, 7, 2, 7);
+      oCtx.fillRect(17, 7, 2, 7);
+
+      // 像素大眼睛與紅暈
+      oCtx.fillStyle = '#0f172a';
+      oCtx.fillRect(8, 10, 2, 3);
+      oCtx.fillRect(14, 10, 2, 3);
+      oCtx.fillStyle = '#ffffff';
+      oCtx.fillRect(8, 10, 1, 1);
+      oCtx.fillRect(14, 10, 1, 1);
+      oCtx.fillStyle = '#fb7185';
+      oCtx.fillRect(6, 13, 2, 1);
+      oCtx.fillRect(16, 13, 2, 1);
+
+      // 右上角像素稀有度星星
+      oCtx.fillStyle = '#fef08a';
+      oCtx.fillRect(19, 2, 3, 3);
+
+      const url = off.toDataURL('image/png');
+      gachaPixelDataUrlCache[gachaItem.id] = url;
+      return url;
+    }
 
     let currentGachaSeriesFilter = '全部';
     let lastPulledGachaResult = null;
@@ -3978,8 +4094,8 @@
             ${ownedList.map(g => {
               const active = me.equippedGacha === g.id;
               return `
-                <div class="p-3 rounded-2xl border-2 ${active ? 'border-fuchsia-500 bg-fuchsia-50' : 'border-slate-200 bg-white'} text-center space-y-1.5">
-                  <div class="text-3xl">${g.icon}</div>
+                <div class="p-3 rounded-2xl border-2 ${active ? 'border-fuchsia-500 bg-fuchsia-50' : 'border-slate-200 bg-white'} text-center space-y-1.5 flex flex-col items-center">
+                  <img src="${getPixelizedGachaDataUrl(g)}" alt="${g.name}" style="image-rendering: pixelated;" class="w-14 h-14 rounded-xl border-2 border-fuchsia-300" />
                   <div class="text-[11px] font-bold text-purple-600">${g.series} · ${g.rarity}</div>
                   <div class="font-black text-xs sm:text-sm text-slate-900">${g.name}</div>
                   <button onclick="equipGachaCompanion('${g.id}')" class="rpg-btn w-full py-1.5 rounded-xl font-black text-xs cursor-pointer ${active ? 'bg-fuchsia-600 text-white' : 'bg-slate-800 text-white'}">
