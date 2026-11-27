@@ -11,7 +11,6 @@
       box-sizing: border-box;
       user-select: none;
       -webkit-user-select: none;
-      touch-action: manipulation;
     }
     body {
       margin: 0;
@@ -24,11 +23,11 @@
       display: flex;
       align-items: center;
       justify-content: center;
+      touch-action: none;
     }
     .font-game {
       font-family: 'Fredoka', 'Noto Sans TC', sans-serif;
     }
-    /* 電腦與平板使用 16:9 寬螢幕比例框，手機直向自動切換成 9:16 比例框，且完整塞進單一畫面免滾輪 */
     #appViewportFrame {
       position: relative;
       width: min(100vw, calc(100dvh * 16 / 9));
@@ -43,10 +42,11 @@
         height: min(100dvh, calc(100vw * 16 / 9));
       }
     }
-    canvas {
+    canvas#gameCanvas {
       display: block;
       width: 100%;
       height: 100%;
+      touch-action: none;
     }
     .rpg-btn {
       transition: transform 0.08s ease, box-shadow 0.08s ease;
@@ -67,16 +67,6 @@
     }
     .animate-bob {
       animation: floatBob 1.7s ease-in-out infinite;
-    }
-    @keyframes gachaSpin {
-      0%, 100% { transform: rotate(0deg) scale(1); }
-      20% { transform: rotate(-16deg) scale(1.1); }
-      40% { transform: rotate(16deg) scale(1.12); }
-      60% { transform: rotate(-12deg) scale(1.08); }
-      80% { transform: rotate(12deg) scale(1.12); }
-    }
-    .animate-gacha-spin {
-      animation: gachaSpin 0.55s ease-in-out infinite;
     }
     @keyframes screenFlash {
       0% { opacity: 0.95; }
@@ -101,16 +91,13 @@
 </head>
 <body class="w-screen h-[100dvh] relative overflow-hidden bg-slate-950 flex items-center justify-center">
 
-  <!-- 自適應比例主舞台容器：電腦/平板 16:9 · 手機直屏 9:16（單屏免滾輪） -->
   <div id="appViewportFrame" class="rounded-none sm:rounded-2xl">
 
-  <!-- Fullscreen 2D RPG Game World Canvas -->
   <canvas id="gameCanvas"></canvas>
 
-  <!-- Big Flash Overlay for Desktop PC Key Unlock -->
   <div id="pcFlashOverlay" class="absolute inset-0 z-50 bg-white pointer-events-none hidden"></div>
 
-  <!-- ==================== 0. 家庭房間、帳號與角色命名登入畫面（單屏免滾輪緊湊版） ==================== -->
+  <!-- ==================== 0. 家庭房間、帳號與角色命名登入畫面 ==================== -->
   <div id="loginOverlay" class="absolute inset-0 z-50 bg-gradient-to-br from-slate-950 via-indigo-950 to-emerald-950 flex items-center justify-center p-2 sm:p-3 overflow-hidden">
     <div class="bg-slate-900/95 border-2 sm:border-4 border-amber-400 rounded-2xl sm:rounded-3xl max-w-4xl w-full max-h-full p-2.5 sm:p-4 text-white shadow-2xl flex flex-col justify-between gap-1.5 sm:gap-2.5 overflow-hidden">
       <div class="flex flex-wrap items-center justify-between gap-1 border-b border-slate-800 pb-1.5 shrink-0">
@@ -121,11 +108,8 @@
         <span id="cloudStatusBadge" class="text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">● 連線準備就緒</span>
       </div>
 
-      <!-- 主內容雙欄/單欄自適應佈局，確保在 16:9 與 9:16 單屏內完整容納不需滾動 -->
       <div class="grid grid-cols-1 md:grid-cols-12 gap-2 sm:gap-3 items-stretch min-h-0 flex-1">
-        <!-- 左欄：STEP 1 房間代碼 + STEP 2 身份 + STEP 3 名字 -->
         <div class="md:col-span-5 flex flex-col justify-between gap-1.5 sm:gap-2">
-          <!-- STEP 1: 家庭房間代碼 -->
           <div class="bg-slate-800/90 border border-slate-700 rounded-xl sm:rounded-2xl p-2 sm:p-2.5 space-y-1">
             <label class="text-[11px] sm:text-xs font-black text-amber-300 block">STEP 1 · 家庭房間代碼</label>
             <div class="flex gap-1.5">
@@ -136,7 +120,6 @@
             </div>
           </div>
 
-          <!-- STEP 2: 選擇角色帳號 -->
           <div class="bg-slate-800/90 border border-slate-700 rounded-xl sm:rounded-2xl p-2 sm:p-2.5 space-y-1">
             <label class="text-[11px] sm:text-xs font-black text-amber-300 block">STEP 2 · 選擇身份入口</label>
             <div class="grid grid-cols-2 gap-2">
@@ -151,14 +134,12 @@
             </div>
           </div>
 
-          <!-- STEP 3: 取名字（含快速選擇已有角色） -->
           <div id="kidNameStepBox" class="bg-slate-800/90 border border-slate-700 rounded-xl sm:rounded-2xl p-2 sm:p-2.5 space-y-1 flex-1 flex flex-col justify-center">
             <label class="text-[11px] sm:text-xs font-black text-amber-300 block">STEP 3 · 點選已有角色或輸入名字</label>
             <div id="existingKidsQuickList" class="hidden flex flex-wrap gap-1 max-h-12 overflow-hidden"></div>
             <input id="playerNameInput" type="text" maxlength="10" placeholder="輸入你的名字 (例: 小明、小美)" class="w-full bg-slate-950 border border-slate-600 focus:border-amber-400 rounded-lg sm:rounded-xl px-2.5 py-1.5 font-black text-sm sm:text-base text-white outline-none" />
           </div>
 
-          <!-- Parent PIN Input when Parent Role is selected -->
           <div id="loginParentPinBox" class="hidden bg-amber-500/15 border border-amber-400/50 rounded-xl sm:rounded-2xl p-2.5 flex items-center justify-between gap-2 flex-1">
             <div class="text-xs">
               <div class="font-black text-amber-300">🔐 國王密碼驗證</div>
@@ -168,9 +149,7 @@
           </div>
         </div>
 
-        <!-- 右欄：STEP 4 選20種基礎外觀 + STEP 5 選10大職業 -->
         <div id="kidSetupStepsBox" class="md:col-span-7 flex flex-col justify-between gap-1.5 sm:gap-2">
-          <!-- STEP 4: 選20種角色外觀 -->
           <div class="bg-slate-800/90 border border-slate-700 rounded-xl sm:rounded-2xl p-2 sm:p-2.5 space-y-1.5">
             <div class="flex flex-wrap items-center justify-between gap-1">
               <label class="text-[11px] sm:text-xs font-black text-amber-300">STEP 4 · 角色基礎外觀（共20種）</label>
@@ -188,7 +167,6 @@
             </div>
           </div>
 
-          <!-- STEP 5: 選職業 -->
           <div class="bg-slate-800/90 border border-slate-700 rounded-xl sm:rounded-2xl p-2 sm:p-2.5 space-y-1.5 flex-1 flex flex-col justify-between">
             <div class="flex items-center justify-between gap-1">
               <label class="text-[11px] sm:text-xs font-black text-amber-300">STEP 5 · 點選神秘職業圖示（共10大職業）</label>
@@ -215,7 +193,7 @@
     </div>
   </div>
 
-  <!-- ==================== 1. 頂部 HUD 狀態列（大字體兒童友善版 + 隱藏切換） ==================== -->
+  <!-- ==================== 1. 頂部 HUD 狀態列 ==================== -->
   <div class="absolute top-2 right-2 sm:top-2.5 sm:right-2.5 z-30 pointer-events-auto flex items-center gap-2">
     <button id="btnToggleHud" onclick="toggleHudVisibility()" title="隱藏或顯示上方狀態列 (H鍵)" class="rpg-btn bg-slate-900/90 hover:bg-slate-800 text-amber-300 border-2 border-amber-400/80 font-black text-xs px-3 py-2 rounded-2xl shadow-xl cursor-pointer">
       👁️ 隱藏介面
@@ -224,10 +202,8 @@
 
   <header id="mainTopHud" class="absolute top-0 left-0 right-0 z-20 p-2 sm:p-2.5 pr-28 sm:pr-32 pointer-events-none flex flex-col gap-1.5 transition-all duration-200">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <!-- 左側：角色職業、真實時間、金幣、職業硬幣與鑰匙 -->
       <div class="pointer-events-auto flex flex-wrap items-center gap-2 sm:gap-3 bg-slate-900/95 backdrop-blur-md border-2 border-amber-400 rounded-2xl px-2.5 py-1.5 sm:px-3 sm:py-2 shadow-2xl text-white">
         <div class="flex items-center gap-2">
-          <!-- 即時紙娃娃大頭與全身變裝展示框（免開視窗直接看穿搭與變裝） -->
           <div onclick="openWardrobeModal()" title="點擊開啟紙娃娃更衣室" class="relative w-12 h-16 sm:w-14 sm:h-18 rounded-xl bg-gradient-to-b from-indigo-900 to-slate-800 border-2 border-amber-400 shadow-inner flex items-center justify-center cursor-pointer overflow-hidden shrink-0 hover:scale-105 transition">
             <canvas id="hudLivePaperDollCanvas" width="76" height="92" class="w-full h-full"></canvas>
             <span id="hudAvatarBox" class="absolute top-0.5 left-1 text-xs drop-shadow">🛡️</span>
@@ -237,9 +213,7 @@
               <span id="hudRoleName" class="font-black text-xs sm:text-base text-amber-300 leading-tight">小小勇者 (皇家騎士)</span>
               <span id="hudRoomTag" class="font-game text-[10px] sm:text-xs bg-slate-800 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded-lg">房號: HAPPY888</span>
             </div>
-            <!-- 即時穿戴變裝徽章列（直接在主畫面顯示目前身上的頭飾/服裝/披風/主副手/鞋子） -->
             <div id="hudEquippedStrip" class="flex flex-wrap items-center gap-1 mt-0.5 max-h-6 overflow-hidden"></div>
-            <!-- 真實時間顯示（國王可點切換預覽，孩子嚴格跟隨真實時間） -->
             <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
               <button id="hudTimeBtn" onclick="cycleTimeOverride()" class="inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold bg-slate-800 text-amber-200 border border-slate-600 px-2 py-0.5 rounded-lg transition">
                 <span id="hudTimeIcon">☀️</span>
@@ -249,7 +223,6 @@
               </button>
               <span id="hudAlwaysDayBadge" class="hidden text-[10px] font-black bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded-lg">☀️ 永遠白天發動中</span>
             </div>
-            <!-- 職業等級與經驗條 -->
             <div id="hudChildProgressWrap" class="flex items-center gap-1.5 mt-1">
               <span id="hudLevelBadge" class="font-game text-[11px] sm:text-xs font-black bg-emerald-500 text-slate-950 px-1.5 py-0.5 rounded-lg">LV.1</span>
               <div class="w-24 sm:w-32 h-2.5 bg-slate-700 rounded-full overflow-hidden border border-slate-500">
@@ -263,7 +236,6 @@
           </div>
         </div>
 
-        <!-- 經濟數值：金幣、職業硬幣、銅鑰匙、金鑰匙（含繪製圖示） -->
         <div class="flex flex-wrap items-center gap-1.5 pl-0.5">
           <div class="flex items-center gap-1 bg-amber-500/20 border border-amber-400/60 rounded-xl px-2 py-1">
             <span class="text-base sm:text-lg">🪙</span>
@@ -281,7 +253,6 @@
             </div>
           </div>
 
-          <!-- 繪製銅鑰匙與金鑰匙圖示 -->
           <div class="flex items-center gap-2 bg-slate-800/90 border border-slate-600 rounded-xl px-2.5 py-1">
             <div class="flex items-center gap-1" title="銅鑰匙 (20金幣 / 開啟電腦1小時)">
               <svg width="20" height="12" viewBox="0 0 28 16" class="shrink-0">
@@ -308,10 +279,8 @@
             </div>
           </div>
 
-          <!-- 可視化銀行定存狀態提示 -->
           <div id="hudBankDepositWrap" class="hidden flex flex-wrap items-center gap-1"></div>
 
-          <!-- 電腦倒數計時顯示（開啟後顯示） -->
           <div id="hudPcTimerBox" class="hidden flex items-center gap-1 bg-cyan-500/25 border-2 border-cyan-400 rounded-xl px-2 py-1">
             <span class="text-base">🖥️</span>
             <div>
@@ -322,7 +291,6 @@
         </div>
       </div>
 
-      <!-- 右側：功能按鈕（國王後台僅國王帳號可見） -->
       <div class="pointer-events-auto flex flex-wrap items-center gap-1.5">
         <button id="btnOpenSchedule" onclick="openScheduleModal()" class="rpg-btn flex items-center gap-1 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm px-2.5 py-2 rounded-xl border-b-4 border-emerald-800 shadow-lg cursor-pointer">
           <span>📅</span>
@@ -344,7 +312,6 @@
           <span>10大職業</span>
         </button>
 
-        <!-- 只有國王帳號登入時才顯示國王後台 -->
         <button id="btnReviewCenter" onclick="openReviewCenter()" class="hidden rpg-btn flex items-center gap-1 bg-rose-600 hover:bg-rose-500 text-white font-black text-xs sm:text-sm px-2.5 py-2 rounded-xl border-b-4 border-rose-800 shadow-lg cursor-pointer">
           <span>👑</span>
           <span>國王後台</span>
@@ -361,7 +328,6 @@
       </div>
     </div>
 
-    <!-- 第二排：同屏在線與探索進度 -->
     <div class="flex flex-wrap items-center gap-1.5">
       <div class="pointer-events-auto bg-slate-900/90 backdrop-blur-md border border-slate-700 rounded-xl px-2.5 py-1 text-white text-[11px] sm:text-xs flex flex-wrap items-center gap-2 shadow-lg">
         <span class="text-emerald-400 font-black flex items-center gap-1">
@@ -375,11 +341,12 @@
         </span>
         <span class="text-slate-600 hidden md:inline">|</span>
         <span class="text-slate-300 text-[11px] hidden md:inline">⌨️ 方向鍵移動 · 空白鍵互動/跳躍 · ESC返回</span>
+        <span class="text-sky-300 text-[11px] md:hidden">👆 按住畫面滑動或點方向鍵移動</span>
       </div>
     </div>
   </header>
 
-  <!-- 左下角：僅國王帳號顯示快速傳送；手機顯示虛擬方向鍵 -->
+  <!-- 左下角：僅國王帳號顯示快速傳送；手機與觸控裝置顯示虛擬方向鍵 -->
   <div class="absolute bottom-3 left-3 z-20 pointer-events-auto flex flex-col gap-2">
     <div id="kingTeleportPanel" class="hidden bg-slate-900/90 backdrop-blur-md border-2 border-amber-400/70 rounded-2xl p-2.5 text-white shadow-xl max-w-xs">
       <div class="text-xs font-black text-amber-300 mb-1.5 flex items-center justify-between">
@@ -388,16 +355,15 @@
       <div id="teleportButtonsGrid" class="grid grid-cols-2 gap-1 text-xs"></div>
     </div>
 
-    <!-- 手機觸控虛擬方向鍵 -->
-    <div id="mobileDpad" class="md:hidden grid grid-cols-3 gap-1 w-32 h-32 opacity-90">
+    <div id="mobileDpad" class="md:hidden grid grid-cols-3 gap-1.5 w-36 h-36 opacity-95 select-none">
       <div></div>
-      <button data-dir="up" class="dpad-btn bg-slate-900/90 active:bg-amber-500 text-white rounded-xl border border-slate-600 flex items-center justify-center text-lg shadow">▲</button>
+      <button type="button" data-dir="up" class="dpad-btn bg-slate-900/90 active:bg-amber-500 text-white rounded-2xl border-2 border-slate-500 flex items-center justify-center text-xl shadow-lg">▲</button>
       <div></div>
-      <button data-dir="left" class="dpad-btn bg-slate-900/90 active:bg-amber-500 text-white rounded-xl border border-slate-600 flex items-center justify-center text-lg shadow">◀</button>
-      <div class="bg-slate-800/70 rounded-xl flex items-center justify-center text-[11px] text-slate-300 font-bold">移動</div>
-      <button data-dir="right" class="dpad-btn bg-slate-900/90 active:bg-amber-500 text-white rounded-xl border border-slate-600 flex items-center justify-center text-lg shadow">▶</button>
+      <button type="button" data-dir="left" class="dpad-btn bg-slate-900/90 active:bg-amber-500 text-white rounded-2xl border-2 border-slate-500 flex items-center justify-center text-xl shadow-lg">◀</button>
+      <div class="bg-slate-800/80 rounded-2xl flex items-center justify-center text-[11px] text-amber-300 font-black border border-slate-600">移動</div>
+      <button type="button" data-dir="right" class="dpad-btn bg-slate-900/90 active:bg-amber-500 text-white rounded-2xl border-2 border-slate-500 flex items-center justify-center text-xl shadow-lg">▶</button>
       <div></div>
-      <button data-dir="down" class="dpad-btn bg-slate-900/90 active:bg-amber-500 text-white rounded-xl border border-slate-600 flex items-center justify-center text-lg shadow">▼</button>
+      <button type="button" data-dir="down" class="dpad-btn bg-slate-900/90 active:bg-amber-500 text-white rounded-2xl border-2 border-slate-500 flex items-center justify-center text-xl shadow-lg">▼</button>
       <div></div>
     </div>
   </div>
@@ -419,7 +385,7 @@
     </div>
   </div>
 
-  <!-- ==================== 彈窗介面（全部限制在容器高度內） ==================== -->
+  <!-- ==================== 彈窗介面 ==================== -->
 
   <!-- 1. 建築物內部通用視窗 -->
   <div id="zoneModal" class="absolute inset-0 z-40 bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-2 sm:p-3">
@@ -645,7 +611,6 @@
 
     // --- 2. 10 大職業設定 & 20 種角色基礎外觀 & 50 件紙娃娃物品清單 & 100 顆日本動漫扭蛋 ---
     const APPEARANCES_20 = [
-      // 10 種男生基礎外觀
       { id: 'APP-M01', gender: 'male', name: '陽光短髮少年', icon: '👦', skin: '#fde68a', hairColor: '#451a03', hairStyle: 'spiky', baseOutfit: '#3b82f6', eyeColor: '#0f172a', blush: false },
       { id: 'APP-M02', gender: 'male', name: '銀白酷炫少年', icon: '🧑', skin: '#fef3c7', hairColor: '#e2e8f0', hairStyle: 'spiky', baseOutfit: '#475569', eyeColor: '#0284c7', blush: false },
       { id: 'APP-M03', gender: 'male', name: '赤焰紅髮小子', icon: '🔥', skin: '#fde68a', hairColor: '#dc2626', hairStyle: 'messy', baseOutfit: '#ea580c', eyeColor: '#7c2d12', blush: false },
@@ -657,7 +622,6 @@
       { id: 'APP-M09', gender: 'male', name: '薄荷綠髮少年', icon: '🍃', skin: '#fef3c7', hairColor: '#10b981', hairStyle: 'messy', baseOutfit: '#0d9488', eyeColor: '#064e3b', blush: false },
       { id: 'APP-M10', gender: 'male', name: '黑髮乖巧學霸', icon: '📘', skin: '#fde68a', hairColor: '#0f172a', hairStyle: 'bowl', baseOutfit: '#334155', eyeColor: '#0f172a', blush: false },
 
-      // 10 種女生基礎外觀
       { id: 'APP-F01', gender: 'female', name: '甜美粉雙馬尾', icon: '👧', skin: '#fef3c7', hairColor: '#f472b6', hairStyle: 'pigtails', baseOutfit: '#ec4899', eyeColor: '#831843', blush: true },
       { id: 'APP-F02', gender: 'female', name: '金髮波浪小公主', icon: '👸', skin: '#fef9c3', hairColor: '#facc15', hairStyle: 'long', baseOutfit: '#f43f5e', eyeColor: '#0284c7', blush: true },
       { id: 'APP-F03', gender: 'female', name: '元氣棕髮馬尾妹', icon: '🎀', skin: '#fde68a', hairColor: '#78350f', hairStyle: 'ponytail', baseOutfit: '#f97316', eyeColor: '#451a03', blush: true },
@@ -734,7 +698,6 @@
       { id: 'C-23', shop: 'costume', slot: 'shoes', name: '星光水晶鞋', price: 30, color: '#38bdf8', shape: 'shoes', icon: '👠' },
       { id: 'C-24', shop: 'costume', slot: 'shoes', name: '霸氣戰神靴', price: 30, color: '#dc2626', shape: 'boots', icon: '👢' },
       { id: 'C-25', shop: 'costume', slot: 'head', name: '神聖光環頭飾', price: 30, color: '#fef08a', shape: 'halo', icon: '😇' },
-      // 新增 25 件 50 金幣傳說武器與特殊副手神兵 (W-26 ~ W-50)
       { id: 'W-26', shop: 'weapon', slot: 'mainHand', name: '創世太陽神劍', price: 50, color: '#facc15', shape: 'sword', icon: '🌞' },
       { id: 'W-27', shop: 'weapon', slot: 'offHand', name: '不滅神聖鳶盾', price: 50, color: '#f59e0b', shape: 'kite_shield', icon: '🛡️' },
       { id: 'W-28', shop: 'weapon', slot: 'mainHand', name: '風暴神龍長弓', price: 50, color: '#10b981', shape: 'bow', icon: '🏹' },
@@ -760,7 +723,6 @@
       { id: 'W-48', shop: 'weapon', slot: 'offHand', name: '機甲圓盤能量盾', price: 50, color: '#475569', shape: 'round_shield', icon: '🤖' },
       { id: 'W-49', shop: 'weapon', slot: 'mainHand', name: '赤焰武神雙節棍', price: 50, color: '#ef4444', shape: 'nunchaku', icon: '🔥' },
       { id: 'W-50', shop: 'weapon', slot: 'mainHand', name: '永恆星光傳說劍', price: 50, color: '#facc15', shape: 'sword', icon: '🌠' },
-      // 新增 25 件 50 金幣傳說服裝、皇冠、翅膀與鞋子 (C-26 ~ C-50)
       { id: 'C-26', shop: 'costume', slot: 'outfit', name: '太陽神黃金聖衣', price: 50, color: '#facc15', shape: 'armor', icon: '☀️' },
       { id: 'C-27', shop: 'costume', slot: 'outfit', name: '星河女皇夢幻禮服', price: 50, color: '#ec4899', shape: 'dress', icon: '👸' },
       { id: 'C-28', shop: 'costume', slot: 'cape', name: '六翼天使大光翼', price: 50, color: '#fef9c3', shape: 'wings', icon: '👼' },
@@ -788,9 +750,7 @@
       { id: 'C-50', shop: 'costume', slot: 'head', name: '小鎮傳說永恆星冠', price: 50, color: '#fbbf24', shape: 'crown', icon: '🌟' }
     ];
 
-    // 100 顆超人氣日本漫畫動畫明星扭蛋（均一價 300 金幣，重複自動換回 150 金幣）
     const GACHA_CAPSULES_100 = [
-      // 海賊王 ONE PIECE (1~12)
       { id: 'G-001', series: '海賊王', name: '魯夫 (五檔尼卡)', icon: '👒', bg: '#ef4444', rarity: 'SSR' },
       { id: 'G-002', series: '海賊王', name: '索隆 (三刀流)', icon: '⚔️', bg: '#16a34a', rarity: 'SR' },
       { id: 'G-003', series: '海賊王', name: '娜美 (天候棒)', icon: '🍊', bg: '#f97316', rarity: 'R' },
@@ -804,7 +764,6 @@
       { id: 'G-011', series: '海賊王', name: '羅 (手術果實)', icon: '🩺', bg: '#ca8a04', rarity: 'SR' },
       { id: 'G-012', series: '海賊王', name: '大和 (大口真神)', icon: '👹', bg: '#06b6d4', rarity: 'SR' },
 
-      // 咒術迴戰 (13~22)
       { id: 'G-013', series: '咒術迴戰', name: '五條悟 (無下限)', icon: '🕶️', bg: '#38bdf8', rarity: 'SSR' },
       { id: 'G-014', series: '咒術迴戰', name: '虎杖悠仁 (黑閃)', icon: '👊', bg: '#f43f5e', rarity: 'SR' },
       { id: 'G-015', series: '咒術迴戰', name: '伏黑惠 (玉犬)', icon: '🐺', bg: '#1e3a8a', rarity: 'R' },
@@ -816,7 +775,6 @@
       { id: 'G-021', series: '咒術迴戰', name: '七海建人', icon: '👔', bg: '#ca8a04', rarity: 'R' },
       { id: 'G-022', series: '咒術迴戰', name: '兩面宿儺', icon: '👑', bg: '#991b1b', rarity: 'SSR' },
 
-      // 三麗鷗明星 (23~34)
       { id: 'G-023', series: '三麗鷗', name: '大耳狗喜拿', icon: '🐶', bg: '#38bdf8', rarity: 'SSR' },
       { id: 'G-024', series: '三麗鷗', name: '庫洛米 Kuromi', icon: '😈', bg: '#9333ea', rarity: 'SSR' },
       { id: 'G-025', series: '三麗鷗', name: '美樂蒂 Melody', icon: '🐰', bg: '#f472b6', rarity: 'SR' },
@@ -830,7 +788,6 @@
       { id: 'G-033', series: '三麗鷗', name: '大眼蛙', icon: '🐸', bg: '#22c55e', rarity: 'N' },
       { id: 'G-034', series: '三麗鷗', name: '酷企鵝', icon: '🐧', bg: '#1e293b', rarity: 'R' },
 
-      // 鬼滅之刃 (35~46)
       { id: 'G-035', series: '鬼滅之刃', name: '竈門炭治郎', icon: '🌊', bg: '#0d9488', rarity: 'SR' },
       { id: 'G-036', series: '鬼滅之刃', name: '竈門禰豆子', icon: '🎋', bg: '#ec4899', rarity: 'SSR' },
       { id: 'G-037', series: '鬼滅之刃', name: '我妻善逸 (雷之呼吸)', icon: '⚡', bg: '#eab308', rarity: 'SR' },
@@ -844,7 +801,6 @@
       { id: 'G-045', series: '鬼滅之刃', name: '伊黑小芭內 (蛇柱)', icon: '🐍', bg: '#334155', rarity: 'N' },
       { id: 'G-046', series: '鬼滅之刃', name: '不死川實彌 (風柱)', icon: '🌪️', bg: '#15803d', rarity: 'N' },
 
-      // 寶可夢 Pokémon (47~60)
       { id: 'G-047', series: '寶可夢', name: '皮卡丘', icon: '⚡', bg: '#facc15', rarity: 'SSR' },
       { id: 'G-048', series: '寶可夢', name: '伊布', icon: '🦊', bg: '#d97706', rarity: 'SR' },
       { id: 'G-049', series: '寶可夢', name: '噴火龍', icon: '🐉', bg: '#ea580c', rarity: 'SSR' },
@@ -860,7 +816,6 @@
       { id: 'G-059', series: '寶可夢', name: '新葉喵', icon: '🌿', bg: '#22c55e', rarity: 'R' },
       { id: 'G-060', series: '寶可夢', name: '超夢', icon: '🧬', bg: '#7e22ce', rarity: 'SSR' },
 
-      // 吉伊卡哇 Chiikawa (61~68)
       { id: 'G-061', series: '吉伊卡哇', name: '吉伊卡哇 Chiikawa', icon: '🐹', bg: '#fbcfe8', rarity: 'SSR' },
       { id: 'G-062', series: '吉伊卡哇', name: '小八貓 Hachiware', icon: '🐱', bg: '#38bdf8', rarity: 'SSR' },
       { id: 'G-063', series: '吉伊卡哇', name: '兔兔 Usagi (呀哈)', icon: '🐰', bg: '#fde047', rarity: 'SSR' },
@@ -870,7 +825,6 @@
       { id: 'G-067', series: '吉伊卡哇', name: '風獅爺獅薩', icon: '🦁', bg: '#f97316', rarity: 'R' },
       { id: 'G-068', series: '吉伊卡哇', name: '古本屋', icon: '📚', bg: '#f472b6', rarity: 'N' },
 
-      // 間諜家家酒 SPY×FAMILY (69~74)
       { id: 'G-069', series: '間諜家家酒', name: '安妮亞 (哇庫哇庫)', icon: '🥜', bg: '#f472b6', rarity: 'SSR' },
       { id: 'G-070', series: '間諜家家酒', name: '洛伊德 (黃昏)', icon: '🕵️', bg: '#15803d', rarity: 'SR' },
       { id: 'G-071', series: '間諜家家酒', name: '約兒 (睡美人)', icon: '🌹', bg: '#be123c', rarity: 'SR' },
@@ -878,7 +832,6 @@
       { id: 'G-073', series: '間諜家家酒', name: '達米安 (次子)', icon: '🎖️', bg: '#1e293b', rarity: 'N' },
       { id: 'G-074', series: '間諜家家酒', name: '貝琪大小姐', icon: '👜', bg: '#ec4899', rarity: 'N' },
 
-      // 哆啦A夢 & 蠟筆小新 (75~84)
       { id: 'G-075', series: '哆啦A夢', name: '哆啦A夢 (百寶袋)', icon: '🔔', bg: '#0284c7', rarity: 'SSR' },
       { id: 'G-076', series: '哆啦A夢', name: '哆啦美', icon: '🌻', bg: '#facc15', rarity: 'SR' },
       { id: 'G-077', series: '哆啦A夢', name: '野比大雄', icon: '👓', bg: '#eab308', rarity: 'N' },
@@ -890,7 +843,6 @@
       { id: 'G-083', series: '蠟筆小新', name: '肥嘟嘟左衛門', icon: '🐷', bg: '#f9a8d4', rarity: 'R' },
       { id: 'G-084', series: '蠟筆小新', name: '風間徹', icon: '📘', bg: '#2563eb', rarity: 'N' },
 
-      // 葬送的芙莉蓮 & 我推的孩子 & 排球少年 (85~94)
       { id: 'G-085', series: '葬送的芙莉蓮', name: '芙莉蓮 (千年魔法使)', icon: '🪄', bg: '#a855f7', rarity: 'SSR' },
       { id: 'G-086', series: '葬送的芙莉蓮', name: '費倫', icon: '🔮', bg: '#6d28d9', rarity: 'SR' },
       { id: 'G-087', series: '葬送的芙莉蓮', name: '修塔爾克', icon: '🪓', bg: '#dc2626', rarity: 'R' },
@@ -902,7 +854,6 @@
       { id: 'G-093', series: '排球少年', name: '影山飛雄 (球場王者)', icon: '👑', bg: '#1e3a8a', rarity: 'SR' },
       { id: 'G-094', series: '排球少年', name: '孤爪研磨', icon: '🎮', bg: '#b91c1c', rarity: 'R' },
 
-      // 七龍珠 & 火影忍者 & 進擊的巨人 & 膽大黨 (95~100)
       { id: 'G-095', series: '七龍珠', name: '孫悟空 (超級賽亞人)', icon: '🔥', bg: '#facc15', rarity: 'SSR' },
       { id: 'G-096', series: '七龍珠', name: '達爾 (賽亞人王子)', icon: '💥', bg: '#1d4ed8', rarity: 'SR' },
       { id: 'G-097', series: '火影忍者', name: '漩渦鳴人 (九尾模式)', icon: '🍥', bg: '#f97316', rarity: 'SSR' },
@@ -916,94 +867,17 @@
     const WORLD_H = 1040;
 
     const ZONES = {
-      daily: {
-        id: 'daily',
-        name: '日常任務屋',
-        style: 'cottage',
-        npcEmoji: '🧸',
-        x: 280, y: 260, w: 210, h: 150,
-        doorX: 280, doorY: 345
-      },
-      skill: {
-        id: 'skill',
-        name: '專業任務工坊',
-        style: 'workshop',
-        npcEmoji: '⚒️',
-        x: 610, y: 260, w: 220, h: 150,
-        doorX: 610, doorY: 345
-      },
-      study: {
-        id: 'study',
-        name: '課業任務塔',
-        style: 'tower',
-        npcEmoji: '🦉',
-        x: 930, y: 270, w: 170, h: 210,
-        doorX: 930, doorY: 385
-      },
-      weapon: {
-        id: 'weapon',
-        name: '武器裝備店',
-        style: 'armory',
-        npcEmoji: '⚔️',
-        x: 1230, y: 260, w: 210, h: 150,
-        doorX: 1230, doorY: 345
-      },
-      costume: {
-        id: 'costume',
-        name: '娃娃服裝店',
-        style: 'boutique',
-        npcEmoji: '👗',
-        x: 280, y: 740, w: 210, h: 150,
-        doorX: 280, doorY: 825
-      },
-      pc: {
-        id: 'pc',
-        name: '桌上型電腦',
-        style: 'computer',
-        npcEmoji: '🖥️',
-        x: 610, y: 740, w: 220, h: 155,
-        doorX: 610, doorY: 825
-      },
-      playground: {
-        id: 'playground',
-        name: '幸運遊樂場',
-        style: 'circus',
-        npcEmoji: '🎲',
-        x: 930, y: 740, w: 220, h: 155,
-        doorX: 930, doorY: 825
-      },
-      wishing: {
-        id: 'wishing',
-        name: '轉職神殿',
-        style: 'david_statue',
-        npcEmoji: '🗿',
-        x: 1230, y: 740, w: 185, h: 165,
-        doorX: 1230, doorY: 830
-      },
-      bank: {
-        id: 'bank',
-        name: '小鎮銀行',
-        style: 'bank',
-        npcEmoji: '🏦',
-        x: 280, y: 535, w: 205, h: 135,
-        doorX: 280, doorY: 615
-      },
-      gacha: {
-        id: 'gacha',
-        name: '動漫扭蛋館',
-        style: 'gacha',
-        npcEmoji: '🔮',
-        x: 1230, y: 535, w: 210, h: 140,
-        doorX: 1230, doorY: 615
-      },
-      bulletin: {
-        id: 'bulletin',
-        name: '貨幣布告欄',
-        style: 'bulletin',
-        npcEmoji: '📋',
-        x: 560, y: 540, w: 120, h: 95,
-        doorX: 560, doorY: 605
-      }
+      daily: { id: 'daily', name: '日常任務屋', style: 'cottage', npcEmoji: '🧸', x: 280, y: 260, w: 210, h: 150, doorX: 280, doorY: 345 },
+      skill: { id: 'skill', name: '專業任務工坊', style: 'workshop', npcEmoji: '⚒️', x: 610, y: 260, w: 220, h: 150, doorX: 610, doorY: 345 },
+      study: { id: 'study', name: '課業任務塔', style: 'tower', npcEmoji: '🦉', x: 930, y: 270, w: 170, h: 210, doorX: 930, doorY: 385 },
+      weapon: { id: 'weapon', name: '武器裝備店', style: 'armory', npcEmoji: '⚔️', x: 1230, y: 260, w: 210, h: 150, doorX: 1230, doorY: 345 },
+      costume: { id: 'costume', name: '娃娃服裝店', style: 'boutique', npcEmoji: '👗', x: 280, y: 740, w: 210, h: 150, doorX: 280, doorY: 825 },
+      pc: { id: 'pc', name: '桌上型電腦', style: 'computer', npcEmoji: '🖥️', x: 610, y: 740, w: 220, h: 155, doorX: 610, doorY: 825 },
+      playground: { id: 'playground', name: '幸運遊樂場', style: 'circus', npcEmoji: '🎲', x: 930, y: 740, w: 220, h: 155, doorX: 930, doorY: 825 },
+      wishing: { id: 'wishing', name: '轉職神殿', style: 'david_statue', npcEmoji: '🗿', x: 1230, y: 740, w: 185, h: 165, doorX: 1230, doorY: 830 },
+      bank: { id: 'bank', name: '小鎮銀行', style: 'bank', npcEmoji: '🏦', x: 280, y: 535, w: 205, h: 135, doorX: 280, doorY: 615 },
+      gacha: { id: 'gacha', name: '動漫扭蛋館', style: 'gacha', npcEmoji: '🔮', x: 1230, y: 535, w: 210, h: 140, doorX: 1230, doorY: 615 },
+      bulletin: { id: 'bulletin', name: '貨幣布告欄', style: 'bulletin', npcEmoji: '📋', x: 560, y: 540, w: 120, h: 95, doorX: 560, doorY: 605 }
     };
 
     const OBSTACLES = [
@@ -1019,7 +893,6 @@
       }))
     ];
 
-    // --- 4. 每日小鎮探索要素（每3小時在不同地方出現1個，總量每天5個，靠近才顯示） ---
     const EXPLORE_SPOTS = [
       { id: 'exp_1', x: 145, y: 460, emoji: '🐇', label: '草叢小白兔' },
       { id: 'exp_2', x: 525, y: 515, emoji: '🌳', label: '果實大樹' },
@@ -1027,8 +900,6 @@
       { id: 'exp_4', x: 1090, y: 510, emoji: '🐿️', label: '松鼠樹樁' },
       { id: 'exp_5', x: 1375, y: 530, emoji: '🐸', label: '青蛙荷葉池' }
     ];
-
-    const EXPLORE_HOURS = [6, 9, 12, 15, 18];
 
     const DECOR_TREES = [
       { x: 95, y: 170 }, { x: 95, y: 620 }, { x: 95, y: 890 },
@@ -1045,19 +916,8 @@
       { x: 645, y: 535 }, { x: 855, y: 535 }
     ];
 
-    // --- 5. 房間資料結構與 Firebase / LocalStorage 同步 ---
-    // ★ 部署給別人的小孩一起連線時，請把你的 Firebase 設定貼在下方 CUSTOM_FIREBASE_CONFIG（保留 null 則使用本機/預設環境）★
+    // --- 5. 房間資料結構與多人同城鎮同步引擎 ---
     const CUSTOM_FIREBASE_CONFIG = null;
-    /* 範例格式：
-    const CUSTOM_FIREBASE_CONFIG = {
-      apiKey: "貼上你的apiKey",
-      authDomain: "你的專案.firebaseapp.com",
-      projectId: "你的專案ID",
-      storageBucket: "你的專案.appspot.com",
-      messagingSenderId: "你的ID",
-      appId: "你的appId"
-    };
-    */
 
     let db = null;
     let auth = null;
@@ -1093,7 +953,7 @@
         x: spawnX,
         y: spawnY,
         dir: 'down',
-        lastSeen: 0,
+        lastSeen: Date.now(),
         exploreDate: today,
         exploreCollectedSlots: [],
         jobs,
@@ -1137,20 +997,81 @@
       }
     }
 
-    async function saveRoomState() {
+    // 合併其他分頁或雲端的角色資料，避免覆蓋同城鎮裡其他玩家的位置與在線狀態
+    function mergeIncomingRoles(latestRoles) {
+      if (!latestRoles) return;
+      if (!roomData.roles) roomData.roles = {};
+      Object.entries(latestRoles).forEach(([rId, rData]) => {
+        if (rId !== currentRoleId) {
+          roomData.roles[rId] = rData;
+        }
+      });
+    }
+
+    async function saveRoomState(syncFullRoom = false) {
+      if (isLoggedIn && roomData.roles[currentRoleId]) {
+        roomData.roles[currentRoleId].lastSeen = Date.now();
+      }
+
       if (isCloudConnected && db) {
         try {
           const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId);
-          await setDoc(docRef, roomData);
+          if (syncFullRoom || !isLoggedIn) {
+            await setDoc(docRef, roomData, { merge: true });
+          } else {
+            await setDoc(docRef, {
+              roles: {
+                [currentRoleId]: roomData.roles[currentRoleId]
+              }
+            }, { merge: true });
+          }
         } catch (e) {
           console.warn('Cloud save fallback to local:', e);
         }
       }
+
       try {
-        localStorage.setItem(`starlight_room_${currentRoomId}`, JSON.stringify(roomData));
+        const storageKey = `starlight_room_${currentRoomId}`;
+        const existingRaw = localStorage.getItem(storageKey);
+        if (existingRaw && !syncFullRoom && isLoggedIn) {
+          const parsed = JSON.parse(existingRaw);
+          if (parsed && parsed.roles) {
+            mergeIncomingRoles(parsed.roles);
+          }
+        }
+        localStorage.setItem(storageKey, JSON.stringify(roomData));
       } catch (e) {}
+
       if (isLoggedIn) updateHud();
     }
+
+    // 監聽跨分頁 localStorage 變化與定時讀取，讓同電腦開兩個分頁輸入 HAPPY888 也能即時看到彼此在城鎮移動
+    window.addEventListener('storage', (e) => {
+      if (e.key === `starlight_room_${currentRoomId}` && e.newValue) {
+        try {
+          const parsed = JSON.parse(e.newValue);
+          if (parsed && parsed.roles) {
+            mergeIncomingRoles(parsed.roles);
+            if (parsed.quests) roomData.quests = parsed.quests;
+            if (isLoggedIn) updateHud();
+          }
+        } catch (err) {}
+      }
+    });
+
+    setInterval(() => {
+      if (!isLoggedIn || isCloudConnected) return;
+      try {
+        const raw = localStorage.getItem(`starlight_room_${currentRoomId}`);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.roles) {
+            mergeIncomingRoles(parsed.roles);
+            updateHud();
+          }
+        }
+      } catch (e) {}
+    }, 900);
 
     function loadLocalRoomFallback(rId) {
       try {
@@ -1188,7 +1109,7 @@
             x: 740,
             y: 520,
             dir: 'down',
-            lastSeen: Date.now(),
+            lastSeen: 0,
             exploreDate: getTodayDateString(),
             exploreCollectedSlots: [],
             jobs: Object.fromEntries(JOBS_DATA.map(j => [j.id, { unlocked: true, level: 50, exp: 0 }])),
@@ -1226,11 +1147,11 @@
           currentUser = auth.currentUser;
           isCloudConnected = true;
           const badge = document.getElementById('cloudStatusBadge');
-          if (badge) badge.textContent = '● 跨電腦雲端即時連線已啟動';
+          if (badge) badge.textContent = '● 跨裝置雲端同城連線已啟動';
         } else {
           roomData = loadLocalRoomFallback(currentRoomId);
           const badge = document.getElementById('cloudStatusBadge');
-          if (badge) badge.textContent = '● 本機同網域即時模式（填金鑰可跨電腦）';
+          if (badge) badge.textContent = '● 同裝置多視窗即時連線已啟動';
         }
       } catch (e) {
         console.warn('Firebase init fallback:', e);
@@ -1260,11 +1181,12 @@
               roomData.roles[currentRoleId].x = myLocal.x;
               roomData.roles[currentRoleId].y = myLocal.y;
               roomData.roles[currentRoleId].dir = myLocal.dir;
+              roomData.roles[currentRoleId].lastSeen = Date.now();
             }
           }
         } else {
           roomData = createDefaultRoomState();
-          saveRoomState();
+          saveRoomState(true);
         }
         refreshExistingKidsQuickList();
         syncLoginJobGridWithAccount();
@@ -1272,20 +1194,16 @@
       });
     }
 
-    // --- 6. 登入畫面互動：房間代碼、20種外觀單卡輪播、10大職業神秘揭曉與帳號解鎖狀態 ---
+    // --- 6. 登入畫面互動 ---
     let selectedLoginRole = 'kid';
     let selectedAppearanceGender = 'male';
     let selectedAppearanceId = 'APP-M01';
     let selectedStarterJobId = 'M-01';
     let previewedJobId = 'M-01';
 
-    function getAllChildRoleIds() {
-      return Object.keys(roomData.roles || {}).filter(id => id !== 'parent');
-    }
-
     function getCurrentRoomStateForLogin() {
       const rId = (document.getElementById('roomCodeInput')?.value.trim().toUpperCase()) || 'HAPPY888';
-      if (rId !== currentRoomId && !isCloudConnected) {
+      if (!isCloudConnected) {
         return loadLocalRoomFallback(rId);
       }
       return roomData;
@@ -1528,6 +1446,7 @@
         if (!roomData.roles.parent) {
           roomData.roles.parent = createDefaultRoomState().roles.parent;
         }
+        roomData.roles.parent.lastSeen = Date.now();
       } else {
         const kidName = document.getElementById('playerNameInput')?.value.trim() || '';
         if (!kidName) {
@@ -1546,10 +1465,14 @@
 
         if (existing) {
           currentRoleId = existing.id;
-          roomData.roles[currentRoleId].currentJobId = selectedStarterJobId;
-          roomData.roles[currentRoleId].appearanceId = selectedAppearanceId;
+          roomData.roles[currentRoleId] = {
+            ...existing.data,
+            currentJobId: selectedStarterJobId,
+            appearanceId: selectedAppearanceId,
+            lastSeen: Date.now()
+          };
         } else {
-          const newId = 'kid_' + Date.now().toString(36);
+          const newId = 'kid_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
           currentRoleId = newId;
           roomData.roles[newId] = createChildProfile(
             kidName,
@@ -1570,9 +1493,9 @@
 
       document.getElementById('loginOverlay').classList.add('hidden');
       updateHud();
-      await saveRoomState();
+      await saveRoomState(false);
       sfx.playInteract();
-      showToast(`🎉 歡迎來到冒險者日常小鎮，${me.customName}！`);
+      showToast(`🎉 歡迎來到【${currentRoomId}】小鎮，${me.customName}！`);
     };
 
     window.openLoginScreen = function() {
@@ -1585,7 +1508,7 @@
     };
 
     // --- 7. 真實時間日夜系統與玩家畫布狀態 ---
-    let timeOverrideMode = 'auto'; // 'auto' | 'day' | 'dusk' | 'night'
+    let timeOverrideMode = 'auto';
 
     function getEffectiveTimeState() {
       const now = new Date();
@@ -1659,6 +1582,7 @@
     };
 
     const keysDown = {};
+    const touchStick = { active: false, startX: 0, startY: 0, dx: 0, dy: 0 };
     const particles = [];
     const floatingTexts = [];
     let nearbyTarget = null;
@@ -1789,22 +1713,69 @@
       sfx.playCoin();
       spawnBurstParticles(spot.x, spot.y, '#facc15', 24);
       spawnFloatingText(spot.x, spot.y - 20, '+2 🪙 探索發現！', '#fde047');
-      await saveRoomState();
+      await saveRoomState(false);
       showToast(`✨ 調查了【${spot.label}】，發現閃亮亮的 +2 金幣！（今日 ${me.exploreCollectedSlots.length}/5）`);
     }
 
-    // 手機虛擬方向鍵綁定
+    // 手機虛擬方向鍵綁定（支援 touch 與 pointer 事件）
     document.querySelectorAll('.dpad-btn').forEach(btn => {
       const dir = btn.dataset.dir;
       const mapKey = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }[dir];
-      btn.addEventListener('touchstart', (e) => { e.preventDefault(); keysDown[mapKey] = true; });
-      btn.addEventListener('touchend', (e) => { e.preventDefault(); keysDown[mapKey] = false; });
-      btn.addEventListener('mousedown', () => { keysDown[mapKey] = true; });
-      btn.addEventListener('mouseup', () => { keysDown[mapKey] = false; });
-      btn.addEventListener('mouseleave', () => { keysDown[mapKey] = false; });
+      const press = (e) => {
+        if (e.cancelable) e.preventDefault();
+        keysDown[mapKey] = true;
+      };
+      const release = (e) => {
+        if (e && e.cancelable) e.preventDefault();
+        keysDown[mapKey] = false;
+      };
+      btn.addEventListener('touchstart', press, { passive: false });
+      btn.addEventListener('touchend', release, { passive: false });
+      btn.addEventListener('touchcancel', release, { passive: false });
+      btn.addEventListener('pointerdown', press);
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointercancel', release);
+      btn.addEventListener('mouseleave', release);
     });
 
-    // 全鍵盤操作：方向鍵移動、空白鍵互動/跳躍、ESC 關閉視窗、H 隱藏介面
+    // 手機畫布直接手指按住滑動控制方向移動（虛擬搖桿，單指隨處可滑）
+    canvas.addEventListener('touchstart', (e) => {
+      if (!isLoggedIn || isAnyModalOpen()) return;
+      if (e.cancelable) e.preventDefault();
+      const t = e.touches[0];
+      touchStick.active = true;
+      touchStick.startX = t.clientX;
+      touchStick.startY = t.clientY;
+      touchStick.dx = 0;
+      touchStick.dy = 0;
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+      if (!touchStick.active) return;
+      if (e.cancelable) e.preventDefault();
+      const t = e.touches[0];
+      const rawDx = t.clientX - touchStick.startX;
+      const rawDy = t.clientY - touchStick.startY;
+      const dist = Math.hypot(rawDx, rawDy);
+      if (dist > 10) {
+        touchStick.dx = rawDx / dist;
+        touchStick.dy = rawDy / dist;
+      } else {
+        touchStick.dx = 0;
+        touchStick.dy = 0;
+      }
+    }, { passive: false });
+
+    const endCanvasTouch = (e) => {
+      if (e && e.cancelable) e.preventDefault();
+      touchStick.active = false;
+      touchStick.dx = 0;
+      touchStick.dy = 0;
+    };
+    canvas.addEventListener('touchend', endCanvasTouch, { passive: false });
+    canvas.addEventListener('touchcancel', endCanvasTouch, { passive: false });
+
+    // 全鍵盤操作
     let kbFocusIndex = 0;
     function refreshKeyboardFocusables(container) {
       if (!container) return;
@@ -1898,6 +1869,10 @@
         if (keysDown['ArrowDown'] || keysDown['s'] || keysDown['S']) dy += 1;
         if (keysDown['ArrowLeft'] || keysDown['a'] || keysDown['A']) dx -= 1;
         if (keysDown['ArrowRight'] || keysDown['d'] || keysDown['D']) dx += 1;
+        if (touchStick.active) {
+          dx += touchStick.dx;
+          dy += touchStick.dy;
+        }
       }
 
       if (dx !== 0 || dy !== 0) {
@@ -1924,7 +1899,6 @@
         me.lastSeen = Date.now();
       }
 
-      // 偵測靠近的建築物或探索閃光
       let foundTarget = null;
       for (const z of Object.values(ZONES)) {
         if (Math.hypot(player.x - z.doorX, player.y - z.doorY) < 62) {
@@ -1947,11 +1921,10 @@
         updateInteractPrompt();
       }
 
-      // 定期同步位置到雲端/本地
       const now = Date.now();
-      if (now - lastSyncPush > 1500) {
+      if (now - lastSyncPush > 800) {
         lastSyncPush = now;
-        saveRoomState();
+        saveRoomState(false);
       }
     }
 
@@ -1968,7 +1941,6 @@
       ctx.save();
       ctx.translate(offsetX, offsetY);
 
-      // 草地背景與方格質感
       ctx.fillStyle = '#4ade80';
       ctx.fillRect(0, 0, WORLD_W, WORLD_H);
       ctx.fillStyle = '#22c55e';
@@ -1980,15 +1952,12 @@
         }
       }
 
-      // 石板道路與中央廣場
       ctx.fillStyle = '#e7e5e4';
       ctx.fillRect(220, 415, 1060, 75);
       ctx.fillRect(220, 650, 1060, 75);
       ctx.fillRect(705, 340, 85, 500);
 
-      // 中央廣場：插入地面的飛碟 + 趴在上面暈倒的外星人 + 即將開放告示牌
       drawCentralCrashedUfo(748, 555, timestamp);
-
       drawPerimeterFence();
 
       DECOR_TREES.forEach(t => drawBlockyTree(t.x, t.y));
@@ -2009,7 +1978,6 @@
 
       Object.values(ZONES).forEach(z => drawCustomBuilding(z, timestamp));
 
-      // 繪製所有在線玩家與自己（依 Y 座標排序實現前後遮擋）
       const renderList = [];
       const now = Date.now();
       Object.entries(roomData.roles || {}).forEach(([rId, rData]) => {
@@ -2024,7 +1992,7 @@
             jumpZ: player.jumpZ,
             isSelf: true
           });
-        } else if (now - (rData.lastSeen || 0) < 25000) {
+        } else if (now - (rData.lastSeen || 0) < 30000) {
           renderList.push({
             id: rId,
             data: rData,
@@ -2050,7 +2018,6 @@
         ctx.fillStyle = timeState.skyTint;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-        // 夜晚時在暗色夜幕上疊加溫暖的街燈與飛碟光暈，讓夜燈明亮溫馨！
         if (timeState.phase === 'night') {
           ctx.save();
           ctx.translate(offsetX, offsetY);
@@ -2065,7 +2032,6 @@
             ctx.arc(l.x, l.y - 34, 95, 0, Math.PI * 2);
             ctx.fill();
           });
-          // 中央飛碟夜光
           const ufoGlow = ctx.createRadialGradient(748, 550, 6, 748, 550, 85);
           ufoGlow.addColorStop(0, 'rgba(125, 211, 252, 0.55)');
           ufoGlow.addColorStop(1, 'rgba(125, 211, 252, 0)');
@@ -2080,7 +2046,6 @@
 
     function drawCentralCrashedUfo(cx, cy, timestamp) {
       ctx.save();
-      // 1. 隕石坑與焦黑泥土環
       ctx.fillStyle = '#57534e';
       ctx.strokeStyle = '#292524';
       ctx.lineWidth = 3;
@@ -2094,12 +2059,10 @@
       ctx.ellipse(cx, cy + 14, 86, 30, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 2. 斜插進地面的銀色飛碟（UFO 碟身與裂開玻璃艙蓋）
       ctx.save();
       ctx.translate(cx - 6, cy + 6);
       ctx.rotate(-0.34);
 
-      // 飛碟下盤金屬外殼
       const ufoGrad = ctx.createLinearGradient(-72, -15, 72, 22);
       ufoGrad.addColorStop(0, '#cbd5e1');
       ufoGrad.addColorStop(0.5, '#64748b');
@@ -2112,7 +2075,6 @@
       ctx.fill();
       ctx.stroke();
 
-      // 飛碟外圈閃爍警示燈（故障紅黃閃爍）
       const blink = Math.sin(timestamp * 0.01) > 0;
       [-52, -26, 0, 26, 52].forEach((lx, idx) => {
         ctx.fillStyle = (idx % 2 === 0 ? blink : !blink) ? '#ef4444' : '#facc15';
@@ -2121,7 +2083,6 @@
         ctx.fill();
       });
 
-      // 飛碟透明玻璃駕駛艙罩（帶裂痕）
       ctx.fillStyle = 'rgba(125, 211, 252, 0.65)';
       ctx.strokeStyle = '#0284c7';
       ctx.lineWidth = 2.5;
@@ -2131,7 +2092,6 @@
       ctx.fill();
       ctx.stroke();
 
-      // 玻璃裂痕線條
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 1.8;
       ctx.beginPath();
@@ -2141,22 +2101,18 @@
       ctx.stroke();
       ctx.restore();
 
-      // 3. 地面遮土層（讓飛碟下半部看起來真的插進土裡）
       ctx.fillStyle = '#57534e';
       ctx.beginPath();
       ctx.ellipse(cx - 18, cy + 28, 54, 14, -0.15, 0, Math.PI);
       ctx.fill();
 
-      // 4. 趴在飛碟上面暈倒（死掉樣子：X_X 眼 + 吐舌頭 + 頭頂小魂魄/星星）的小外星人
       ctx.save();
       ctx.translate(cx + 8, cy - 16);
       ctx.rotate(0.22);
 
-      // 外星人軟趴趴的綠色身體與四肢攤平
       ctx.fillStyle = '#4ade80';
       ctx.strokeStyle = '#14532d';
       ctx.lineWidth = 2.2;
-      // 攤開的手臂與腿
       ctx.beginPath();
       ctx.roundRect(-26, 2, 52, 9, 4);
       ctx.fill();
@@ -2166,13 +2122,11 @@
       ctx.roundRect(6, 12, 12, 16, 4);
       ctx.fill();
       ctx.stroke();
-      // 身體
       ctx.beginPath();
       ctx.roundRect(-14, -2, 28, 18, 7);
       ctx.fill();
       ctx.stroke();
 
-      // 外星人大頭 + 兩根觸角
       ctx.beginPath();
       ctx.moveTo(-7, -20);
       ctx.lineTo(-13, -30);
@@ -2191,23 +2145,19 @@
       ctx.fill();
       ctx.stroke();
 
-      // 暈倒 X_X 眼睛與吐出來的小粉紅舌頭
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 2;
-      // 左眼 X
       ctx.beginPath();
       ctx.moveTo(-10, -15);
       ctx.lineTo(-4, -9);
       ctx.moveTo(-4, -15);
       ctx.lineTo(-10, -9);
-      // 右眼 X
       ctx.moveTo(4, -15);
       ctx.lineTo(10, -9);
       ctx.moveTo(10, -15);
       ctx.lineTo(4, -9);
       ctx.stroke();
 
-      // 嘴巴與吐舌頭
       ctx.beginPath();
       ctx.moveTo(-5, -4);
       ctx.lineTo(5, -4);
@@ -2218,7 +2168,6 @@
       ctx.fill();
       ctx.restore();
 
-      // 5. 飛碟冒出的黑煙圈（動態飄起）
       const smokeY = (timestamp * 0.03) % 24;
       ctx.fillStyle = `rgba(30, 41, 59, ${0.55 - smokeY / 45})`;
       ctx.beginPath();
@@ -2226,7 +2175,6 @@
       ctx.arc(cx - 12, cy - 34 - smokeY * 0.8, 6 + smokeY * 0.2, 0, Math.PI * 2);
       ctx.fill();
 
-      // 6. 醒目的「🛸 神秘墜毀飛碟 · 即將開放」木牌告示
       ctx.fillStyle = '#78350f';
       ctx.fillRect(cx - 5, cy + 36, 10, 24);
       ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
@@ -2272,7 +2220,6 @@
     }
 
     function drawStreetLamp(x, y, isNight) {
-      // 燈柱底座與古典路燈外框
       ctx.fillStyle = '#1e293b';
       ctx.fillRect(x - 6, y - 4, 12, 6);
       ctx.fillStyle = '#334155';
@@ -2280,7 +2227,6 @@
       ctx.fillStyle = '#475569';
       ctx.fillRect(x - 8, y - 34, 16, 3);
 
-      // 燈罩玻璃
       ctx.fillStyle = isNight ? '#fef9c3' : '#e2e8f0';
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 1.5;
@@ -2290,7 +2236,6 @@
       ctx.stroke();
 
       if (isNight) {
-        // 多層明亮暖黃光暈與地面光圈
         const halo = ctx.createRadialGradient(x, y - 40, 3, x, y - 40, 68);
         halo.addColorStop(0, 'rgba(254, 249, 195, 0.95)');
         halo.addColorStop(0.4, 'rgba(250, 204, 21, 0.45)');
@@ -2307,130 +2252,17 @@
       }
     }
 
-    function drawCentralPoolBuilding(cx, cy, timestamp) {
-      ctx.save();
-      // 泳池外圍陽光磁磚廣場底座與立體陰影
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.2)';
-      ctx.beginPath();
-      ctx.roundRect(cx - 122, cy - 78, 244, 166, 28);
-      ctx.fill();
-
-      ctx.fillStyle = '#fef3c7';
-      ctx.strokeStyle = '#d97706';
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.roundRect(cx - 120, cy - 82, 240, 162, 26);
-      ctx.fill();
-      ctx.stroke();
-
-      // 磁磚格線裝飾
-      ctx.strokeStyle = 'rgba(217, 119, 6, 0.22)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.roundRect(cx - 110, cy - 72, 220, 142, 20);
-      ctx.stroke();
-
-      // 泳池池壁立體外框
-      ctx.fillStyle = '#0284c7';
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.roundRect(cx - 92, cy - 54, 184, 108, 18);
-      ctx.fill();
-      ctx.stroke();
-
-      // 蔚藍泳池水面與動態水波紋
-      const waterGrad = ctx.createLinearGradient(cx, cy - 48, cx, cy + 48);
-      waterGrad.addColorStop(0, '#38bdf8');
-      waterGrad.addColorStop(1, '#0ea5e9');
-      ctx.fillStyle = waterGrad;
-      ctx.beginPath();
-      ctx.roundRect(cx - 84, cy - 46, 168, 92, 14);
-      ctx.fill();
-
-      // 泳道分界浮球線
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-      ctx.setLineDash([6, 5]);
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(cx - 76, cy - 14);
-      ctx.lineTo(cx + 76, cy - 14);
-      ctx.moveTo(cx - 76, cy + 16);
-      ctx.lineTo(cx + 76, cy + 16);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // 動態水波光圈與紅白泳圈
-      const waveOffset = Math.sin(timestamp * 0.004) * 5;
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.ellipse(cx - 32 + waveOffset, cy - 28, 16, 6, 0, 0, Math.PI * 2);
-      ctx.stroke();
-
-      const ringX = cx + 36 - waveOffset * 0.7;
-      const ringY = cy + 26;
-      ctx.fillStyle = '#ef4444';
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(ringX, ringY, 10, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#38bdf8';
-      ctx.beginPath();
-      ctx.arc(ringX, ringY, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      // 左側白色跳水板與不鏽鋼扶手階梯
-      ctx.fillStyle = '#f8fafc';
-      ctx.strokeStyle = '#334155';
-      ctx.lineWidth = 2;
-      ctx.fillRect(cx - 108, cy - 8, 34, 14);
-      ctx.strokeRect(cx - 108, cy - 8, 34, 14);
-      ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(cx - 82, cy - 6, 6, 10);
-
-      // 右上角條紋遮陽傘與躺椅
-      ctx.fillStyle = '#f97316';
-      ctx.fillRect(cx + 88, cy - 66, 14, 24);
-      ctx.fillStyle = '#ef4444';
-      ctx.beginPath();
-      ctx.arc(cx + 95, cy - 60, 15, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      // 泳池標題牌
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-      ctx.beginPath();
-      ctx.roundRect(cx - 56, cy - 94, 112, 22, 8);
-      ctx.fill();
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      ctx.fillStyle = '#bae6fd';
-      ctx.font = '900 11px "Noto Sans TC", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('🏊 星光渡假泳池', cx, cy - 83);
-      ctx.restore();
-    }
-
-    function drawCustomBuilding(z, timestamp) {
+    function drawCustomBuilding(z) {
       const left = z.x - z.w / 2;
       const top = z.y - z.h / 2;
 
       ctx.save();
-      // 立體建築地面投影
       ctx.fillStyle = 'rgba(15, 23, 42, 0.26)';
       ctx.beginPath();
       ctx.ellipse(z.x, top + z.h - 2, z.w * 0.5, 18, 0, 0, Math.PI * 2);
       ctx.fill();
 
       if (z.style === 'david_statue') {
-        // 大理石轉職神殿基座與白玉大衛雕像
         ctx.fillStyle = '#cbd5e1';
         ctx.strokeStyle = '#334155';
         ctx.lineWidth = 3;
@@ -2439,7 +2271,6 @@
         ctx.fill();
         ctx.stroke();
 
-        // 神殿立體階梯紋路與金色邊條
         ctx.fillStyle = '#f1f5f9';
         ctx.fillRect(left + 24, top + 96, z.w - 48, 8);
         ctx.fillStyle = '#e2e8f0';
@@ -2447,7 +2278,6 @@
         ctx.fillStyle = '#cbd5e1';
         ctx.fillRect(left + 12, top + 116, z.w - 24, 8);
 
-        // 四根立體羅馬白玉柱
         [20, 44, z.w - 60, z.w - 36].forEach(cxOff => {
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(left + cxOff, top + 18, 14, 58);
@@ -2456,7 +2286,6 @@
           ctx.fillRect(left + cxOff + 9, top + 18, 5, 58);
         });
 
-        // 神殿頂部三角門楣與金色聖徽
         ctx.fillStyle = '#fef3c7';
         ctx.beginPath();
         ctx.moveTo(left + 8, top + 18);
@@ -2471,7 +2300,6 @@
         ctx.arc(z.x, top + 8, 6, 0, Math.PI * 2);
         ctx.fill();
 
-        // 中央白玉大衛雕像與金光光環
         ctx.fillStyle = 'rgba(250, 204, 21, 0.25)';
         ctx.beginPath();
         ctx.arc(z.x, top + 44, 24, 0, Math.PI * 2);
@@ -2481,7 +2309,6 @@
         ctx.textAlign = 'center';
         ctx.fillText('🗽', z.x, top + 50);
       } else if (z.style === 'tower') {
-        // 古老城堡鐘塔（多層立體石牆 + 屋檐陰影 + 發光大鐘）
         ctx.fillStyle = '#475569';
         ctx.strokeStyle = '#0f172a';
         ctx.lineWidth = 3;
@@ -2490,7 +2317,6 @@
         ctx.fill();
         ctx.stroke();
 
-        // 右側立體暗面與石塊紋路
         ctx.fillStyle = '#334155';
         ctx.fillRect(left + z.w - 42, top + 38, 20, z.h - 48);
         ctx.fillStyle = '#64748b';
@@ -2498,14 +2324,12 @@
         ctx.fillRect(left + 36, top + 148, 18, 8);
         ctx.fillRect(left + z.w - 58, top + 132, 16, 8);
 
-        // 城堡鋸齒城垛
         ctx.fillStyle = '#64748b';
         for (let bx = left + 22; bx <= left + z.w - 38; bx += 22) {
           ctx.fillRect(bx, top + 24, 14, 13);
           ctx.strokeRect(bx, top + 24, 14, 13);
         }
 
-        // 高聳尖頂屋頂與飄揚旗幟
         ctx.fillStyle = '#312e81';
         ctx.beginPath();
         ctx.moveTo(left + 12, top + 26);
@@ -2523,7 +2347,6 @@
         ctx.closePath();
         ctx.fill();
 
-        // 金色羅馬大鐘面
         ctx.fillStyle = '#fef9c3';
         ctx.strokeStyle = '#d97706';
         ctx.lineWidth = 4;
@@ -2540,7 +2363,6 @@
         ctx.lineTo(z.x + 13, top + 76);
         ctx.stroke();
 
-        // 城堡拱形木門與暖光箭窗
         ctx.fillStyle = '#78350f';
         ctx.strokeStyle = '#0f172a';
         ctx.lineWidth = 2.5;
@@ -2554,7 +2376,6 @@
         ctx.fillRect(left + z.w - 43, top + 112, 11, 22);
         ctx.strokeRect(left + z.w - 43, top + 112, 11, 22);
       } else if (z.style === 'gacha') {
-        // 透明巨型動漫扭蛋機館
         ctx.fillStyle = '#db2777';
         ctx.strokeStyle = '#831843';
         ctx.lineWidth = 3;
@@ -2563,13 +2384,11 @@
         ctx.fill();
         ctx.stroke();
 
-        // 機身立體底座暗面與裝飾條
         ctx.fillStyle = '#be185d';
         ctx.fillRect(left + 21, top + z.h - 24, z.w - 42, 14);
         ctx.fillStyle = '#facc15';
         ctx.fillRect(left + 24, top + 64, z.w - 48, 6);
 
-        // 透明扭蛋穹頂與玻璃高光弧線
         ctx.fillStyle = 'rgba(224, 242, 254, 0.92)';
         ctx.strokeStyle = '#38bdf8';
         ctx.lineWidth = 3.5;
@@ -2595,7 +2414,6 @@
         ctx.arc(z.x, top + 42, 38, Math.PI * 1.15, Math.PI * 1.48);
         ctx.stroke();
 
-        // 扭蛋機金色轉盤手把與取蛋口
         ctx.fillStyle = '#facc15';
         ctx.strokeStyle = '#78350f';
         ctx.lineWidth = 2.5;
@@ -2612,14 +2430,12 @@
         ctx.strokeStyle = '#f472b6';
         ctx.stroke();
       } else if (z.style === 'bank') {
-        // 古典四柱大理石小鎮銀行
         ctx.fillStyle = '#f8fafc';
         ctx.strokeStyle = '#334155';
         ctx.lineWidth = 3;
         ctx.fillRect(left + 14, top + 36, z.w - 28, z.h - 44);
         ctx.strokeRect(left + 14, top + 36, z.w - 28, z.h - 44);
 
-        // 三角山牆與金色錢幣徽章
         ctx.fillStyle = '#e2e8f0';
         ctx.beginPath();
         ctx.moveTo(left + 8, top + 36);
@@ -2635,7 +2451,6 @@
         ctx.fill();
         ctx.stroke();
 
-        // 四根白玉羅馬柱與中央金庫大門
         [24, 52, z.w - 64, z.w - 36].forEach(cxOff => {
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(left + cxOff, top + 38, 12, z.h - 48);
@@ -2647,7 +2462,6 @@
         ctx.fill();
         ctx.stroke();
       } else if (z.style === 'bulletin') {
-        // 小鎮木造貨幣與規則布告欄
         ctx.fillStyle = '#78350f';
         ctx.strokeStyle = '#0f172a';
         ctx.lineWidth = 2.5;
@@ -2656,7 +2470,6 @@
         ctx.fillRect(left + z.w - 24, top + 28, 10, z.h - 32);
         ctx.strokeRect(left + z.w - 24, top + 28, 10, z.h - 32);
 
-        // 布告欄軟木塞告示板與小斜屋頂
         ctx.fillStyle = '#fde68a';
         ctx.beginPath();
         ctx.roundRect(left + 8, top + 14, z.w - 16, 56, 6);
@@ -2672,7 +2485,6 @@
         ctx.fill();
         ctx.stroke();
 
-        // 貼在布告欄上的彩色便條紙（金幣、硬幣、鑰匙、經驗值圖示）
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(left + 16, top + 22, 38, 20);
         ctx.fillStyle = '#fef08a';
@@ -2683,7 +2495,6 @@
         ctx.textAlign = 'center';
         ctx.fillText('🪙 🎖️ 🔑 ⭐', z.x, top + 57);
       } else if (z.style === 'computer') {
-        // 發光雙螢幕電競桌上型電腦屋
         ctx.fillStyle = '#0f172a';
         ctx.strokeStyle = '#38bdf8';
         ctx.lineWidth = 3.5;
@@ -2692,7 +2503,6 @@
         ctx.fill();
         ctx.stroke();
 
-        // 螢幕畫面與彩色視窗圖示
         const scrGrad = ctx.createLinearGradient(left, top + 20, left, top + z.h - 46);
         scrGrad.addColorStop(0, '#0369a1');
         scrGrad.addColorStop(1, '#1e3a8a');
@@ -2711,7 +2521,6 @@
         ctx.textAlign = 'center';
         ctx.fillText('🖥️', z.x, top + 54);
 
-        // 螢幕底座與RGB發光機械鍵盤桌面
         ctx.fillStyle = '#64748b';
         ctx.fillRect(z.x - 20, top + z.h - 34, 40, 12);
         ctx.fillStyle = '#1e293b';
@@ -2722,23 +2531,9 @@
         ctx.fill();
         ctx.stroke();
       } else {
-        // 立體童話木屋 / 工坊 / 軍械庫 / 精品屋 / 馬戲帳篷（木梁框架、屋檐陰影、花圃窗台、立體門廊）
-        const wallPalette = {
-          cottage: '#fef3c7',
-          workshop: '#fed7aa',
-          armory: '#cbd5e1',
-          boutique: '#fce7f3',
-          circus: '#fff1f2'
-        };
-        const roofPalette = {
-          cottage: '#ef4444',
-          workshop: '#ea580c',
-          armory: '#475569',
-          boutique: '#ec4899',
-          circus: '#dc2626'
-        };
+        const wallPalette = { cottage: '#fef3c7', workshop: '#fed7aa', armory: '#cbd5e1', boutique: '#fce7f3', circus: '#fff1f2' };
+        const roofPalette = { cottage: '#ef4444', workshop: '#ea580c', armory: '#475569', boutique: '#ec4899', circus: '#dc2626' };
 
-        // 磚造煙囪（日常任務屋與專業工坊）
         if (z.style === 'cottage' || z.style === 'workshop') {
           ctx.fillStyle = '#991b1b';
           ctx.strokeStyle = '#0f172a';
@@ -2750,7 +2545,6 @@
           ctx.strokeRect(left + z.w - 59, top, 28, 6);
         }
 
-        // 主牆體與石砌牆基
         ctx.fillStyle = wallPalette[z.style] || '#fef3c7';
         ctx.strokeStyle = '#0f172a';
         ctx.lineWidth = 3;
@@ -2759,18 +2553,15 @@
         ctx.fill();
         ctx.stroke();
 
-        // 牆角立體木柱與石頭地基
         ctx.fillStyle = '#78350f';
         ctx.fillRect(left + 14, top + 42, 8, z.h - 52);
         ctx.fillRect(left + z.w - 22, top + 42, 8, z.h - 52);
         ctx.fillStyle = '#94a3b8';
         ctx.fillRect(left + 14, top + z.h - 16, z.w - 28, 8);
 
-        // 屋檐投影（營造強烈的立體層次感）
         ctx.fillStyle = 'rgba(15, 23, 42, 0.16)';
         ctx.fillRect(left + 16, top + 44, z.w - 32, 8);
 
-        // 立體雙層屋頂
         ctx.fillStyle = roofPalette[z.style] || '#ef4444';
         ctx.beginPath();
         ctx.moveTo(left + 4, top + 45);
@@ -2780,7 +2571,6 @@
         ctx.fill();
         ctx.stroke();
 
-        // 屋頂高光邊線
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
         ctx.lineWidth = 2.5;
         ctx.beginPath();
@@ -2790,7 +2580,6 @@
         ctx.strokeStyle = '#0f172a';
         ctx.lineWidth = 3;
 
-        // 馬戲團紅白條紋裝飾與金星
         if (z.style === 'circus') {
           ctx.fillStyle = '#ffffff';
           ctx.beginPath();
@@ -2802,7 +2591,6 @@
           ctx.stroke();
         }
 
-        // 武器店頂部城堡箭垛與盾牌徽章
         if (z.style === 'armory') {
           ctx.fillStyle = '#334155';
           for (let ax = left + 22; ax <= left + z.w - 38; ax += 28) {
@@ -2811,7 +2599,6 @@
           }
         }
 
-        // 精品屋法式粉白條紋遮陽棚
         if (z.style === 'boutique') {
           for (let sx = left + 20; sx < left + z.w - 34; sx += 24) {
             ctx.fillStyle = ((sx / 24) % 2 === 0) ? '#f472b6' : '#ffffff';
@@ -2820,7 +2607,6 @@
           }
         }
 
-        // 左右對稱暖光玻璃窗戶、窗框與花圃窗台
         [left + 28, left + z.w - 64].forEach(wx => {
           ctx.fillStyle = '#fef08a';
           ctx.strokeStyle = '#78350f';
@@ -2835,14 +2621,12 @@
           ctx.moveTo(wx, top + 79);
           ctx.lineTo(wx + 36, top + 79);
           ctx.stroke();
-          // 窗台小花箱
           ctx.fillStyle = '#92400e';
           ctx.fillRect(wx - 2, top + 93, 40, 6);
           ctx.fillStyle = '#22c55e';
           ctx.fillRect(wx + 2, top + 89, 32, 4);
         });
 
-        // 中央立體木門、門框與金色門把
         ctx.fillStyle = '#78350f';
         ctx.strokeStyle = '#0f172a';
         ctx.lineWidth = 2.5;
@@ -2860,13 +2644,11 @@
         ctx.fill();
       }
 
-      // 門口互動地墊
       ctx.fillStyle = 'rgba(250, 204, 21, 0.35)';
       ctx.beginPath();
       ctx.ellipse(z.doorX, z.doorY, 28, 12, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 建築招牌（放大字體與看板，讓小朋友一眼看清楚）
       const signLabel = `${z.npcEmoji} ${z.name}`;
       ctx.font = '900 17px "Noto Sans TC", sans-serif';
       const signW = Math.max(166, ctx.measureText(signLabel).width + 28);
@@ -2906,14 +2688,12 @@
       targetCtx.translate(cx, cy);
       targetCtx.scale(scale, scale);
 
-      // 1. 腳底影子（跳躍時影子自然縮小）
       const shadowScale = Math.max(0.55, 1 - (jumpZ || 0) / 80);
       targetCtx.fillStyle = isSelf ? 'rgba(250, 204, 21, 0.35)' : 'rgba(15, 23, 42, 0.28)';
       targetCtx.beginPath();
       targetCtx.ellipse(0, 14, 15 * shadowScale, 6 * shadowScale, 0, 0, Math.PI * 2);
       targetCtx.fill();
 
-      // 2. 背後披風與翅膀層（跟隨跳躍高度一起騰空）
       if (capeItem) {
         targetCtx.save();
         targetCtx.fillStyle = capeItem.color;
@@ -2947,7 +2727,6 @@
         targetCtx.restore();
       }
 
-      // 3. 雙腳與鞋子層（減去 bounce，確保跳躍時腳緊跟著身體不分離）
       const shoeColor = shoesItem ? shoesItem.color : '#334155';
       targetCtx.fillStyle = shoeColor;
       targetCtx.strokeStyle = '#0f172a';
@@ -2958,7 +2737,6 @@
       targetCtx.fill();
       targetCtx.stroke();
 
-      // 4. 身體與服裝層
       const bodyColor = outfitItem ? outfitItem.color : (app.baseOutfit || job.bodyColor);
       targetCtx.fillStyle = bodyColor;
       targetCtx.strokeStyle = '#0f172a';
@@ -2979,22 +2757,13 @@
         targetCtx.stroke();
       }
 
-      // 4. 副手武器 / 多樣化盾牌 / 魔法球 / 魔法書 / 星光提燈 / 祝福聖杯層
       if (offItem) {
         targetCtx.save();
         targetCtx.translate(-22, -2 - bounce);
         targetCtx.fillStyle = offItem.color;
         targetCtx.strokeStyle = '#0f172a';
         targetCtx.lineWidth = 2;
-        if (offItem.shape === 'ribbon') {
-          targetCtx.strokeStyle = offItem.color;
-          targetCtx.lineWidth = 3;
-          targetCtx.beginPath();
-          targetCtx.moveTo(0, 6);
-          targetCtx.bezierCurveTo(-12, -8, 6, -16, -10, -24);
-          targetCtx.stroke();
-        } else if (offItem.shape === 'orb') {
-          // 漂浮發光魔法球 + 外圈星環
+        if (offItem.shape === 'orb') {
           const orbGlow = targetCtx.createRadialGradient(-2, -6, 2, -2, -6, 15);
           orbGlow.addColorStop(0, '#ffffff');
           orbGlow.addColorStop(0.55, offItem.color);
@@ -3009,14 +2778,7 @@
           targetCtx.arc(-2, -6, 8.5, 0, Math.PI * 2);
           targetCtx.fill();
           targetCtx.stroke();
-
-          targetCtx.strokeStyle = '#fef08a';
-          targetCtx.lineWidth = 1.6;
-          targetCtx.beginPath();
-          targetCtx.ellipse(-2, -6, 13, 4.5, -0.35, 0, Math.PI * 2);
-          targetCtx.stroke();
         } else if (offItem.shape === 'spellbook') {
-          // 魔法書（精裝封面 + 金色書頁與魔法符文）
           targetCtx.fillStyle = offItem.color;
           targetCtx.beginPath();
           targetCtx.roundRect(-10, -10, 16, 20, 3);
@@ -3024,25 +2786,13 @@
           targetCtx.stroke();
           targetCtx.fillStyle = '#fef9c3';
           targetCtx.fillRect(-6, -8, 11, 16);
-          targetCtx.fillStyle = '#facc15';
-          targetCtx.beginPath();
-          targetCtx.arc(-1, 0, 3.2, 0, Math.PI * 2);
-          targetCtx.fill();
         } else if (offItem.shape === 'lantern') {
-          // 星光手提燈籠
-          targetCtx.strokeStyle = '#78350f';
-          targetCtx.lineWidth = 2;
-          targetCtx.beginPath();
-          targetCtx.moveTo(-2, -14);
-          targetCtx.lineTo(-2, -8);
-          targetCtx.stroke();
           targetCtx.fillStyle = '#fef08a';
           targetCtx.beginPath();
           targetCtx.roundRect(-8, -8, 12, 15, 4);
           targetCtx.fill();
           targetCtx.stroke();
         } else if (offItem.shape === 'chalice') {
-          // 黃金祝福聖杯
           targetCtx.fillStyle = offItem.color;
           targetCtx.beginPath();
           targetCtx.moveTo(-8, -10);
@@ -3052,21 +2802,12 @@
           targetCtx.closePath();
           targetCtx.fill();
           targetCtx.stroke();
-          targetCtx.fillRect(-3, 0, 2, 7);
-          targetCtx.fillRect(-7, 7, 10, 3);
         } else if (offItem.shape === 'round_shield') {
-          // 圓形圓盾（同心圓金屬框 + 中心盾徽）
           targetCtx.beginPath();
           targetCtx.arc(-1, 0, 11, 0, Math.PI * 2);
           targetCtx.fill();
           targetCtx.stroke();
-          targetCtx.strokeStyle = '#fef08a';
-          targetCtx.lineWidth = 2;
-          targetCtx.beginPath();
-          targetCtx.arc(-1, 0, 6.5, 0, Math.PI * 2);
-          targetCtx.stroke();
         } else if (offItem.shape === 'diamond_shield') {
-          // 菱形魔法水晶大盾
           targetCtx.beginPath();
           targetCtx.moveTo(-1, -14);
           targetCtx.lineTo(10, 0);
@@ -3075,12 +2816,7 @@
           targetCtx.closePath();
           targetCtx.fill();
           targetCtx.stroke();
-          targetCtx.fillStyle = '#ffffff';
-          targetCtx.beginPath();
-          targetCtx.arc(-1, 0, 3.5, 0, Math.PI * 2);
-          targetCtx.fill();
         } else {
-          // 騎士鳶盾 (kite_shield)
           targetCtx.beginPath();
           targetCtx.moveTo(-10, -11);
           targetCtx.lineTo(8, -11);
@@ -3090,19 +2826,10 @@
           targetCtx.closePath();
           targetCtx.fill();
           targetCtx.stroke();
-          targetCtx.strokeStyle = '#fef08a';
-          targetCtx.lineWidth = 1.6;
-          targetCtx.beginPath();
-          targetCtx.moveTo(-1, -8);
-          targetCtx.lineTo(-1, 9);
-          targetCtx.moveTo(-7, -3);
-          targetCtx.lineTo(5, -3);
-          targetCtx.stroke();
         }
         targetCtx.restore();
       }
 
-      // 5. 主手武器層（向外側拉開距離並繪製長劍、法杖、長弓、戰鎚、星光扇、鏈枷、雙節棍、三叉戟、皮鞭）
       if (mainItem) {
         targetCtx.save();
         targetCtx.translate(21, -2 - bounce);
@@ -3115,16 +2842,9 @@
           targetCtx.beginPath();
           targetCtx.arc(-3, -2, 16, -Math.PI * 0.45, Math.PI * 0.45);
           targetCtx.stroke();
-          targetCtx.strokeStyle = '#f8fafc';
-          targetCtx.lineWidth = 1.2;
-          targetCtx.beginPath();
-          targetCtx.moveTo(0, -17);
-          targetCtx.lineTo(0, 13);
-          targetCtx.stroke();
         } else if (mainItem.shape === 'wand') {
           targetCtx.fillStyle = '#78350f';
           targetCtx.fillRect(-2, -16, 4.5, 26);
-          targetCtx.strokeRect(-2, -16, 4.5, 26);
           targetCtx.fillStyle = mainItem.color;
           targetCtx.beginPath();
           targetCtx.arc(0.5, -20, 7.5, 0, Math.PI * 2);
@@ -3133,7 +2853,6 @@
         } else if (mainItem.shape === 'hammer') {
           targetCtx.fillStyle = '#78350f';
           targetCtx.fillRect(-2, -14, 4.5, 24);
-          targetCtx.strokeRect(-2, -14, 4.5, 24);
           targetCtx.fillStyle = mainItem.color;
           targetCtx.beginPath();
           targetCtx.roundRect(-10, -24, 21, 12, 3);
@@ -3146,76 +2865,7 @@
           targetCtx.closePath();
           targetCtx.fill();
           targetCtx.stroke();
-        } else if (mainItem.shape === 'flail') {
-          // 鏈枷：木握柄 + 金屬鎖鏈 + 帶刺流星鐵球
-          targetCtx.fillStyle = '#78350f';
-          targetCtx.fillRect(-2, -10, 4.5, 18);
-          targetCtx.strokeRect(-2, -10, 4.5, 18);
-          targetCtx.strokeStyle = '#cbd5e1';
-          targetCtx.lineWidth = 2.2;
-          targetCtx.setLineDash([3, 2]);
-          targetCtx.beginPath();
-          targetCtx.moveTo(0, -10);
-          targetCtx.quadraticCurveTo(10, -22, 14, -12);
-          targetCtx.stroke();
-          targetCtx.setLineDash([]);
-          targetCtx.fillStyle = mainItem.color;
-          targetCtx.strokeStyle = '#0f172a';
-          targetCtx.lineWidth = 2;
-          targetCtx.beginPath();
-          targetCtx.arc(14, -10, 7.5, 0, Math.PI * 2);
-          targetCtx.fill();
-          targetCtx.stroke();
-        } else if (mainItem.shape === 'nunchaku') {
-          // 雙節棍：兩根短棍 + 中間連接短鏈
-          targetCtx.fillStyle = mainItem.color;
-          targetCtx.fillRect(-3, -12, 4.5, 18);
-          targetCtx.strokeRect(-3, -12, 4.5, 18);
-          targetCtx.strokeStyle = '#e2e8f0';
-          targetCtx.lineWidth = 2;
-          targetCtx.beginPath();
-          targetCtx.moveTo(-1, -12);
-          targetCtx.quadraticCurveTo(5, -18, 10, -11);
-          targetCtx.stroke();
-          targetCtx.fillStyle = mainItem.color;
-          targetCtx.strokeStyle = '#0f172a';
-          targetCtx.save();
-          targetCtx.translate(10, -11);
-          targetCtx.rotate(0.42);
-          targetCtx.fillRect(-2, 0, 4.5, 17);
-          targetCtx.strokeRect(-2, 0, 4.5, 17);
-          targetCtx.restore();
-        } else if (mainItem.shape === 'trident') {
-          // 三叉戟：長柄 + 橫樑 + 三根尖銳戟刃
-          targetCtx.fillStyle = '#78350f';
-          targetCtx.fillRect(-2, -16, 4, 26);
-          targetCtx.strokeRect(-2, -16, 4, 26);
-          targetCtx.fillStyle = mainItem.color;
-          targetCtx.fillRect(-8, -19, 16, 4);
-          targetCtx.strokeRect(-8, -19, 16, 4);
-          [-6, 0, 6].forEach((tx, idx) => {
-            const topY = idx === 1 ? -32 : -28;
-            targetCtx.beginPath();
-            targetCtx.moveTo(tx - 2, -19);
-            targetCtx.lineTo(tx, topY);
-            targetCtx.lineTo(tx + 2, -19);
-            targetCtx.closePath();
-            targetCtx.fill();
-            targetCtx.stroke();
-          });
-        } else if (mainItem.shape === 'whip') {
-          // 長皮鞭：握柄 + 靈動 S 型甩動長鞭尾
-          targetCtx.fillStyle = '#451a03';
-          targetCtx.fillRect(-2, -6, 4.5, 13);
-          targetCtx.strokeRect(-2, -6, 4.5, 13);
-          targetCtx.strokeStyle = mainItem.color;
-          targetCtx.lineWidth = 3;
-          targetCtx.beginPath();
-          targetCtx.moveTo(0, -6);
-          targetCtx.bezierCurveTo(16, -24, -6, -32, 18, -36);
-          targetCtx.stroke();
         } else {
-          // 劍刃與黃金護手
           targetCtx.beginPath();
           targetCtx.moveTo(-3.5, -4);
           targetCtx.lineTo(0, -28);
@@ -3225,14 +2875,10 @@
           targetCtx.stroke();
           targetCtx.fillStyle = '#facc15';
           targetCtx.fillRect(-7, -5, 14, 4);
-          targetCtx.strokeRect(-7, -5, 14, 4);
-          targetCtx.fillStyle = '#78350f';
-          targetCtx.fillRect(-2, -1, 4, 8);
         }
         targetCtx.restore();
       }
 
-      // 6. 頭部與 20 種基礎髮型層
       targetCtx.fillStyle = app.skin;
       targetCtx.strokeStyle = '#0f172a';
       targetCtx.lineWidth = 2;
@@ -3241,7 +2887,6 @@
       targetCtx.fill();
       targetCtx.stroke();
 
-      // 髮型繪製
       targetCtx.fillStyle = app.hairColor;
       if (app.hairStyle === 'pigtails') {
         targetCtx.beginPath();
@@ -3265,13 +2910,11 @@
         targetCtx.stroke();
       }
 
-      // 瀏海與頭頂髮量
       targetCtx.beginPath();
       targetCtx.roundRect(-14, -38 - bounce, 28, 10, [8, 8, 2, 2]);
       targetCtx.fill();
       targetCtx.stroke();
 
-      // 眼睛與腮紅
       if (dir !== 'up') {
         const eyeShift = dir === 'left' ? -2 : (dir === 'right' ? 2 : 0);
         targetCtx.fillStyle = app.eyeColor;
@@ -3284,7 +2927,6 @@
         }
       }
 
-      // 7. 頭飾層（皇冠、巫師帽、光環、花朵髮夾、護目鏡）
       if (headItem) {
         targetCtx.fillStyle = headItem.color;
         targetCtx.strokeStyle = '#0f172a';
@@ -3329,7 +2971,6 @@
         }
       }
 
-      // 8. 扭蛋小夥伴跟隨在右側身旁
       const buddy = roleData?.equippedGacha ? GACHA_CAPSULES_100.find(g => g.id === roleData.equippedGacha) : null;
       if (buddy) {
         const bx = 30;
@@ -3347,7 +2988,6 @@
         targetCtx.fillText(buddy.icon, bx, by);
       }
 
-      // 9. 頭頂職業徽章與玩家名稱名牌（地圖角色顯示）
       if (roleId !== 'preview' && roleData?.customName) {
         const isKing = roleId === 'parent';
         const jobTag = isKing ? '👑 國王管理員' : `${job.icon} ${job.name}`;
@@ -3425,7 +3065,7 @@
       requestAnimationFrame(gameLoop);
     }
 
-    // --- 13. 8 棟建築物互動邏輯（支援保留滾動位置） ---
+    // --- 13. 建築物互動邏輯 ---
     let currentOpenZoneId = null;
     let selectedDiceGuess = 6;
     let previewShopEquipped = null;
@@ -3627,7 +3267,7 @@
         body.innerHTML = `
           <div class="bg-gradient-to-br from-fuchsia-900 via-purple-900 to-indigo-950 text-white rounded-3xl p-3.5 border-4 border-pink-400 text-center space-y-2.5">
             <div class="flex items-center justify-center gap-3">
-              <span id="gachaHallMachineIcon" class="text-4xl">🔮</span>
+              <span class="text-4xl">🔮</span>
               <div class="text-left">
                 <div class="font-black text-base sm:text-lg text-amber-300">動漫明星扭蛋機</div>
                 <div class="text-xs font-bold text-pink-200">已收集 ${ownedIds.length}/100 顆 · 重複退 150🪙</div>
@@ -3687,14 +3327,7 @@
         const ownedList = currentRoleId === 'parent'
           ? PAPER_DOLL_ITEMS.map(i => i.id)
           : (Array.isArray(me.ownedItems) ? me.ownedItems : []);
-        const slotNames = {
-          mainHand: '主手',
-          offHand: '副手',
-          head: '頭飾',
-          outfit: '服裝',
-          cape: '披風',
-          shoes: '鞋子'
-        };
+        const slotNames = { mainHand: '主手', offHand: '副手', head: '頭飾', outfit: '服裝', cape: '披風', shoes: '鞋子' };
         const activePreviewEq = previewShopEquipped || { ...(me.equipped || {}) };
         const previewBadges = Object.entries(activePreviewEq)
           .filter(([, id]) => Boolean(id))
@@ -3703,33 +3336,45 @@
             return it ? `<span class="text-[10px] font-black bg-indigo-900/90 text-amber-200 px-2 py-0.5 rounded-md">${it.icon} ${it.name}</span>` : '';
           }).join('');
 
+        const keyShopHtml = zoneId === 'weapon' ? `
+          <div class="bg-slate-900 text-white rounded-2xl p-2.5 border-2 border-amber-400 grid grid-cols-2 gap-2">
+            <button onclick="buyKeyItem('copper')" class="rpg-btn bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs py-2 px-2.5 rounded-xl flex items-center justify-between cursor-pointer">
+              <span>🗝️ 銅鑰匙 (1h)</span>
+              <span>20 🪙</span>
+            </button>
+            <button onclick="buyKeyItem('gold')" class="rpg-btn bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-black text-xs py-2 px-2.5 rounded-xl flex items-center justify-between cursor-pointer">
+              <span>🔑 金鑰匙 (2h)</span>
+              <span>35 🪙</span>
+            </button>
+          </div>
+        ` : '';
+
         body.innerHTML = `
-          <div class="bg-white border-2 border-amber-300 rounded-2xl p-2.5 flex flex-wrap items-center justify-between gap-2">
-            <span class="font-black text-xs sm:text-sm text-slate-800">篩選價位（共 ${shopItems.length} 件）：</span>
-            <div class="flex flex-wrap gap-1.5 text-xs font-black">
+          ${keyShopHtml}
+          <div class="bg-white border-2 border-amber-300 rounded-2xl p-2 flex flex-wrap items-center justify-between gap-2">
+            <span class="font-black text-xs text-slate-800">🪙 價位：</span>
+            <div class="flex flex-wrap gap-1 text-xs font-black">
               ${[0, 10, 20, 30, 50].map(p => `
                 <button onclick="setShopPriceFilter(${p})" class="px-2.5 py-1 rounded-xl cursor-pointer ${currentShopPriceFilter === p ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">
-                  ${p === 0 ? '全部' : p + '金幣'}
+                  ${p === 0 ? '全部' : p + '🪙'}
                 </button>
               `).join('')}
             </div>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
-            <!-- 左側：即時紙娃娃試穿鏡（未購買也能直接試穿看效果） -->
             <div class="md:col-span-4 bg-gradient-to-b from-slate-900 via-indigo-950 to-slate-900 border-2 border-amber-400 rounded-2xl p-3 text-center text-white space-y-2 sticky top-0">
-              <div class="text-xs font-black text-amber-300">🪞 即時紙娃娃試穿鏡</div>
+              <div class="text-xs font-black text-amber-300">🪞 試穿鏡</div>
               <canvas id="shopTryOnPreviewCanvas" width="150" height="175" class="mx-auto rounded-2xl bg-emerald-950/70 border border-amber-400/50"></canvas>
               <div class="flex flex-wrap justify-center gap-1 min-h-[24px]">
-                ${previewBadges || '<span class="text-[11px] text-slate-400">目前未穿戴額外裝備</span>'}
+                ${previewBadges || '<span class="text-[11px] text-slate-400">尚未穿戴額外裝備</span>'}
               </div>
               <button onclick="resetShopTryOnPreview()" class="w-full py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs cursor-pointer">
-                ↺ 恢復目前身上穿搭
+                ↺ 恢復原穿搭
               </button>
             </div>
 
-            <!-- 右側：商品清單（上下分層排版，完整顯示武器名稱與價格） -->
-            <div id="shopItemsGridScroll" class="md:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[54vh] overflow-y-auto pr-1">
+            <div id="shopItemsGridScroll" class="md:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[52vh] overflow-y-auto pr-1">
               ${filteredItems.map(item => {
                 const isOwned = ownedList.includes(item.id);
                 const isEquipped = me.equipped?.[item.slot] === item.id;
@@ -3744,7 +3389,7 @@
                       </div>
                     </div>
                     <div class="flex items-center gap-1.5 pt-0.5">
-                      <button onclick="tryOnShopItem('${item.id}')" class="rpg-btn flex-1 py-1.5 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-900 font-black text-xs cursor-pointer" title="先試穿看看效果">
+                      <button onclick="tryOnShopItem('${item.id}')" class="rpg-btn flex-1 py-1.5 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-900 font-black text-xs cursor-pointer">
                         👀 試穿
                       </button>
                       ${
@@ -3871,7 +3516,7 @@
         me.acceptedQuestIds.push(questId);
       }
       sfx.playInteract();
-      await saveRoomState();
+      await saveRoomState(false);
       openZoneModal(currentOpenZoneId, true);
       showToast('📜 已接取任務！快打開「📅 任務日程表」安排時間吧！');
     };
@@ -3896,7 +3541,7 @@
 
       sfx.playCoin();
       spawnBurstParticles(player.x, player.y - 10, '#facc15', 22);
-      await saveRoomState();
+      await saveRoomState(false);
       openZoneModal(currentOpenZoneId, true);
       showToast(`🎉 成功購買並穿戴【${item.name}】！`);
     };
@@ -3909,7 +3554,7 @@
       me.equipped[item.slot] = (me.equipped[item.slot] === item.id) ? null : item.id;
       previewShopEquipped = null;
       sfx.playInteract();
-      await saveRoomState();
+      await saveRoomState(false);
       if (currentOpenZoneId === 'weapon' || currentOpenZoneId === 'costume') {
         openZoneModal(currentOpenZoneId, true);
       }
@@ -3937,7 +3582,7 @@
         me.copperKeys = (me.copperKeys || 0) + 1;
         me.dailyKeyPurchase.copper = (me.dailyKeyPurchase.copper || 0) + 1;
         sfx.playCoin();
-        await saveRoomState();
+        await saveRoomState(false);
         openZoneModal('weapon', true);
         showToast(`🗝️ 成功購買 1 隻銅鑰匙！（今日已買 ${me.dailyKeyPurchase.copper}/3 隻）`);
       } else {
@@ -3951,7 +3596,7 @@
         me.goldKeys = (me.goldKeys || 0) + 1;
         me.dailyKeyPurchase.gold = (me.dailyKeyPurchase.gold || 0) + 1;
         sfx.playCoin();
-        await saveRoomState();
+        await saveRoomState(false);
         openZoneModal('weapon', true);
         showToast(`🔑 成功購買 1 隻金鑰匙！（今日已買 ${me.dailyKeyPurchase.gold}/1 隻）`);
       }
@@ -3984,7 +3629,7 @@
           flashEl.classList.remove('pc-big-flash');
         }, 1200);
       }
-      await saveRoomState();
+      await saveRoomState(false);
       openZoneModal('pc');
       showToast(`🖥️ 鑰匙啟動成功！電腦時間開始倒數（${keyType === 'copper' ? '60' : '120'} 分鐘）！`);
     };
@@ -4015,7 +3660,7 @@
       } else {
         showToast(`🎲 擲出了【${rolled}】點（你猜 ${selectedDiceGuess}），差一點點再接再厲！`);
       }
-      await saveRoomState();
+      await saveRoomState(false);
     };
 
     // --- 14. 小鎮銀行定存計算與領回 ---
@@ -4026,10 +3671,8 @@
       const progressPct = Math.min(100, Math.round((elapsedMs / totalMs) * 100));
       const isMatured = elapsedMs >= totalMs;
       const remainingDays = Math.max(0, Math.ceil((totalMs - elapsedMs) / 86400000));
-      const totalInterest = dep.maturityAmount - dep.principal;
-      const accruedInterest = isMatured ? totalInterest : Math.floor((totalInterest * progressPct) / 100);
       const earlyReturnAmount = Math.floor(dep.principal * 0.8);
-      return { isMatured, remainingDays, progressPct, accruedInterest, earlyReturnAmount };
+      return { isMatured, remainingDays, progressPct, earlyReturnAmount };
     }
 
     window.createBankDeposit = async function(principal, termDays, maturityAmount) {
@@ -4048,7 +3691,7 @@
         startTime: Date.now()
       });
       sfx.playCoin();
-      await saveRoomState();
+      await saveRoomState(false);
       openZoneModal('bank');
       showToast(`🏦 成功存入 ${principal} 金幣定存，${termDays} 天後可領回 ${maturityAmount} 金幣！`);
     };
@@ -4059,7 +3702,7 @@
       if (!dep) return;
       dep.startTime -= days * 86400000;
       sfx.playNav();
-      await saveRoomState();
+      await saveRoomState(false);
       openZoneModal('bank');
     };
 
@@ -4076,7 +3719,7 @@
       }
       me.deposits.splice(idx, 1);
       sfx.playCoin();
-      await saveRoomState();
+      await saveRoomState(false);
       openZoneModal('bank');
       showToast(info.isMatured ? `🎉 定存滿期領回 ${payout} 金幣！` : `⚠️ 提前解約領回 ${payout} 金幣（已扣 20% 手續費）`);
     };
@@ -4112,7 +3755,7 @@
         showToast(`🎊 恭喜轉出新扭蛋《${picked.series}》【${picked.name}】！`);
       }
       lastPulledGachaResult = { item: picked, isDuplicate };
-      await saveRoomState();
+      await saveRoomState(false);
       openZoneModal('gacha');
     };
 
@@ -4121,7 +3764,7 @@
       if (!me) return;
       me.equippedGacha = (me.equippedGacha === gachaId) ? null : gachaId;
       sfx.playInteract();
-      await saveRoomState();
+      await saveRoomState(false);
       if (currentOpenZoneId === 'gacha') openZoneModal('gacha');
       if (!document.getElementById('gachaBagModal').classList.contains('hidden')) renderGachaBagModal();
     };
@@ -4160,7 +3803,7 @@
           </div>`;
     }
 
-    // --- 16. 任務日程表（僅顯示建築物已接取的任務，支援隨時取消加入） ---
+    // --- 16. 任務日程表 ---
     const TIME_SLOTS_HALF_HOUR = [];
     for (let h = 6; h <= 22; h++) {
       TIME_SLOTS_HALF_HOUR.push(`${String(h).padStart(2, '0')}:00`);
@@ -4184,8 +3827,8 @@
 
       body.innerHTML = `
         <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-bold text-emerald-950">
-          <span>🎒 目前已從建築物接取的任務：<strong class="text-emerald-700">${acceptedQuests.length} 個</strong>（需先走進建築物按「接取任務」才會出現在下方選單）</span>
-          <span class="text-xs text-slate-600">排入時段後，完成可按「送給國王審核」</span>
+          <span>🎒 已從建築接取：<strong class="text-emerald-700">${acceptedQuests.length} 個任務</strong></span>
+          <span class="text-xs text-slate-600">排入時段完成額外 +2🪙</span>
         </div>
         <div class="space-y-2">
           ${TIME_SLOTS_HALF_HOUR.map(slot => {
@@ -4200,7 +3843,7 @@
                       ? `<div>
                           <div class="font-black text-sm sm:text-base text-slate-900">${questObj ? questObj.title : entry.title}</div>
                           <div class="text-xs font-bold ${entry.status === 'completed' ? 'text-emerald-600' : entry.status === 'pending_review' ? 'text-amber-600' : 'text-sky-600'}">
-                            ${entry.status === 'completed' ? '🎉 國王已核准發獎' : entry.status === 'pending_review' ? '⏳ 等待國王審核中...' : '📌 已排入日程（進行中）'}
+                            ${entry.status === 'completed' ? '🎉 國王已核准發獎' : entry.status === 'pending_review' ? '⏳ 等待國王審核中...' : '📌 已排入日程'}
                           </div>
                         </div>`
                       : `<span class="text-xs font-bold text-slate-400">尚未安排任務</span>`
@@ -4211,14 +3854,14 @@
                     entry
                       ? `
                         ${entry.status === 'planned' ? `<button onclick="submitScheduleForReview('${slot}')" class="rpg-btn bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs px-3 py-1.5 rounded-xl cursor-pointer">📣 完成送審</button>` : ''}
-                        ${entry.status !== 'completed' ? `<button onclick="removeScheduleSlot('${slot}')" class="rpg-btn bg-rose-100 hover:bg-rose-200 text-rose-800 font-black text-xs px-3 py-1.5 rounded-xl cursor-pointer">🗑️ 取消加入</button>` : ''}
+                        ${entry.status !== 'completed' ? `<button onclick="removeScheduleSlot('${slot}')" class="rpg-btn bg-rose-100 hover:bg-rose-200 text-rose-800 font-black text-xs px-3 py-1.5 rounded-xl cursor-pointer">🗑️ 取消</button>` : ''}
                       `
                       : acceptedQuests.length > 0
                         ? `<select onchange="assignQuestToSlot('${slot}', this.value)" class="bg-white border-2 border-emerald-400 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-black text-slate-800 outline-none cursor-pointer">
                             <option value="">＋ 選擇已接取任務...</option>
-                            ${acceptedQuests.map(q => `<option value="${q.id}">[${q.zone === 'daily' ? '日常' : q.zone === 'skill' ? '專業' : '課業'}] ${q.title}</option>`).join('')}
+                            ${acceptedQuests.map(q => `<option value="${q.id}">[${q.zone === 'daily' ? '日常+5🪙' : q.zone === 'skill' ? '專業+10🪙' : '課業+20🪙'}] ${q.title}</option>`).join('')}
                           </select>`
-                        : `<span class="text-[11px] font-bold text-slate-400 px-2">請先至建築物接取任務</span>`
+                        : `<span class="text-[11px] font-bold text-slate-400 px-2">先至建築物接取</span>`
                   }
                 </div>
               </div>
@@ -4243,7 +3886,7 @@
         status: 'planned'
       });
       sfx.playInteract();
-      await saveRoomState();
+      await saveRoomState(false);
       renderScheduleModal();
       showToast(`📅 已將【${quest.title}】排入 ${slot}！`);
     };
@@ -4253,9 +3896,9 @@
       if (!me || !Array.isArray(me.schedule)) return;
       me.schedule = me.schedule.filter(s => s.timeSlot !== slot);
       sfx.playNav();
-      await saveRoomState();
+      await saveRoomState(false);
       renderScheduleModal();
-      showToast(`🗑️ 已取消 ${slot} 的任務安排，可隨時重新排入其他時段！`);
+      showToast(`🗑️ 已取消 ${slot} 的任務安排！`);
     };
 
     window.submitScheduleForReview = async function(slot) {
@@ -4264,7 +3907,7 @@
       if (!item) return;
       item.status = 'pending_review';
       sfx.playInteract();
-      await saveRoomState();
+      await saveRoomState(false);
       renderScheduleModal();
       showToast('📣 已送出給國王審核！請國王打開「👑 國王後台」按核准領獎！');
     };
@@ -4328,8 +3971,8 @@
 
       body.innerHTML = `
         <div class="bg-slate-800 border border-purple-400/50 rounded-2xl p-3 flex items-center justify-between text-xs sm:text-sm">
-          <span>🎖️ 目前持有職業硬幣：<strong class="text-amber-300 text-base">${currentRoleId === 'parent' ? '∞' : (me.jobCoins || 0)} 枚</strong></span>
-          <span class="text-purple-200">解鎖後即可隨時轉職並同步顯示在登入畫面！</span>
+          <span>🎖️ 持有職業硬幣：<strong class="text-amber-300 text-base">${currentRoleId === 'parent' ? '∞' : (me.jobCoins || 0)} 枚</strong></span>
+          <span class="text-purple-200">集滿等級升 1 級得 1 枚</span>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           ${JOBS_DATA.map(job => {
@@ -4342,7 +3985,7 @@
                   <span class="text-3xl ${!isUnlocked ? 'grayscale opacity-60' : ''}">${job.icon}</span>
                   <div>
                     <div class="font-black text-base text-amber-300">${job.name} ${isUnlocked ? `<span class="text-xs text-emerald-300">LV.${jState.level || 1}</span>` : ''}</div>
-                    <div class="text-xs text-slate-300">招式【${job.skillName}】· ${job.lv10Desc}</div>
+                    <div class="text-xs text-slate-300">【${job.skillName}】· ${job.lv10Desc}</div>
                   </div>
                 </div>
                 ${
@@ -4371,7 +4014,7 @@
       me.jobs[job.id] = { unlocked: true, level: 1, exp: 0 };
       me.currentJobId = job.id;
       sfx.playLevelUp();
-      await saveRoomState();
+      await saveRoomState(false);
       renderJobModal();
       showToast(`🎊 成功解鎖並轉職為【${job.name}】！`);
     };
@@ -4381,13 +4024,13 @@
       if (!me) return;
       me.currentJobId = jobId;
       sfx.playInteract();
-      await saveRoomState();
+      await saveRoomState(false);
       renderJobModal();
       const job = JOBS_DATA.find(j => j.id === jobId);
       showToast(`🎭 已切換職業為【${job?.name || jobId}】！`);
     };
 
-    // --- 18. 國王管理後台（審核任務、勾選開放任務、彈性發金幣、刪除角色、修改密碼） ---
+    // --- 18. 國王管理後台 ---
     window.openReviewCenter = function() {
       if (currentRoleId !== 'parent') return;
       sfx.playInteract();
@@ -4401,7 +4044,6 @@
       const kidEntries = Object.entries(roomData.roles || {}).filter(([id]) => id !== 'parent');
 
       body.innerHTML = `
-        <!-- 1. 小朋友角色管理、待審核任務與彈性發金幣 -->
         <div class="bg-slate-800 border border-amber-400/50 rounded-2xl p-4 space-y-3">
           <div class="font-black text-amber-300 text-base">👧👦 冒險者角色管理 · 任務審核 · 彈性發放獎勵</div>
           ${
@@ -4443,7 +4085,6 @@
           }
         </div>
 
-        <!-- 2. 勾選開放任務與新增自訂任務 -->
         <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 space-y-3">
           <div class="font-black text-amber-300 text-base">📜 任務清單勾選開放 & 新增任務</div>
           <div class="flex flex-wrap gap-2">
@@ -4467,7 +4108,6 @@
           </div>
         </div>
 
-        <!-- 3. 修改國王管理員密碼（4位數字） -->
         <div class="bg-slate-800 border border-rose-500/50 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <div class="font-black text-amber-300 text-sm sm:text-base">🔐 修改國王管理員密碼（4位數字）</div>
@@ -4487,7 +4127,7 @@
       k.gold = (k.gold || 0) + goldDelta;
       k.jobCoins = (k.jobCoins || 0) + coinDelta;
       sfx.playCoin();
-      await saveRoomState();
+      await saveRoomState(true);
       renderReviewCenter();
       showToast(`👑 已發送獎勵給【${k.customName}】！`);
     };
@@ -4498,7 +4138,7 @@
       const name = k.customName;
       delete roomData.roles[kidId];
       sfx.playNav();
-      await saveRoomState();
+      await saveRoomState(true);
       renderReviewCenter();
       showToast(`🗑️ 已刪除角色【${name}】`);
     };
@@ -4527,7 +4167,7 @@
       }
 
       sfx.playLevelUp();
-      await saveRoomState();
+      await saveRoomState(true);
       renderReviewCenter();
       showToast(`✅ 已核准【${k.customName}】的任務並發放 +${baseGold + 2} 金幣與 +${baseExp} EXP！`);
     };
@@ -4542,7 +4182,7 @@
         title,
         enabled: true
       });
-      await saveRoomState();
+      await saveRoomState(true);
       renderReviewCenter();
       showToast(`✅ 已新增任務【${title}】！`);
     };
@@ -4551,7 +4191,7 @@
       const q = roomData.quests.find(x => x.id === qId);
       if (!q) return;
       q.enabled = !q.enabled;
-      await saveRoomState();
+      await saveRoomState(true);
       renderReviewCenter();
     };
 
@@ -4562,7 +4202,7 @@
       }
       roomData.parentPin = val;
       sfx.playInteract();
-      await saveRoomState();
+      await saveRoomState(true);
       renderReviewCenter();
       showToast(`🔐 國王管理員密碼已成功更新為【${val}】！`);
     };
@@ -4581,7 +4221,6 @@
         : `${me.customName} (${job.name})`;
       document.getElementById('hudRoomTag').textContent = `房號: ${currentRoomId}`;
 
-      // 左上角即時紙娃娃全身畫布與變裝徽章列
       const hudCanvas = document.getElementById('hudLivePaperDollCanvas');
       if (hudCanvas) {
         const hCtx = hudCanvas.getContext('2d');
@@ -4629,7 +4268,6 @@
       document.getElementById('hudOwnedGachaCount').textContent = isKing ? 100 : (me.ownedGachas || []).length;
       document.getElementById('hudExploreCount').textContent = (me.exploreCollectedSlots || []).length;
 
-      // 銀行定存狀態提示
       const depWrap = document.getElementById('hudBankDepositWrap');
       if (depWrap) {
         const deps = me.deposits || [];
@@ -4641,7 +4279,6 @@
         }
       }
 
-      // 電腦倒數計時顯示
       const pcBox = document.getElementById('hudPcTimerBox');
       const sess = me.pcSession;
       if (pcBox && sess && sess.active && sess.remainingSeconds > 0) {
@@ -4653,7 +4290,6 @@
         pcBox.classList.add('hidden');
       }
 
-      // 國王待審核數量徽章
       let totalPending = 0;
       Object.entries(roomData.roles || {}).forEach(([id, r]) => {
         if (id !== 'parent') {
@@ -4663,18 +4299,16 @@
       const pendingBadge = document.getElementById('hudTotalPendingBadge');
       if (pendingBadge) pendingBadge.textContent = totalPending;
 
-      // 同屏在線玩家名單
       const onlineEl = document.getElementById('onlinePlayersList');
       if (onlineEl) {
         const now = Date.now();
-        const activePlayers = Object.entries(roomData.roles || {}).filter(([id, r]) => id === currentRoleId || now - (r.lastSeen || 0) < 25000);
+        const activePlayers = Object.entries(roomData.roles || {}).filter(([id, r]) => id === currentRoleId || now - (r.lastSeen || 0) < 30000);
         onlineEl.innerHTML = activePlayers.map(([id, r]) => {
           const j = JOBS_DATA.find(x => x.id === r.currentJobId) || JOBS_DATA[0];
           return `<span class="bg-slate-800 px-2 py-0.5 rounded-lg text-amber-200">${id === 'parent' ? '👑' : j.icon} ${r.customName}</span>`;
         }).join('');
       }
 
-      // 國王快速傳送按鈕
       const tpGrid = document.getElementById('teleportButtonsGrid');
       if (tpGrid && isKing && tpGrid.children.length === 0) {
         tpGrid.innerHTML = Object.values(ZONES).map(z => `
@@ -4726,7 +4360,6 @@
       }, 3200);
     }
 
-    // 每秒更新電腦倒數計時
     setInterval(() => {
       if (!isLoggedIn) return;
       const me = roomData.roles[currentRoleId];
@@ -4735,13 +4368,12 @@
         if (me.pcSession.remainingSeconds <= 0) {
           me.pcSession.active = false;
           showToast('⏰ 電腦時間已結束囉！');
-          saveRoomState();
+          saveRoomState(false);
         }
         updateHud();
       }
     }, 1000);
 
-    // 監聽輸入房間代碼與名字時同步更新快速角色與職業狀態
     document.getElementById('roomCodeInput')?.addEventListener('input', () => {
       refreshExistingKidsQuickList();
       syncLoginJobGridWithAccount();
@@ -4750,7 +4382,6 @@
       syncLoginJobGridWithAccount();
     });
 
-    // 啟動初始化與遊戲主迴圈
     window.addEventListener('load', () => {
       document.getElementById('roomCodeInput').value = 'HAPPY888';
       renderAppearanceSelectorGrid();
