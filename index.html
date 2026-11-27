@@ -501,19 +501,54 @@
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-    // --- 1. 輕鬆背景音樂 (BGM) 與音效合成器 ---
     class SoundAndMusicEngine {
       constructor() {
         this.sfxEnabled = true;
+        this.bgmTrackIndex = 0; // 0: 晨光八音盒, 1: 森林輕快冒險, 2: 星空夢幻搖籃曲, 3: 關掉
         this.bgmEnabled = true;
         this.ctx = null;
         this.bgmTimer = null;
         this.bgmStep = 0;
-        this.melody = [
-          523.25, 0, 659.25, 783.99, 659.25, 0, 523.25, 587.33,
-          659.25, 0, 587.33, 523.25, 440.00, 0, 493.88, 523.25,
-          587.33, 0, 659.25, 783.99, 880.00, 0, 783.99, 659.25,
-          587.33, 659.25, 523.25, 0, 523.25, 0, 0, 0
+        this.tracks = [
+          {
+            name: '🎵 曲1·八音盒',
+            tempo: 360,
+            wave: 'sine',
+            vol: 0.045,
+            // 溫柔清脆的卡農 / 八音盒和弦分解
+            notes: [
+              { m: 659.25, b: 261.63 }, { m: 587.33, b: 0 }, { m: 523.25, b: 196.00 }, { m: 493.88, b: 0 },
+              { m: 440.00, b: 220.00 }, { m: 392.00, b: 0 }, { m: 440.00, b: 174.61 }, { m: 493.88, b: 0 },
+              { m: 523.25, b: 261.63 }, { m: 659.25, b: 0 }, { m: 783.99, b: 196.00 }, { m: 659.25, b: 0 },
+              { m: 587.33, b: 220.00 }, { m: 523.25, b: 0 }, { m: 587.33, b: 196.00 }, { m: 0, b: 0 }
+            ]
+          },
+          {
+            name: '🎵 曲2·森林漫步',
+            tempo: 300,
+            wave: 'triangle',
+            vol: 0.036,
+            // 輕快可愛的 RPG 村莊漫步旋律
+            notes: [
+              { m: 523.25, b: 130.81 }, { m: 659.25, b: 0 }, { m: 783.99, b: 196.00 }, { m: 659.25, b: 0 },
+              { m: 880.00, b: 174.61 }, { m: 783.99, b: 0 }, { m: 659.25, b: 130.81 }, { m: 0, b: 0 },
+              { m: 587.33, b: 146.83 }, { m: 659.25, b: 0 }, { m: 783.99, b: 196.00 }, { m: 587.33, b: 0 },
+              { m: 523.25, b: 130.81 }, { m: 493.88, b: 0 }, { m: 523.25, b: 130.81 }, { m: 0, b: 0 }
+            ]
+          },
+          {
+            name: '🎵 曲3·星空夜曲',
+            tempo: 460,
+            wave: 'sine',
+            vol: 0.042,
+            // 舒緩療癒的小星星變奏夜曲
+            notes: [
+              { m: 523.25, b: 261.63 }, { m: 523.25, b: 329.63 }, { m: 783.99, b: 392.00 }, { m: 783.99, b: 329.63 },
+              { m: 880.00, b: 349.23 }, { m: 880.00, b: 440.00 }, { m: 783.99, b: 392.00 }, { m: 0, b: 0 },
+              { m: 698.46, b: 293.66 }, { m: 698.46, b: 349.23 }, { m: 659.25, b: 261.63 }, { m: 659.25, b: 329.63 },
+              { m: 587.33, b: 196.00 }, { m: 587.33, b: 246.94 }, { m: 523.25, b: 261.63 }, { m: 0, b: 0 }
+            ]
+          }
         ];
       }
       init() {
@@ -528,27 +563,56 @@
           this.startBgm();
         }
       }
+      restartBgm() {
+        if (this.bgmTimer) {
+          clearInterval(this.bgmTimer);
+          this.bgmTimer = null;
+        }
+        this.bgmStep = 0;
+        if (this.bgmEnabled) {
+          this.startBgm();
+        }
+      }
       startBgm() {
-        if (this.bgmTimer) return;
+        if (this.bgmTimer || !this.bgmEnabled) return;
+        const track = this.tracks[this.bgmTrackIndex] || this.tracks[0];
         this.bgmTimer = setInterval(() => {
           if (!this.bgmEnabled || !this.ctx || this.ctx.state !== 'running') return;
-          const freq = this.melody[this.bgmStep % this.melody.length];
+          const pair = track.notes[this.bgmStep % track.notes.length];
           this.bgmStep++;
-          if (freq > 0) {
+          if (pair.m > 0) {
             try {
+              const now = this.ctx.currentTime;
               const osc = this.ctx.createOscillator();
               const gain = this.ctx.createGain();
-              osc.type = 'sine';
-              osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
-              gain.gain.setValueAtTime(0.032, this.ctx.currentTime);
-              gain.gain.exponentialRampToValueAtTime(0.0008, this.ctx.currentTime + 0.36);
+              osc.type = track.wave;
+              osc.frequency.setValueAtTime(pair.m, now);
+              gain.gain.setValueAtTime(0.001, now);
+              gain.gain.linearRampToValueAtTime(track.vol, now + 0.03);
+              gain.gain.exponentialRampToValueAtTime(0.0005, now + (track.tempo / 1000) * 1.35);
               osc.connect(gain);
               gain.connect(this.ctx.destination);
-              osc.start();
-              osc.stop(this.ctx.currentTime + 0.38);
+              osc.start(now);
+              osc.stop(now + (track.tempo / 1000) * 1.4);
             } catch (e) {}
           }
-        }, 420);
+          if (pair.b > 0) {
+            try {
+              const now = this.ctx.currentTime;
+              const oscB = this.ctx.createOscillator();
+              const gainB = this.ctx.createGain();
+              oscB.type = 'sine';
+              oscB.frequency.setValueAtTime(pair.b, now);
+              gainB.gain.setValueAtTime(0.001, now);
+              gainB.gain.linearRampToValueAtTime(track.vol * 0.65, now + 0.04);
+              gainB.gain.exponentialRampToValueAtTime(0.0005, now + (track.tempo / 1000) * 1.8);
+              oscB.connect(gainB);
+              gainB.connect(this.ctx.destination);
+              oscB.start(now);
+              oscB.stop(now + (track.tempo / 1000) * 1.85);
+            } catch (e) {}
+          }
+        }, track.tempo);
       }
       playTone(freq, type = 'triangle', duration = 0.12, delay = 0, vol = 0.08) {
         if (!this.sfxEnabled) return;
@@ -594,10 +658,20 @@
 
     window.toggleBgm = function() {
       sfx.init();
-      sfx.bgmEnabled = !sfx.bgmEnabled;
+      sfx.bgmTrackIndex = (sfx.bgmTrackIndex + 1) % 4;
       const btn = document.getElementById('btnToggleBgm');
-      if (btn) btn.textContent = sfx.bgmEnabled ? '🎵 音樂開' : '🔇 音樂關';
-      if (sfx.bgmEnabled) sfx.startBgm();
+      if (sfx.bgmTrackIndex === 3) {
+        sfx.bgmEnabled = false;
+        sfx.restartBgm();
+        if (btn) btn.textContent = '🔇 音樂關';
+        showToast('🔇 已關閉背景音樂');
+      } else {
+        sfx.bgmEnabled = true;
+        sfx.restartBgm();
+        const tName = sfx.tracks[sfx.bgmTrackIndex].name;
+        if (btn) btn.textContent = tName;
+        showToast(`🎶 已切換背景音樂：${tName}`);
+      }
     };
 
     let isHudHidden = false;
@@ -609,7 +683,6 @@
       if (btn) btn.textContent = isHudHidden ? '👁️ 顯示介面' : '👁️ 隱藏介面';
     };
 
-    // --- 2. 10 大職業設定 & 20 種角色基礎外觀 & 50 件紙娃娃物品清單 & 100 顆日本動漫扭蛋 ---
     const APPEARANCES_20 = [
       { id: 'APP-M01', gender: 'male', name: '陽光短髮少年', icon: '👦', skin: '#fde68a', hairColor: '#451a03', hairStyle: 'spiky', baseOutfit: '#3b82f6', eyeColor: '#0f172a', blush: false },
       { id: 'APP-M02', gender: 'male', name: '銀白酷炫少年', icon: '🧑', skin: '#fef3c7', hairColor: '#e2e8f0', hairStyle: 'spiky', baseOutfit: '#475569', eyeColor: '#0284c7', blush: false },
@@ -862,7 +935,6 @@
       { id: 'G-100', series: '膽大黨', name: '高速婆婆 (招財貓)', icon: '🐱', bg: '#fbbf24', rarity: 'SSR' }
     ];
 
-    // --- 3. 10 棟建築物座標、碰撞箱與外觀造型定義 ---
     const WORLD_W = 1480;
     const WORLD_H = 1040;
 
@@ -916,7 +988,6 @@
       { x: 645, y: 535 }, { x: 855, y: 535 }
     ];
 
-    // --- 5. 房間資料結構與多人同城鎮同步引擎 ---
     const CUSTOM_FIREBASE_CONFIG = null;
 
     let db = null;
@@ -971,15 +1042,71 @@
       };
     }
 
+    function seededRandom(seedStr) {
+      let h = 2166136261 >>> 0;
+      for (let i = 0; i < seedStr.length; i++) {
+        h ^= seedStr.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return function() {
+        h += 0x6D2B79F5;
+        let t = Math.imul(h ^ (h >>> 15), 1 | h);
+        t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function buildDailyRandomQuests(dateStr, pools) {
+      const rand = seededRandom(`${currentRoomId}_${dateStr}_daily_10`);
+      const zones = ['daily', 'skill', 'study'];
+      const result = [];
+      zones.forEach(z => {
+        const list = [...(pools?.[z] || [])];
+        for (let i = list.length - 1; i > 0; i--) {
+          const j = Math.floor(rand() * (i + 1));
+          [list[i], list[j]] = [list[j], list[i]];
+        }
+        const picked = list.slice(0, Math.min(10, list.length));
+        picked.forEach((title, idx) => {
+          result.push({
+            id: `q_${z}_${dateStr}_${idx}`,
+            zone: z,
+            title,
+            enabled: true
+          });
+        });
+      });
+      return result;
+    }
+
+    function ensureDailyQuestsReady() {
+      const today = getTodayDateString();
+      const defaultPools = createDefaultRoomState().questPools;
+      if (!roomData.questPools) roomData.questPools = defaultPools;
+      ['daily', 'skill', 'study', 'pendingUnlock'].forEach(k => {
+        if (!Array.isArray(roomData.questPools[k]) || roomData.questPools[k].length === 0) {
+          roomData.questPools[k] = defaultPools[k];
+        }
+      });
+      if (!Array.isArray(roomData.quests) || roomData.quests.length === 0 || roomData.questsDate !== today) {
+        roomData.questsDate = today;
+        roomData.quests = buildDailyRandomQuests(today, roomData.questPools);
+      }
+    }
+
     function checkDailyResetIfNeeded() {
       const today = getTodayDateString();
+      ensureDailyQuestsReady();
       if (roomData.lastResetDate !== today) {
         roomData.lastResetDate = today;
+        roomData.questsDate = today;
+        roomData.quests = buildDailyRandomQuests(today, roomData.questPools);
         Object.keys(roomData.roles || {}).forEach(rId => {
           const r = roomData.roles[rId];
           r.exploreDate = today;
           r.exploreCollectedSlots = [];
           r.dailyKeyPurchase = { date: today, copper: 0, gold: 0 };
+          r.acceptedQuestIds = [];
           if (Array.isArray(r.schedule)) {
             r.schedule = r.schedule.filter(s => s.status !== 'completed');
           }
@@ -997,7 +1124,6 @@
       }
     }
 
-    // 合併其他分頁或雲端的角色資料，避免覆蓋同城鎮裡其他玩家的位置與在線狀態
     function mergeIncomingRoles(latestRoles) {
       if (!latestRoles) return;
       if (!roomData.roles) roomData.roles = {};
@@ -1045,7 +1171,6 @@
       if (isLoggedIn) updateHud();
     }
 
-    // 監聽跨分頁 localStorage 變化與定時讀取，讓同電腦開兩個分頁輸入 HAPPY888 也能即時看到彼此在城鎮移動
     window.addEventListener('storage', (e) => {
       if (e.key === `starlight_room_${currentRoomId}` && e.newValue) {
         try {
@@ -1078,7 +1203,7 @@
         const raw = localStorage.getItem(`starlight_room_${rId}`);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (parsed && parsed.roles) return parsed;
+          if (parsed && parsed.roles) { roomData = parsed; ensureDailyQuestsReady(); return roomData; }
         }
       } catch (e) {}
       return createDefaultRoomState();
@@ -1088,15 +1213,73 @@
       return {
         parentPin: '0000',
         lastResetDate: getTodayDateString(),
-        quests: [
-          { id: 'q_d1', zone: 'daily', title: '自己刷牙洗臉整理儀容', enabled: true },
-          { id: 'q_d2', zone: 'daily', title: '主動收拾玩具與書桌', enabled: true },
-          { id: 'q_d3', zone: 'daily', title: '幫忙擺碗筷與擦桌子', enabled: true },
-          { id: 'q_s1', zone: 'skill', title: '練習鋼琴或才藝 20 分鐘', enabled: true },
-          { id: 'q_s2', zone: 'skill', title: '跳繩或運動流汗 15 分鐘', enabled: true },
-          { id: 'q_t1', zone: 'study', title: '專心完成今日學校作業', enabled: true },
-          { id: 'q_t2', zone: 'study', title: '課外閱讀故事書 20 分鐘', enabled: true }
-        ],
+        questPools: {
+          daily: [
+            '起床後自己摺好棉被並拍平枕頭',
+            '吃完早餐後刷牙',
+            '換下來的髒衣服主動翻正面放進洗衣籃',
+            '自己剪指甲或請大人檢查保持指甲整潔',
+            '每天喝足 1500cc 白開水',
+            '吃飯時不看電視',
+            '吃完飯主動將自己的碗盤端到廚房水槽',
+            '飯後擦乾淨自己座位的桌面與地板碎屑',
+            '自己清洗當天使用的水壺及水杯並晾乾',
+            '幫忙把客廳抱枕排整齊、桌子收拾乾淨',
+            '摺衣服並放進自己的衣櫃',
+            '當天晚上 10:15 前上床睡覺',
+            '使用電腦、手機或平板超過 45 分鐘休息 30 秒(1次就可以)',
+            '補習時間前 15 分鐘自動提醒家長並準備出門',
+            '當天讓大人聽到說謝謝 5 次以上'
+          ],
+          skill: [
+            '當天跳繩累計完成 200 下',
+            '戶外運動(慢跑或騎腳踏車或打球 15 分鐘以上)',
+            '瑜珈墊+YT作運動 20 分鐘以上',
+            '爬樓梯累積 10 樓',
+            '專心練習樂器（鋼琴、爵士鼓）10~15 分鐘',
+            '完成一幅畫作(紙或平板都可以)並說明作畫動機',
+            '動手製作一個作品（摺紙、立體卡片、黏土或紙娃娃配件）',
+            '練習硬筆書法或毛筆字 20 分鐘（注意筆順與結構）',
+            '使用GEMINI生成 1 個伊索寓言故事並說給大人聽',
+            '練習中英文打字(國語或英語課本1~2面)',
+            '完成一題數獨',
+            '拍攝並剪輯一段 10 秒以上的生活小短片（並加上字幕或配樂）'
+          ],
+          study: [
+            '預習還沒教的課程 2 面(什麼科目都可以)',
+            '朗讀國語課文兩遍，注意標點符號停頓與語氣情感',
+            '課外閱讀故事書或科普書籍 30 分鐘（不中途分心）',
+            '成語大挑戰',
+            '背誦一首唐詩並理解詩意',
+            '寫評量1面',
+            '熟背並默寫本週新學的 10 個英文單字（含拼字與中文意思）',
+            '聆聽英文課文音檔並大聲跟讀 10~15 分鐘（模仿發音語調）',
+            '閱讀一本英文讀本（繪本）15 分鐘，並查出 3 個不會的單字',
+            '觀看英文卡通或電影 15 分鐘，並寫下 3 句台詞',
+            '完成一張課程內容心智圖(什麼科目單元內容都可以)',
+            '複習社會或自然課本任何單元並嘗試教大人(1 面就可以)',
+            '閱讀一篇新聞報導，寫下「發生什麼事」與「我的想法」',
+            '把今天學到的一個課業觀念講給家人聽',
+            '展示一張考卷或作業上的所有錯誤，在課本上找到對應的地方',
+            '自己列出上課聽不懂的 1個問題，並讓大人上課',
+            '放學回家後不拖延，在晚餐前完成所有學校作業',
+            '寫作業時保持正確坐姿（眼睛離桌面 30 公分）且字跡工整不潦草',
+            '寫完作業後自己從頭到尾檢查一遍再交給家長',
+            '複習上課內容 20 分鐘'
+          ],
+          pendingUnlock: [
+            '學會自己削水果皮（如蘋果、奇異果）或切小塊擺盤',
+            '學會使用洗衣機（分類衣物、倒洗衣精、設定模式）',
+            '學會看地圖或大眾運輸路線圖規劃一趟週末出遊行程',
+            '練習急救包紮常識（清潔小傷口、貼 OK 繃與使用三角巾）',
+            '學會自己整理旅行過夜行李箱（列出清單並逐一核對）',
+            '練習綁三種實用繩結（平結、稱人結、雙套結）',
+            '協助修理家裡鬆脫的小物品（鎖螺絲、換電池、黏合斷裂處）',
+            '準備一個 3 分鐘小演講主題，自信地站在家人面前發表',
+            '擔任家庭會議小主持人，帶領大家討論週末活動'
+          ]
+        },
+        quests: [],
         roles: {
           parent: {
             customName: '國王管理員',
@@ -1194,7 +1377,6 @@
       });
     }
 
-    // --- 6. 登入畫面互動 ---
     let selectedLoginRole = 'kid';
     let selectedAppearanceGender = 'male';
     let selectedAppearanceId = 'APP-M01';
@@ -1507,7 +1689,6 @@
       syncLoginJobGridWithAccount();
     };
 
-    // --- 7. 真實時間日夜系統與玩家畫布狀態 ---
     let timeOverrideMode = 'auto';
 
     function getEffectiveTimeState() {
@@ -1717,7 +1898,6 @@
       showToast(`✨ 調查了【${spot.label}】，發現閃亮亮的 +2 金幣！（今日 ${me.exploreCollectedSlots.length}/5）`);
     }
 
-    // 手機虛擬方向鍵綁定（支援 touch 與 pointer 事件）
     document.querySelectorAll('.dpad-btn').forEach(btn => {
       const dir = btn.dataset.dir;
       const mapKey = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }[dir];
@@ -1738,7 +1918,6 @@
       btn.addEventListener('mouseleave', release);
     });
 
-    // 手機畫布直接手指按住滑動控制方向移動（虛擬搖桿，單指隨處可滑）
     canvas.addEventListener('touchstart', (e) => {
       if (!isLoggedIn || isAnyModalOpen()) return;
       if (e.cancelable) e.preventDefault();
@@ -1775,7 +1954,6 @@
     canvas.addEventListener('touchend', endCanvasTouch, { passive: false });
     canvas.addEventListener('touchcancel', endCanvasTouch, { passive: false });
 
-    // 全鍵盤操作
     let kbFocusIndex = 0;
     function refreshKeyboardFocusables(container) {
       if (!container) return;
@@ -1928,7 +2106,6 @@
       }
     }
 
-    // --- 9. 2D 像素小鎮世界、建築物、角色與紙娃娃繪製引擎 ---
     function drawWorld(timestamp) {
       const timeState = getEffectiveTimeState();
       ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -3065,7 +3242,6 @@
       requestAnimationFrame(gameLoop);
     }
 
-    // --- 13. 建築物互動邏輯 ---
     let currentOpenZoneId = null;
     let selectedDiceGuess = 6;
     let previewShopEquipped = null;
@@ -3124,8 +3300,8 @@
             <div class="bg-yellow-50 border-2 border-yellow-500 rounded-2xl p-4 space-y-2">
               <div class="font-black text-base sm:text-lg text-yellow-950 flex items-center gap-2"><span>🗝️🔑</span><span>銅鑰匙 & 金鑰匙（開啟桌上型電腦）</span></div>
               <ul class="text-xs sm:text-sm font-bold text-slate-800 space-y-1.5 list-disc pl-5">
-                <li><strong class="text-amber-700">🗝️ 銅鑰匙（20 金幣）：</strong>於【武器裝備店】購買（每人每天限購 <span class="font-black text-rose-600">3 隻</span>），開啟電腦 <span class="font-black text-sky-700">1 小時</span>。</li>
-                <li><strong class="text-yellow-700">🔑 金鑰匙（35 金幣）：</strong>於【武器裝備店】購買（每人每天限購 <span class="font-black text-rose-600">1 隻</span>），開啟電腦 <span class="font-black text-sky-700">2 小時</span>。</li>
+                <li><strong class="text-amber-700">🗝️ 銅鑰匙（20 金幣）：</strong>於【桌上型電腦】購買（每人每天限購 <span class="font-black text-rose-600">3 隻</span>），開啟電腦 <span class="font-black text-sky-700">1 小時</span>。</li>
+                <li><strong class="text-yellow-700">🔑 金鑰匙（35 金幣）：</strong>於【桌上型電腦】購買（每人每天限購 <span class="font-black text-rose-600">1 隻</span>），開啟電腦 <span class="font-black text-sky-700">2 小時</span>。</li>
                 <li><strong class="text-cyan-700">🖥️ 啟動方式：</strong>走到下方<strong>【桌上型電腦】</strong>使用鑰匙即開始倒數！</li>
               </ul>
             </div>
@@ -3336,21 +3512,7 @@
             return it ? `<span class="text-[10px] font-black bg-indigo-900/90 text-amber-200 px-2 py-0.5 rounded-md">${it.icon} ${it.name}</span>` : '';
           }).join('');
 
-        const keyShopHtml = zoneId === 'weapon' ? `
-          <div class="bg-slate-900 text-white rounded-2xl p-2.5 border-2 border-amber-400 grid grid-cols-2 gap-2">
-            <button onclick="buyKeyItem('copper')" class="rpg-btn bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs py-2 px-2.5 rounded-xl flex items-center justify-between cursor-pointer">
-              <span>🗝️ 銅鑰匙 (1h)</span>
-              <span>20 🪙</span>
-            </button>
-            <button onclick="buyKeyItem('gold')" class="rpg-btn bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-black text-xs py-2 px-2.5 rounded-xl flex items-center justify-between cursor-pointer">
-              <span>🔑 金鑰匙 (2h)</span>
-              <span>35 🪙</span>
-            </button>
-          </div>
-        ` : '';
-
         body.innerHTML = `
-          ${keyShopHtml}
           <div class="bg-white border-2 border-amber-300 rounded-2xl p-2 flex flex-wrap items-center justify-between gap-2">
             <span class="font-black text-xs text-slate-800">🪙 價位：</span>
             <div class="flex flex-wrap gap-1 text-xs font-black">
@@ -3409,32 +3571,60 @@
           </div>
         `;
       } else if (zoneId === 'pc') {
-        document.getElementById('zoneModalSubtitle').textContent = '🗝️ 銅鑰匙 1 小時 · 🔑 金鑰匙 2 小時';
+        document.getElementById('zoneModalSubtitle').textContent = '🪙 購買鑰匙 ➔ 🔑 啟動電腦倒數';
         const sess = me.pcSession || { active: false, remainingSeconds: 0, isExtendedPhase: false };
         const mins = Math.floor((sess.remainingSeconds || 0) / 60);
         const secs = (sess.remainingSeconds || 0) % 60;
+        const today = getTodayDateString();
+        const dailyBuy = (me.dailyKeyPurchase && me.dailyKeyPurchase.date === today)
+          ? me.dailyKeyPurchase
+          : { copper: 0, gold: 0 };
 
         body.innerHTML = `
           <div class="bg-slate-900 text-white rounded-3xl p-4 border-4 border-cyan-400 text-center space-y-3">
-            <div class="text-4xl">🖥️</div>
+            <div class="flex items-center justify-center gap-3">
+              <span class="text-4xl">🖥️</span>
+              <div class="text-left">
+                <div class="font-black text-base text-cyan-300">桌上型電腦 · 鑰匙販賣與啟動</div>
+                <div class="text-xs font-bold text-amber-300">💰 持有金幣：${currentRoleId === 'parent' ? '∞' : (me.gold || 0)} 🪙</div>
+              </div>
+            </div>
+
             ${
               sess.active
                 ? `<div class="bg-cyan-950 border-2 border-cyan-400 rounded-2xl p-3">
-                    <div class="text-xs font-bold text-cyan-200">⏱️ 剩餘時間</div>
+                    <div class="text-xs font-bold text-cyan-200">⏱️ 電腦使用倒數中</div>
                     <div class="font-game text-4xl font-black text-amber-300">${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}</div>
                   </div>`
-                : `<div class="flex justify-center gap-3 text-sm font-black">
-                    <span class="bg-slate-800 px-3 py-1.5 rounded-xl text-amber-300">🗝️ 銅鑰匙：${me.copperKeys || 0}</span>
-                    <span class="bg-slate-800 px-3 py-1.5 rounded-xl text-yellow-300">🔑 金鑰匙：${me.goldKeys || 0}</span>
-                  </div>`
+                : ''
             }
-            <div class="grid grid-cols-2 gap-2.5">
-              <button onclick="useKeyForPc('copper')" class="rpg-btn py-3 px-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm border-b-4 border-amber-800 cursor-pointer">
-                🗝️ 銅鑰匙<br><span class="text-xs">開啟 1 小時</span>
-              </button>
-              <button onclick="useKeyForPc('gold')" class="rpg-btn py-3 px-3 rounded-2xl bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-black text-sm border-b-4 border-yellow-700 cursor-pointer">
-                🔑 金鑰匙<br><span class="text-xs">開啟 2 小時</span>
-              </button>
+
+            <!-- 1. 直接在電腦購買鑰匙 -->
+            <div class="bg-slate-800/90 border border-amber-400/50 rounded-2xl p-2.5 space-y-2">
+              <div class="text-xs font-black text-amber-300">🛒 購買電腦鑰匙</div>
+              <div class="grid grid-cols-2 gap-2">
+                <button onclick="buyKeyItem('copper')" class="rpg-btn bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs py-2 px-2.5 rounded-xl flex items-center justify-between cursor-pointer">
+                  <span>🗝️ 買銅鑰匙 (${dailyBuy.copper || 0}/3)</span>
+                  <span>20 🪙</span>
+                </button>
+                <button onclick="buyKeyItem('gold')" class="rpg-btn bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-black text-xs py-2 px-2.5 rounded-xl flex items-center justify-between cursor-pointer">
+                  <span>🔑 買金鑰匙 (${dailyBuy.gold || 0}/1)</span>
+                  <span>35 🪙</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 2. 使用已持有鑰匙開啟電腦 -->
+            <div class="bg-slate-800/90 border border-cyan-400/50 rounded-2xl p-2.5 space-y-2">
+              <div class="text-xs font-black text-cyan-300">⚡ 使用鑰匙啟動電腦</div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <button onclick="useKeyForPc('copper')" class="rpg-btn py-2.5 px-3 rounded-2xl bg-cyan-600 hover:bg-cyan-500 text-white font-black text-xs sm:text-sm border-b-4 border-cyan-900 cursor-pointer">
+                  🗝️ 用銅鑰匙 (剩 ${currentRoleId === 'parent' ? '∞' : (me.copperKeys || 0)})<br><span class="text-[11px] text-amber-200">開啟 1 小時</span>
+                </button>
+                <button onclick="useKeyForPc('gold')" class="rpg-btn py-2.5 px-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs sm:text-sm border-b-4 border-indigo-900 cursor-pointer">
+                  🔑 用金鑰匙 (剩 ${currentRoleId === 'parent' ? '∞' : (me.goldKeys || 0)})<br><span class="text-[11px] text-yellow-200">開啟 2 小時</span>
+                </button>
+              </div>
             </div>
           </div>
         `;
@@ -3583,7 +3773,7 @@
         me.dailyKeyPurchase.copper = (me.dailyKeyPurchase.copper || 0) + 1;
         sfx.playCoin();
         await saveRoomState(false);
-        openZoneModal('weapon', true);
+        openZoneModal('pc', true);
         showToast(`🗝️ 成功購買 1 隻銅鑰匙！（今日已買 ${me.dailyKeyPurchase.copper}/3 隻）`);
       } else {
         if (currentRoleId !== 'parent' && me.dailyKeyPurchase.gold >= 1) {
@@ -3597,7 +3787,7 @@
         me.dailyKeyPurchase.gold = (me.dailyKeyPurchase.gold || 0) + 1;
         sfx.playCoin();
         await saveRoomState(false);
-        openZoneModal('weapon', true);
+        openZoneModal('pc', true);
         showToast(`🔑 成功購買 1 隻金鑰匙！（今日已買 ${me.dailyKeyPurchase.gold}/1 隻）`);
       }
     };
@@ -3607,13 +3797,13 @@
       if (!me) return;
       if (keyType === 'copper') {
         if (currentRoleId !== 'parent') {
-          if ((me.copperKeys || 0) <= 0) return showToast('🗝️ 你還沒有銅鑰匙，請先到武器裝備店購買！');
+          if ((me.copperKeys || 0) <= 0) return showToast('🗝️ 你還沒有銅鑰匙，請先在上方購買鑰匙！');
           me.copperKeys -= 1;
         }
         me.pcSession = { active: true, remainingSeconds: 3600, isExtendedPhase: false };
       } else {
         if (currentRoleId !== 'parent') {
-          if ((me.goldKeys || 0) <= 0) return showToast('🔑 你還沒有金鑰匙，請先到武器裝備店購買！');
+          if ((me.goldKeys || 0) <= 0) return showToast('🔑 你還沒有金鑰匙，請先在上方購買鑰匙！');
           me.goldKeys -= 1;
         }
         me.pcSession = { active: true, remainingSeconds: 7200, isExtendedPhase: false };
@@ -3663,7 +3853,6 @@
       await saveRoomState(false);
     };
 
-    // --- 14. 小鎮銀行定存計算與領回 ---
     function calcDepositStatus(dep) {
       const now = Date.now();
       const totalMs = dep.termDays * 86400000;
@@ -3724,7 +3913,6 @@
       showToast(info.isMatured ? `🎉 定存滿期領回 ${payout} 金幣！` : `⚠️ 提前解約領回 ${payout} 金幣（已扣 20% 手續費）`);
     };
 
-    // --- 15. 100 顆日本動漫明星扭蛋機與扭蛋背包 ---
     let currentGachaSeriesFilter = '全部';
     let lastPulledGachaResult = null;
 
@@ -3803,7 +3991,6 @@
           </div>`;
     }
 
-    // --- 16. 任務日程表 ---
     const TIME_SLOTS_HALF_HOUR = [];
     for (let h = 6; h <= 22; h++) {
       TIME_SLOTS_HALF_HOUR.push(`${String(h).padStart(2, '0')}:00`);
@@ -3912,7 +4099,6 @@
       showToast('📣 已送出給國王審核！請國王打開「👑 國王後台」按核准領獎！');
     };
 
-    // --- 17. 紙娃娃更衣室與 10 大職業轉職神殿 ---
     window.openWardrobeModal = function() {
       sfx.playInteract();
       renderWardrobeModal();
@@ -4030,7 +4216,6 @@
       showToast(`🎭 已切換職業為【${job?.name || jobId}】！`);
     };
 
-    // --- 18. 國王管理後台 ---
     window.openReviewCenter = function() {
       if (currentRoleId !== 'parent') return;
       sfx.playInteract();
@@ -4176,6 +4361,10 @@
       const zone = document.getElementById('newQuestZoneSelect')?.value || 'daily';
       const title = document.getElementById('newQuestTitleInput')?.value.trim() || '';
       if (!title) return showToast('✏️ 請輸入新任務名稱！');
+      if (!roomData.questPools) roomData.questPools = createDefaultRoomState().questPools;
+      if (Array.isArray(roomData.questPools[zone])) {
+        roomData.questPools[zone].push(title);
+      }
       roomData.quests.push({
         id: 'q_' + Date.now().toString(36),
         zone,
@@ -4207,7 +4396,6 @@
       showToast(`🔐 國王管理員密碼已成功更新為【${val}】！`);
     };
 
-    // --- 19. HUD 即時更新、彈窗控制與倒數計時器 ---
     function updateHud() {
       const me = roomData.roles[currentRoleId];
       if (!me) return;
