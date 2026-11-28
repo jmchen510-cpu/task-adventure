@@ -377,6 +377,18 @@
     </button>
   </div>
 
+  <!-- 國王核准任務通知彈窗 -->
+  <div id="kingApprovalAlertModal" class="absolute inset-0 z-50 bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-3">
+    <div class="bg-slate-900 border-4 border-amber-400 rounded-3xl max-w-md w-full p-5 text-white shadow-2xl text-center space-y-3">
+      <div class="text-5xl">👑🎉</div>
+      <h3 class="font-black text-xl text-amber-300">國王已核准你的任務！</h3>
+      <div id="kingApprovalAlertList" class="space-y-2 max-h-60 overflow-y-auto text-left"></div>
+      <button onclick="dismissKingApprovalAlerts()" class="rpg-btn w-full py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 font-black text-base border-b-4 border-amber-700 cursor-pointer">
+        🎁 太棒了！收下獎勵
+      </button>
+    </div>
+  </div>
+
   <!-- 提示橫幅 -->
   <div id="toastBanner" class="absolute top-24 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-300 opacity-0 -translate-y-4">
     <div class="bg-slate-900/95 text-white border-2 border-amber-400 px-4 py-2 rounded-2xl shadow-2xl font-black text-xs sm:text-sm flex items-center gap-2">
@@ -651,7 +663,10 @@
         this.playTone(1174.66, 'sine', 0.35, 0.2, 0.12);
       }
       playDice() {
-        for (let i = 0; i < 6; i++) this.playTone(280 + i * 85, 'triangle', 0.06, i * 0.07, 0.08);
+        // 柔和低音量的骰子滾動木頭敲擊音效
+        for (let i = 0; i < 10; i++) {
+          this.playTone(240 + (i % 4) * 55, 'sine', 0.055, i * 0.11, 0.025);
+        }
       }
     }
     const sfx = new SoundAndMusicEngine();
@@ -1130,6 +1145,16 @@
       Object.entries(latestRoles).forEach(([rId, rData]) => {
         if (rId !== currentRoleId) {
           roomData.roles[rId] = rData;
+        } else if (isLoggedIn && currentRoleId !== 'parent' && rData) {
+          const incomingAlerts = Array.isArray(rData.approvalNotifications) ? rData.approvalNotifications : [];
+          if (incomingAlerts.length > 0) {
+            roomData.roles[currentRoleId].gold = rData.gold;
+            roomData.roles[currentRoleId].jobCoins = rData.jobCoins;
+            roomData.roles[currentRoleId].jobs = rData.jobs;
+            roomData.roles[currentRoleId].schedule = rData.schedule;
+            roomData.roles[currentRoleId].approvalNotifications = incomingAlerts;
+            checkAndShowKingApprovalAlerts();
+          }
         }
       });
     }
@@ -1678,6 +1703,7 @@
       await saveRoomState(false);
       sfx.playInteract();
       showToast(`🎉 歡迎來到【${currentRoomId}】小鎮，${me.customName}！`);
+      checkAndShowKingApprovalAlerts();
     };
 
     window.openLoginScreen = function() {
@@ -3292,7 +3318,7 @@
             <div class="bg-purple-50 border-2 border-purple-400 rounded-2xl p-4 space-y-2">
               <div class="font-black text-base sm:text-lg text-purple-900 flex items-center gap-2"><span>🎖️</span><span>職業硬幣（解鎖 10 大職業）</span></div>
               <ul class="text-xs sm:text-sm font-bold text-slate-800 space-y-1.5 list-disc pl-5">
-                <li><strong class="text-purple-800">⬆️ 職業每升 1 級：</strong>經驗條集滿升級自動獲得 <span class="font-black text-purple-700">+1 枚職業硬幣</span>！</li>
+                <li><strong class="text-purple-800">✅ 完成任何 1 個任務：</strong>不論日常、技術或課業任務，核准後自動獲得 <span class="font-black text-purple-700">+1 枚職業硬幣</span>！</li>
                 <li><strong class="text-amber-700">👑 國王特別獎勵：</strong>表現優異時由國王在後台直接發放。</li>
                 <li><strong class="text-indigo-700">🗿 轉職神殿解鎖：</strong>前往右下角<strong>【轉職神殿】</strong>，花費 <span class="font-black text-rose-600">5～10 枚</span> 職業硬幣解鎖新職業！</li>
               </ul>
@@ -3634,7 +3660,7 @@
         const betPresets = [100, 200, 500, 1000];
         body.innerHTML = `
           <div class="bg-gradient-to-br from-rose-900 via-red-900 to-amber-950 text-white rounded-3xl p-4 border-4 border-amber-400 text-center space-y-3">
-            <div id="diceRollDisplay" class="text-5xl inline-block">🎲</div>
+            <div id="diceRollDisplay" class="text-6xl inline-block transition-transform duration-100 select-none">🎲</div>
             <div class="text-xs font-black text-amber-200">1️⃣ 選下注金額 (100~1000🪙) ➔ 2️⃣ 選點數 ➔ 3️⃣ 擲骰（猜中 5 倍！）</div>
 
             <div class="space-y-1.5 max-w-md mx-auto">
@@ -3862,7 +3888,9 @@
       openZoneModal('playground');
     };
 
+    let isDiceRolling = false;
     window.playLuckyDice = async function() {
+      if (isDiceRolling) return;
       const me = roomData.roles[currentRoleId];
       if (!me) return;
       const inputEl = document.getElementById('customDiceBetInput');
@@ -3878,21 +3906,45 @@
         if ((me.gold || 0) < bet) return showToast(`🪙 金幣不足 ${bet} 枚，無法下注！`);
         me.gold -= bet;
       }
-      sfx.playDice();
-      const rolled = Math.floor(Math.random() * 6) + 1;
-      const diceEl = document.getElementById('diceRollDisplay');
-      if (diceEl) diceEl.textContent = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'][rolled - 1];
-
-      if (rolled === selectedDiceGuess) {
-        const winAmount = bet * 5;
-        if (currentRoleId !== 'parent') me.gold += winAmount;
-        sfx.playCoin();
-        spawnBurstParticles(player.x, player.y, '#facc15', 26);
-        showToast(`🎉 擲出了【${rolled}】點！猜中 5 倍獎金，獲得 ${winAmount} 枚金幣！`);
-      } else {
-        showToast(`🎲 擲出了【${rolled}】點（你猜 ${selectedDiceGuess}），沒猜中輸掉 ${bet} 金幣！`);
-      }
+      isDiceRolling = true;
       await saveRoomState(false);
+      sfx.playDice();
+
+      const faces = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+      const diceEl = document.getElementById('diceRollDisplay');
+      const rolled = Math.floor(Math.random() * 6) + 1;
+      let step = 0;
+      const totalSteps = 14;
+
+      const rollTimer = setInterval(async () => {
+        step++;
+        if (diceEl) {
+          const randFace = faces[Math.floor(Math.random() * 6)];
+          diceEl.textContent = randFace;
+          const deg = (step % 2 === 0 ? 18 : -18) + step * 25;
+          const scl = 1.15 + (step % 2) * 0.12;
+          diceEl.style.transform = `rotate(${deg}deg) scale(${scl})`;
+        }
+        if (step >= totalSteps) {
+          clearInterval(rollTimer);
+          isDiceRolling = false;
+          if (diceEl) {
+            diceEl.textContent = faces[rolled - 1];
+            diceEl.style.transform = 'rotate(0deg) scale(1.25)';
+            setTimeout(() => { if (diceEl) diceEl.style.transform = 'rotate(0deg) scale(1)'; }, 260);
+          }
+          if (rolled === selectedDiceGuess) {
+            const winAmount = bet * 5;
+            if (currentRoleId !== 'parent') me.gold += winAmount;
+            sfx.playCoin();
+            spawnBurstParticles(player.x, player.y, '#facc15', 26);
+            showToast(`🎉 擲出了【${rolled}】點！猜中 5 倍獎金，獲得 ${winAmount} 枚金幣！`);
+          } else {
+            showToast(`🎲 擲出了【${rolled}】點（你猜 ${selectedDiceGuess}），沒猜中輸掉 ${bet} 金幣！`);
+          }
+          await saveRoomState(false);
+        }
+      }, 85);
     };
 
     function calcDepositStatus(dep) {
@@ -4274,7 +4326,7 @@
       body.innerHTML = `
         <div class="bg-slate-800 border border-purple-400/50 rounded-2xl p-3 flex items-center justify-between text-xs sm:text-sm">
           <span>🎖️ 持有職業硬幣：<strong class="text-amber-300 text-base">${currentRoleId === 'parent' ? '∞' : (me.jobCoins || 0)} 枚</strong></span>
-          <span class="text-purple-200">集滿等級升 1 級得 1 枚</span>
+          <span class="text-purple-200">每完成 1 個任務即得 1 枚</span>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           ${JOBS_DATA.map(job => {
@@ -4387,7 +4439,16 @@
         </div>
 
         <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 space-y-3">
-          <div class="font-black text-amber-300 text-base">📜 任務清單勾選開放 & 新增任務</div>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="font-black text-amber-300 text-base">📜 完整任務總庫 & 今日隨機抽選調整</div>
+              <div class="text-xs text-slate-300">下方列出全部任務；標示 <span class="text-emerald-300 font-black">【今日開放】</span> 為今天抽選出的任務，國王可隨時勾選加入或移除！</div>
+            </div>
+            <button onclick="kingRerollTodayQuests()" class="rpg-btn bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs px-3 py-2 rounded-xl cursor-pointer">
+              🎲 重新隨機抽今日各10題
+            </button>
+          </div>
+
           <div class="flex flex-wrap gap-2">
             <select id="newQuestZoneSelect" class="bg-slate-950 border border-slate-600 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold text-white">
               <option value="daily">🧸 日常任務屋 (+5🪙 / +1EXP)</option>
@@ -4397,15 +4458,24 @@
             <input id="newQuestTitleInput" type="text" placeholder="輸入新任務名稱..." class="flex-1 bg-slate-950 border border-slate-600 rounded-xl px-3 py-2 text-xs sm:text-sm text-white outline-none" />
             <button onclick="kingAddNewQuest()" class="rpg-btn bg-emerald-500 text-slate-950 font-black text-xs sm:text-sm px-4 py-2 rounded-xl cursor-pointer">＋ 新增</button>
           </div>
-          <div class="space-y-1.5 max-h-48 overflow-y-auto">
-            ${roomData.quests.map(q => `
-              <label class="flex items-center justify-between gap-2 bg-slate-900 px-3 py-2 rounded-xl border border-slate-700 cursor-pointer">
-                <div class="flex items-center gap-2">
-                  <input type="checkbox" ${q.enabled ? 'checked' : ''} onchange="kingToggleQuestEnabled('${q.id}')" class="w-4 h-4 accent-amber-400" />
-                  <span class="text-xs sm:text-sm font-bold ${q.enabled ? 'text-white' : 'text-slate-500 line-through'}">[${q.zone === 'daily' ? '日常' : q.zone === 'skill' ? '專業' : '課業'}] ${q.title}</span>
-                </div>
-              </label>
+
+          <!-- 分類篩選頁籤 -->
+          <div class="flex flex-wrap gap-1.5 text-xs font-black">
+            ${[
+              { key: 'all', label: `全部總庫 (${(roomData.questPools?.daily?.length || 0) + (roomData.questPools?.skill?.length || 0) + (roomData.questPools?.study?.length || 0)})` },
+              { key: 'daily', label: `🧸 日常 (今日 ${(roomData.quests || []).filter(q => q.zone === 'daily' && q.enabled).length}/${roomData.questPools?.daily?.length || 0})` },
+              { key: 'skill', label: `⚒️ 技術 (今日 ${(roomData.quests || []).filter(q => q.zone === 'skill' && q.enabled).length}/${roomData.questPools?.skill?.length || 0})` },
+              { key: 'study', label: `🦉 課業 (今日 ${(roomData.quests || []).filter(q => q.zone === 'study' && q.enabled).length}/${roomData.questPools?.study?.length || 0})` },
+              { key: 'pendingUnlock', label: `🔒 待開放題庫 (${roomData.questPools?.pendingUnlock?.length || 0})` }
+            ].map(tab => `
+              <button type="button" onclick="setKingQuestPoolTab('${tab.key}')" class="px-2.5 py-1 rounded-xl cursor-pointer ${currentKingQuestTab === tab.key ? 'bg-amber-400 text-slate-950' : 'bg-slate-900 text-slate-300 border border-slate-700'}">
+                ${tab.label}
+              </button>
             `).join('')}
+          </div>
+
+          <div id="kingQuestPoolScrollList" class="space-y-1.5 max-h-64 overflow-y-auto pr-1">
+            ${renderKingAllPoolRows()}
           </div>
         </div>
 
@@ -4421,6 +4491,149 @@
         </div>
       `;
     }
+
+    let currentKingQuestTab = 'all';
+
+    window.setKingQuestPoolTab = function(tabKey) {
+      sfx.playNav();
+      currentKingQuestTab = tabKey;
+      renderReviewCenter();
+    };
+
+    function renderKingAllPoolRows() {
+      ensureDailyQuestsReady();
+      const pools = roomData.questPools || { daily: [], skill: [], study: [], pendingUnlock: [] };
+      const zoneMeta = {
+        daily: { label: '🧸 日常', badgeCls: 'bg-amber-500/20 text-amber-300 border-amber-400/40' },
+        skill: { label: '⚒️ 技術', badgeCls: 'bg-orange-500/20 text-orange-300 border-orange-400/40' },
+        study: { label: '🦉 課業', badgeCls: 'bg-indigo-500/20 text-indigo-300 border-indigo-400/40' },
+        pendingUnlock: { label: '🔒 待開放', badgeCls: 'bg-slate-700 text-slate-300 border-slate-500' }
+      };
+
+      const rows = [];
+      const zonesToShow = currentKingQuestTab === 'all' ? ['daily', 'skill', 'study'] : [currentKingQuestTab];
+
+      zonesToShow.forEach(zKey => {
+        const list = pools[zKey] || [];
+        list.forEach((title, idx) => {
+          const activeQuest = (roomData.quests || []).find(q => q.zone === zKey && q.title === title);
+          const isTodayActive = Boolean(activeQuest && activeQuest.enabled);
+          const safeTitle = title.replace(/'/g, "\'").replace(/"/g, '&quot;');
+          const meta = zoneMeta[zKey];
+
+          if (zKey === 'pendingUnlock') {
+            rows.push(`
+              <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 px-3 py-2 rounded-xl border border-slate-700">
+                <div class="flex items-center gap-2 min-w-0 flex-1">
+                  <span class="text-[11px] font-black px-2 py-0.5 rounded-lg border ${meta.badgeCls} shrink-0">${meta.label}</span>
+                  <span class="text-xs sm:text-sm font-bold text-slate-300">${idx + 1}. ${title}</span>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" onclick="kingPromotePendingQuest('${safeTitle}', 'daily')" class="bg-amber-500/20 hover:bg-amber-400 hover:text-slate-950 text-amber-300 font-black text-[11px] px-2 py-1 rounded-lg cursor-pointer">＋日常</button>
+                  <button type="button" onclick="kingPromotePendingQuest('${safeTitle}', 'skill')" class="bg-orange-500/20 hover:bg-orange-400 hover:text-slate-950 text-orange-300 font-black text-[11px] px-2 py-1 rounded-lg cursor-pointer">＋技術</button>
+                  <button type="button" onclick="kingPromotePendingQuest('${safeTitle}', 'study')" class="bg-indigo-500/20 hover:bg-indigo-400 hover:text-slate-950 text-indigo-300 font-black text-[11px] px-2 py-1 rounded-lg cursor-pointer">＋課業</button>
+                </div>
+              </div>
+            `);
+          } else {
+            rows.push(`
+              <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border cursor-pointer transition ${isTodayActive ? 'bg-emerald-950/50 border-emerald-500/70' : 'bg-slate-900/80 border-slate-700/80 hover:border-slate-500'}">
+                <div class="flex items-center gap-2 min-w-0 flex-1">
+                  <input type="checkbox" ${isTodayActive ? 'checked' : ''} onchange="kingTogglePoolQuestToday('${zKey}', '${safeTitle}')" class="w-4 h-4 accent-emerald-400 shrink-0" />
+                  <span class="text-[11px] font-black px-2 py-0.5 rounded-lg border ${meta.badgeCls} shrink-0">${meta.label}</span>
+                  <span class="text-xs sm:text-sm font-bold ${isTodayActive ? 'text-white' : 'text-slate-400'}">${idx + 1}. ${title}</span>
+                </div>
+                <span class="text-[11px] font-black px-2 py-0.5 rounded-lg shrink-0 ${isTodayActive ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-400'}">
+                  ${isTodayActive ? '✨ 今日開放' : '未抽選'}
+                </span>
+              </label>
+            `);
+          }
+        });
+      });
+
+      return rows.length > 0 ? rows.join('') : `<div class="text-xs text-slate-400 text-center py-4">此分類目前沒有任務</div>`;
+    }
+
+    window.kingTogglePoolQuestToday = async function(zone, title) {
+      ensureDailyQuestsReady();
+      const scrollEl = document.getElementById('kingQuestPoolScrollList');
+      const prevScroll = scrollEl ? scrollEl.scrollTop : 0;
+
+      const idx = (roomData.quests || []).findIndex(q => q.zone === zone && q.title === title);
+      if (idx >= 0) {
+        if (roomData.quests[idx].enabled) {
+          roomData.quests.splice(idx, 1);
+          showToast(`➖ 已將【${title}】從今日任務移除`);
+        } else {
+          roomData.quests[idx].enabled = true;
+          showToast(`✅ 已將【${title}】加入今日任務`);
+        }
+      } else {
+        roomData.quests.push({
+          id: 'q_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5),
+          zone,
+          title,
+          enabled: true
+        });
+        showToast(`✅ 已將【${title}】加入今日任務`);
+      }
+
+      sfx.playInteract();
+      await saveRoomState(true);
+      renderReviewCenter();
+      const newScrollEl = document.getElementById('kingQuestPoolScrollList');
+      if (newScrollEl) newScrollEl.scrollTop = prevScroll;
+    };
+
+    window.kingPromotePendingQuest = async function(title, targetZone) {
+      ensureDailyQuestsReady();
+      const pList = roomData.questPools.pendingUnlock || [];
+      const pIdx = pList.indexOf(title);
+      if (pIdx >= 0) pList.splice(pIdx, 1);
+      if (!roomData.questPools[targetZone].includes(title)) {
+        roomData.questPools[targetZone].push(title);
+      }
+      roomData.quests.push({
+        id: 'q_' + Date.now().toString(36),
+        zone: targetZone,
+        title,
+        enabled: true
+      });
+      sfx.playLevelUp();
+      await saveRoomState(true);
+      renderReviewCenter();
+      showToast(`🎉 已解鎖【${title}】並加入今日開放任務！`);
+    };
+
+    window.kingRerollTodayQuests = async function() {
+      ensureDailyQuestsReady();
+      const today = getTodayDateString();
+      // 使用時間戳記隨機種子重新從總庫各抽 10 個
+      const pools = roomData.questPools;
+      const result = [];
+      ['daily', 'skill', 'study'].forEach(z => {
+        const list = [...(pools?.[z] || [])];
+        for (let i = list.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [list[i], list[j]] = [list[j], list[i]];
+        }
+        list.slice(0, Math.min(10, list.length)).forEach((title, idx) => {
+          result.push({
+            id: `q_${z}_${today}_${Date.now().toString(36)}_${idx}`,
+            zone: z,
+            title,
+            enabled: true
+          });
+        });
+      });
+      roomData.questsDate = today;
+      roomData.quests = result;
+      sfx.playDice();
+      await saveRoomState(true);
+      renderReviewCenter();
+      showToast('🎲 已重新從任務總庫各隨機抽選 10 個今日任務！');
+    };
 
     window.kingGrantReward = async function(kidId, goldDelta, coinDelta) {
       const k = roomData.roles[kidId];
@@ -4451,26 +4664,66 @@
       item.status = 'completed';
 
       const baseGold = item.zone === 'daily' ? 5 : (item.zone === 'study' ? 20 : 10);
+      const scheduleBonus = 2;
       const baseExp = item.zone === 'daily' ? 1 : (item.zone === 'skill' ? 2 : 3);
-      k.gold = (k.gold || 0) + baseGold + 2;
 
       const jId = k.currentJobId || 'M-01';
       if (!k.jobs) k.jobs = {};
       if (!k.jobs[jId]) k.jobs[jId] = { unlocked: true, level: 1, exp: 0 };
       const jState = k.jobs[jId];
-      jState.exp = (jState.exp || 0) + baseExp;
+      const activeJob = JOBS_DATA.find(j => j.id === jId);
+      const lv = jState.level || 1;
 
+      // 檢查並套用職業特殊技能加碼（Lv.10 開啟、Lv.50 加倍）
+      let skillBonusGold = 0;
+      let skillBonusLabel = '';
+      if (activeJob && lv >= 10) {
+        const val = lv >= 50 ? activeJob.lv50Val : activeJob.lv10Val;
+        const slotHour = parseInt((item.timeSlot || '12:00').split(':')[0], 10);
+        if (activeJob.skillType === 'morning_bonus' && slotHour < 12) {
+          skillBonusGold = val;
+          skillBonusLabel = `【${activeJob.skillName}】早安加碼 +${val}🪙`;
+        } else if (activeJob.skillType === 'daily_bonus' && item.zone === 'daily') {
+          skillBonusGold = val;
+          skillBonusLabel = `【${activeJob.skillName}】日常加碼 +${val}🪙`;
+        } else if (activeJob.skillType === 'study_bonus' && item.zone === 'study') {
+          skillBonusGold = val;
+          skillBonusLabel = `【${activeJob.skillName}】課業加碼 +${val}🪙`;
+        } else if (activeJob.skillType === 'skill_bonus' && item.zone === 'skill') {
+          skillBonusGold = val;
+          skillBonusLabel = `【${activeJob.skillName}】技術加碼 +${val}🪙`;
+        }
+      }
+
+      const totalEarnedGold = baseGold + scheduleBonus + skillBonusGold;
+      k.gold = (k.gold || 0) + totalEarnedGold;
+
+      // 不管做什麼任務，每完成一個任務就獲得 1 個職業硬幣
+      k.jobCoins = (k.jobCoins || 0) + 1;
+
+      jState.exp = (jState.exp || 0) + baseExp;
       const reqExp = jState.level < 10 ? 10 : (jState.level < 50 ? 30 : 50);
       if (jState.exp >= reqExp) {
         jState.exp -= reqExp;
         jState.level += 1;
-        k.jobCoins = (k.jobCoins || 0) + 1;
       }
+
+      // 寫入國王核准通知紀錄，讓小朋友進遊戲時跳出專屬提醒
+      if (!Array.isArray(k.approvalNotifications)) k.approvalNotifications = [];
+      k.approvalNotifications.push({
+        id: 'apr_' + Date.now().toString(36),
+        timeSlot: item.timeSlot,
+        title: item.title,
+        earnedGold: totalEarnedGold,
+        earnedJobCoins: 1,
+        skillBonusLabel,
+        approvedAt: Date.now()
+      });
 
       sfx.playLevelUp();
       await saveRoomState(true);
       renderReviewCenter();
-      showToast(`✅ 已核准【${k.customName}】的任務並發放 +${baseGold + 2} 金幣與 +${baseExp} EXP！`);
+      showToast(`✅ 已核准【${k.customName}】！發放 +${totalEarnedGold} 金幣、+1 職業硬幣與 +${baseExp} EXP！`);
     };
 
     window.kingAddNewQuest = async function() {
@@ -4622,6 +4875,51 @@
         `).join('');
       }
     }
+
+    function checkAndShowKingApprovalAlerts() {
+      if (!isLoggedIn || currentRoleId === 'parent') return;
+      const me = roomData.roles?.[currentRoleId];
+      const alerts = Array.isArray(me?.approvalNotifications) ? me.approvalNotifications : [];
+      if (alerts.length === 0) return;
+
+      const listEl = document.getElementById('kingApprovalAlertList');
+      const modalEl = document.getElementById('kingApprovalAlertModal');
+      if (!listEl || !modalEl) return;
+
+      const totalGold = alerts.reduce((sum, a) => sum + (a.earnedGold || 0), 0);
+      const totalCoins = alerts.reduce((sum, a) => sum + (a.earnedJobCoins || 1), 0);
+
+      listEl.innerHTML = `
+        <div class="bg-amber-500/20 border border-amber-400/60 rounded-2xl p-2.5 text-center font-black text-sm text-amber-200">
+          本次共賺取：<span class="text-amber-300 text-base">+${totalGold} 🪙 金幣</span> · <span class="text-purple-300 text-base">+${totalCoins} 🎖️ 職業硬幣</span>
+        </div>
+        ${alerts.map(a => `
+          <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3 space-y-1">
+            <div class="font-black text-sm text-white">✅ ${a.timeSlot ? `[${a.timeSlot}] ` : ''}${a.title}</div>
+            <div class="text-xs font-bold text-emerald-300">
+              獲得 +${a.earnedGold} 🪙 金幣 · +${a.earnedJobCoins || 1} 🎖️ 職業硬幣
+              ${a.skillBonusLabel ? `<span class="block text-amber-300 mt-0.5">✨ ${a.skillBonusLabel}</span>` : ''}
+            </div>
+          </div>
+        `).join('')}
+      `;
+      modalEl.classList.remove('hidden');
+      modalEl.classList.add('flex');
+      sfx.playCoin();
+    }
+
+    window.dismissKingApprovalAlerts = async function() {
+      const me = roomData.roles?.[currentRoleId];
+      if (me) {
+        me.approvalNotifications = [];
+        await saveRoomState(false);
+      }
+      const modalEl = document.getElementById('kingApprovalAlertModal');
+      if (modalEl) {
+        modalEl.classList.add('hidden');
+        modalEl.classList.remove('flex');
+      }
+    };
 
     function openModal(id) {
       const el = document.getElementById(id);
