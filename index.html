@@ -1146,7 +1146,8 @@
         if (rId !== currentRoleId) {
           roomData.roles[rId] = rData;
         } else if (isLoggedIn && currentRoleId !== 'parent' && rData) {
-          const incomingAlerts = Array.isArray(rData.approvalNotifications) ? rData.approvalNotifications : [];
+          const incomingAlerts = (Array.isArray(rData.approvalNotifications) ? rData.approvalNotifications : [])
+            .filter(a => a && (!a.id || !dismissedApprovalIds.has(a.id)));
           if (incomingAlerts.length > 0) {
             roomData.roles[currentRoleId].gold = rData.gold;
             roomData.roles[currentRoleId].jobCoins = rData.jobCoins;
@@ -4677,21 +4678,22 @@
       // 檢查並套用職業特殊技能加碼（Lv.10 開啟、Lv.50 加倍）
       let skillBonusGold = 0;
       let skillBonusLabel = '';
-      if (activeJob && lv >= 10) {
+      const slotHour = parseInt((item.timeSlot || '12:00').split(':')[0], 10);
+      if (activeJob) {
         const val = lv >= 50 ? activeJob.lv50Val : activeJob.lv10Val;
-        const slotHour = parseInt((item.timeSlot || '12:00').split(':')[0], 10);
-        if (activeJob.skillType === 'morning_bonus' && slotHour < 12) {
-          skillBonusGold = val;
-          skillBonusLabel = `【${activeJob.skillName}】早安加碼 +${val}🪙`;
-        } else if (activeJob.skillType === 'daily_bonus' && item.zone === 'daily') {
-          skillBonusGold = val;
-          skillBonusLabel = `【${activeJob.skillName}】日常加碼 +${val}🪙`;
-        } else if (activeJob.skillType === 'study_bonus' && item.zone === 'study') {
-          skillBonusGold = val;
-          skillBonusLabel = `【${activeJob.skillName}】課業加碼 +${val}🪙`;
-        } else if (activeJob.skillType === 'skill_bonus' && item.zone === 'skill') {
-          skillBonusGold = val;
-          skillBonusLabel = `【${activeJob.skillName}】技術加碼 +${val}🪙`;
+        const matchedSkill =
+          (activeJob.skillType === 'morning_bonus' && slotHour < 12) ||
+          (activeJob.skillType === 'daily_bonus' && item.zone === 'daily') ||
+          (activeJob.skillType === 'study_bonus' && item.zone === 'study') ||
+          (activeJob.skillType === 'skill_bonus' && item.zone === 'skill');
+
+        if (matchedSkill) {
+          if (lv >= 10) {
+            skillBonusGold = val;
+            skillBonusLabel = `【${activeJob.skillName} (Lv.${lv})】技能加碼 +${val}🪙`;
+          } else {
+            skillBonusLabel = `【${activeJob.skillName}】需 Lv.10 才發動（目前 Lv.${lv}）`;
+          }
         }
       }
 
@@ -4879,7 +4881,8 @@
     function checkAndShowKingApprovalAlerts() {
       if (!isLoggedIn || currentRoleId === 'parent') return;
       const me = roomData.roles?.[currentRoleId];
-      const alerts = Array.isArray(me?.approvalNotifications) ? me.approvalNotifications : [];
+      const rawAlerts = Array.isArray(me?.approvalNotifications) ? me.approvalNotifications : [];
+      const alerts = rawAlerts.filter(a => a && (!a.id || !dismissedApprovalIds.has(a.id)));
       if (alerts.length === 0) return;
 
       const listEl = document.getElementById('kingApprovalAlertList');
@@ -4908,16 +4911,20 @@
       sfx.playCoin();
     }
 
+    let dismissedApprovalIds = new Set();
     window.dismissKingApprovalAlerts = async function() {
-      const me = roomData.roles?.[currentRoleId];
-      if (me) {
-        me.approvalNotifications = [];
-        await saveRoomState(false);
-      }
       const modalEl = document.getElementById('kingApprovalAlertModal');
       if (modalEl) {
         modalEl.classList.add('hidden');
         modalEl.classList.remove('flex');
+      }
+      const me = roomData.roles?.[currentRoleId];
+      if (me) {
+        (me.approvalNotifications || []).forEach(a => {
+          if (a && a.id) dismissedApprovalIds.add(a.id);
+        });
+        me.approvalNotifications = [];
+        await saveRoomState(false);
       }
     };
 
