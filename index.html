@@ -340,7 +340,7 @@
           ✨ 今日探索：<span id="hudExploreCount">0</span>/5
         </span>
         <span class="text-slate-600 hidden md:inline">|</span>
-        <span class="text-slate-300 text-[11px] hidden md:inline">⌨️ 方向鍵移動 · 空白鍵跳躍/集氣 · 停在門前按空白鍵進入</span>
+        <span class="text-slate-300 text-[11px] hidden md:inline">⌨️ 方向鍵移動 · 空白鍵跳躍/飛越建築 · Ctrl衝刺 · 停在門前按空白鍵進入</span>
         <span class="text-sky-300 text-[11px] md:hidden">👆 按住畫面滑動或點方向鍵移動</span>
       </div>
     </div>
@@ -519,20 +519,46 @@
   <!-- 6. 跑酷場：小朋友下樓梯（結合職業技能）視窗 -->
   <div id="parkourModal" class="absolute inset-0 z-50 bg-slate-950/90 backdrop-blur-sm hidden items-center justify-center p-2 sm:p-3">
     <div class="bg-slate-900 border-4 border-sky-400 rounded-2xl sm:rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl text-white flex flex-col max-h-full">
-      <div class="px-3.5 py-2.5 bg-gradient-to-r from-sky-600 via-indigo-700 to-purple-800 border-b border-sky-400/50 flex items-center justify-between shrink-0">
-        <div class="flex items-center gap-2">
-          <span class="text-xl sm:text-2xl">🏃</span>
-          <div>
-            <h2 class="font-black text-base sm:text-lg text-amber-300">跑酷場 · 小朋友下樓梯（職業技能大挑戰）</h2>
-            <p id="parkourJobSkillHint" class="text-[11px] sm:text-xs text-sky-100 font-bold">左右移動往下跳層，善用你的職業專屬技能求生！</p>
+      <div class="px-3.5 py-2.5 bg-gradient-to-r from-sky-600 via-indigo-700 to-purple-800 border-b border-sky-400/50 flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-xl sm:text-2xl">🎮</span>
+          <div class="min-w-0">
+            <h2 class="font-black text-base sm:text-lg text-amber-300 truncate">遊玩場 · 小朋友下樓梯 & 對對碰</h2>
+            <p id="parkourJobSkillHint" class="text-[11px] sm:text-xs text-sky-100 font-bold truncate">左右移動往下跳層，或切換「對對碰」翻牌配對！</p>
           </div>
         </div>
-        <button onclick="exitParkourGame()" class="rpg-btn px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs sm:text-sm cursor-pointer">
-          🚪 離開跑酷場 [ESC]
+        <button onclick="exitParkourGame()" class="rpg-btn px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs sm:text-sm cursor-pointer shrink-0">
+          🚪 離開遊玩場 [ESC]
         </button>
       </div>
 
-      <div class="p-2.5 sm:p-3 flex flex-col items-center gap-2 overflow-y-auto flex-1">
+      <div class="px-3 pt-2 flex flex-wrap items-center justify-center gap-1.5 shrink-0">
+        <button id="tabGameStairs" onclick="switchArcadeTab('stairs')" class="rpg-btn px-2.5 py-1.5 rounded-xl font-black text-xs bg-amber-400 text-slate-950 cursor-pointer">
+          🏃 下樓梯
+        </button>
+        <button id="tabGameClimb" onclick="switchArcadeTab('climb')" class="rpg-btn px-2.5 py-1.5 rounded-xl font-black text-xs bg-slate-800 text-slate-200 border border-slate-600 cursor-pointer">
+          🪜 上樓梯
+        </button>
+        <button id="tabGameMatch" onclick="switchArcadeTab('match')" class="rpg-btn px-2.5 py-1.5 rounded-xl font-black text-xs bg-slate-800 text-slate-200 border border-slate-600 cursor-pointer">
+          🃏 對對碰
+        </button>
+        <button id="tabGameIcecream" onclick="switchArcadeTab('icecream')" class="rpg-btn px-2.5 py-1.5 rounded-xl font-black text-xs bg-slate-800 text-slate-200 border border-slate-600 cursor-pointer">
+          🍨 疊冰淇淋
+        </button>
+
+        <!-- 遊戲排行榜：滑鼠移上去查看第一名創紀錄者 -->
+        <div class="relative group inline-block">
+          <button type="button" class="px-2.5 py-1.5 rounded-xl font-black text-xs bg-indigo-900/90 text-amber-300 border border-amber-400/60 cursor-default">
+            🏆 排行榜
+          </button>
+          <div id="arcadeLeaderboardHoverCard" class="hidden group-hover:block absolute right-0 top-full mt-1.5 w-64 bg-slate-950/98 border-2 border-amber-400 rounded-2xl p-3 text-left shadow-2xl z-50 space-y-1.5 text-xs">
+            <div class="font-black text-amber-300 border-b border-slate-800 pb-1">👑 遊玩場第一名紀錄（滑鼠移入查看）</div>
+            <div id="leaderboardHoverRows" class="space-y-1 text-slate-200 font-bold"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="arcadeStairsPanel" class="p-2.5 sm:p-3 flex flex-col items-center gap-2 overflow-y-auto flex-1">
         <div class="w-full flex flex-wrap items-center justify-between gap-2 bg-slate-950/90 border border-slate-700 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-black">
           <div class="flex items-center gap-3">
             <span class="text-amber-300">🏢 目前層數：<span id="pkFloorText" class="font-game text-base">B1</span></span>
@@ -543,12 +569,12 @@
         </div>
 
         <div class="relative rounded-2xl overflow-hidden border-2 border-sky-400/70 bg-slate-950 shadow-inner">
-          <canvas id="parkourCanvas" width="380" height="440" class="block max-w-full"></canvas>
+          <canvas id="parkourCanvas" width="380" height="420" class="block max-w-full"></canvas>
           <div id="pkOverlayScreen" class="absolute inset-0 bg-slate-950/80 flex flex-col items-center justify-center p-4 text-center space-y-3">
             <div class="text-4xl">🏃💨</div>
             <div id="pkOverlayTitle" class="font-black text-xl text-amber-300">準備好挑戰小朋友下樓梯了嗎？</div>
             <div id="pkOverlayDesc" class="text-xs sm:text-sm text-slate-200 max-w-sm leading-relaxed">
-              鍵盤 <span class="text-amber-300 font-black">← →</span> 左右移動，<span class="text-amber-300 font-black">空白鍵 / Shift</span> 施展職業技能！每下潛 <span class="text-amber-300 font-black">10 層</span> 獎勵 <span class="text-amber-300 font-black">+2 金幣</span>！
+              鍵盤 <span class="text-amber-300 font-black">← →</span> 左右移動，<span class="text-amber-300 font-black">空白鍵 / Ctrl</span> 施展職業技能！純粹挑戰模式（無任何獎勵）！
             </div>
             <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
               <button onclick="startParkourGame()" class="rpg-btn px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 font-black text-sm sm:text-base border-b-4 border-amber-700 cursor-pointer">
@@ -562,16 +588,104 @@
         </div>
 
         <div class="w-full max-w-[380px] grid grid-cols-3 gap-2">
-          <button type="button" onpointerdown="pkSetInput('left', true)" onpointerup="pkSetInput('left', false)" onpointerleave="pkSetInput('left', false)" class="rpg-btn py-2.5 rounded-xl bg-slate-800 active:bg-sky-600 border border-slate-600 font-black text-base cursor-pointer">
+          <button type="button" onpointerdown="pkSetInput('left', true)" onpointerup="pkSetInput('left', false)" onpointerleave="pkSetInput('left', false)" class="rpg-btn py-2 rounded-xl bg-slate-800 active:bg-sky-600 border border-slate-600 font-black text-base cursor-pointer">
             ◀ 向左
           </button>
-          <button type="button" onpointerdown="pkTriggerSkillInput(true)" onpointerup="pkTriggerSkillInput(false)" class="rpg-btn py-2.5 rounded-xl bg-purple-700 active:bg-amber-500 border border-purple-400 font-black text-xs sm:text-sm text-amber-200 cursor-pointer">
+          <button type="button" onpointerdown="pkTriggerSkillInput(true)" onpointerup="pkTriggerSkillInput(false)" class="rpg-btn py-2 rounded-xl bg-purple-700 active:bg-amber-500 border border-purple-400 font-black text-xs sm:text-sm text-amber-200 cursor-pointer">
             ✨ 職業技能
           </button>
-          <button type="button" onpointerdown="pkSetInput('right', true)" onpointerup="pkSetInput('right', false)" onpointerleave="pkSetInput('right', false)" class="rpg-btn py-2.5 rounded-xl bg-slate-800 active:bg-sky-600 border border-slate-600 font-black text-base cursor-pointer">
+          <button type="button" onpointerdown="pkSetInput('right', true)" onpointerup="pkSetInput('right', false)" onpointerleave="pkSetInput('right', false)" class="rpg-btn py-2 rounded-xl bg-slate-800 active:bg-sky-600 border border-slate-600 font-black text-base cursor-pointer">
             向右 ▶
           </button>
         </div>
+      </div>
+
+      <div id="arcadeMatchPanel" class="hidden p-3 flex-col items-center gap-2.5 overflow-y-auto flex-1">
+        <div class="w-full max-w-md flex items-center justify-between bg-slate-950/90 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm font-black">
+          <span class="text-amber-300">🃏 已配對：<span id="matchMatchedCount">0</span>/6 組</span>
+          <span class="text-sky-300">👆 翻牌步數：<span id="matchMovesCount">0</span></span>
+          <button onclick="initMatchGame()" class="rpg-btn px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 text-xs font-black cursor-pointer">🔄 重開一局</button>
+        </div>
+        <div id="matchCardsGrid" class="w-full max-w-md grid grid-cols-4 gap-2.5"></div>
+        <div id="matchWinBanner" class="hidden text-center bg-emerald-900/70 border border-emerald-400 rounded-2xl px-4 py-2 text-xs sm:text-sm font-black text-emerald-200">
+          🎉 全部配對完成！（純粹挑戰模式 · 無獎勵）
+        </div>
+      </div>
+
+      <div id="arcadeClimbPanel" class="hidden p-2.5 sm:p-3 flex-col items-center gap-2 overflow-y-auto flex-1">
+        <div class="w-full flex flex-wrap items-center justify-between gap-2 bg-slate-950/90 border border-slate-700 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-black">
+          <div class="flex items-center gap-3">
+            <span class="text-amber-300">🪜 目前樓層：<span id="clFloorText" class="font-game text-base">1F</span></span>
+            <span class="text-emerald-300">🏆 最高樓層：<span id="clBestText" class="font-game">1F</span></span>
+            <span class="text-sky-300">純粹玩 · 無獎勵</span>
+          </div>
+          <div id="clActiveSkillBadge" class="text-xs px-2 py-0.5 rounded-lg bg-purple-700 text-amber-200">⚡ 疾行跑步</div>
+        </div>
+
+        <div class="relative rounded-2xl overflow-hidden border-2 border-emerald-400/70 bg-slate-950 shadow-inner">
+          <canvas id="climbCanvas" width="380" height="420" class="block max-w-full"></canvas>
+          <div id="clOverlayScreen" class="absolute inset-0 bg-slate-950/80 flex flex-col items-center justify-center p-4 text-center space-y-3">
+            <div class="text-4xl">🪜✨</div>
+            <div id="clOverlayTitle" class="font-black text-xl text-amber-300">小朋友上樓梯 · 往上跳越高！</div>
+            <div id="clOverlayDesc" class="text-xs sm:text-sm text-slate-200 max-w-sm leading-relaxed">
+              鍵盤 <span class="text-amber-300 font-black">← →</span> 左右移動，<span class="text-amber-300 font-black">空白鍵 / Ctrl</span> 跳躍或施展職業技能！踩著階梯一路往上爬（純粹玩無獎勵）。
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              <button onclick="startClimbGame()" class="rpg-btn px-5 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-300 text-slate-950 font-black text-sm sm:text-base border-b-4 border-emerald-700 cursor-pointer">
+                🚀 開始往上爬！
+              </button>
+              <button onclick="exitParkourGame()" class="rpg-btn px-4 py-2.5 rounded-2xl bg-slate-700 hover:bg-slate-600 text-white font-black text-xs sm:text-sm cursor-pointer">
+                🚪 返回小鎮
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="w-full max-w-[380px] grid grid-cols-3 gap-2">
+          <button type="button" onpointerdown="clSetInput('left', true)" onpointerup="clSetInput('left', false)" onpointerleave="clSetInput('left', false)" class="rpg-btn py-2 rounded-xl bg-slate-800 active:bg-emerald-600 border border-slate-600 font-black text-base cursor-pointer">
+            ◀ 向左
+          </button>
+          <button type="button" onpointerdown="clTriggerSkillInput(true)" onpointerup="clTriggerSkillInput(false)" class="rpg-btn py-2 rounded-xl bg-purple-700 active:bg-amber-500 border border-purple-400 font-black text-xs sm:text-sm text-amber-200 cursor-pointer">
+            🦘 跳躍/技能
+          </button>
+          <button type="button" onpointerdown="clSetInput('right', true)" onpointerup="clSetInput('right', false)" onpointerleave="clSetInput('right', false)" class="rpg-btn py-2 rounded-xl bg-slate-800 active:bg-emerald-600 border border-slate-600 font-black text-base cursor-pointer">
+            向右 ▶
+          </button>
+        </div>
+      </div>
+
+      <div id="arcadeIcecreamPanel" class="hidden p-2.5 sm:p-3 flex-col items-center gap-2 overflow-y-auto flex-1">
+        <div class="w-full flex flex-wrap items-center justify-between gap-2 bg-slate-950/90 border border-slate-700 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-black">
+          <div class="flex items-center gap-3">
+            <span class="text-pink-300">🍨 目前層數：<span id="icStackCountText" class="font-game text-base">0</span> 球</span>
+            <span class="text-amber-300">🏆 最高紀錄：<span id="icBestText" class="font-game">0</span> 球</span>
+            <span class="text-sky-300">純粹玩 · 無獎勵</span>
+          </div>
+          <span class="text-xs text-pink-200">點一下 / 按空白鍵放下冰淇淋</span>
+        </div>
+
+        <div class="relative rounded-2xl overflow-hidden border-2 border-pink-400/70 bg-slate-950 shadow-inner">
+          <canvas id="icecreamCanvas" width="380" height="420" onclick="dropIcecreamBall()" class="block max-w-full cursor-pointer"></canvas>
+          <div id="icOverlayScreen" class="absolute inset-0 bg-slate-950/80 flex flex-col items-center justify-center p-4 text-center space-y-3">
+            <div class="text-4xl">🍨 cone 🍦</div>
+            <div id="icOverlayTitle" class="font-black text-xl text-pink-300">疊冰淇淋大挑戰！</div>
+            <div id="icOverlayDesc" class="text-xs sm:text-sm text-slate-200 max-w-sm leading-relaxed">
+              上方冰淇淋左右晃動，看準時機<span class="text-amber-300 font-black">點一下畫面或按空白鍵</span>放下來，從甜筒往上疊看誰疊最高！（純粹玩無獎勵）
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              <button onclick="startIcecreamGame()" class="rpg-btn px-5 py-2.5 rounded-2xl bg-gradient-to-r from-pink-400 to-amber-300 text-slate-950 font-black text-sm sm:text-base border-b-4 border-pink-700 cursor-pointer">
+                🍨 開始疊冰淇淋！
+              </button>
+              <button onclick="exitParkourGame()" class="rpg-btn px-4 py-2.5 rounded-2xl bg-slate-700 hover:bg-slate-600 text-white font-black text-xs sm:text-sm cursor-pointer">
+                🚪 返回小鎮
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" onclick="dropIcecreamBall()" class="rpg-btn w-full max-w-[380px] py-2.5 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-black text-sm cursor-pointer">
+          🍦 放下冰淇淋 [空白鍵 / 點擊]
+        </button>
       </div>
     </div>
   </div>
@@ -1036,7 +1150,7 @@
       bank: { id: 'bank', name: '小鎮銀行', style: 'bank', npcEmoji: '🏦', x: 280, y: 535, w: 205, h: 135, doorX: 280, doorY: 615 },
       gacha: { id: 'gacha', name: '動漫扭蛋館', style: 'gacha', npcEmoji: '🔮', x: 1230, y: 535, w: 210, h: 140, doorX: 1230, doorY: 615 },
       bulletin: { id: 'bulletin', name: '貨幣布告欄', style: 'bulletin', npcEmoji: '📋', x: 560, y: 540, w: 120, h: 95, doorX: 560, doorY: 605 },
-      parkour: { id: 'parkour', name: '跑酷場', style: 'parkour', npcEmoji: '🏃', x: 965, y: 540, w: 175, h: 115, doorX: 965, doorY: 610 }
+      parkour: { id: 'parkour', name: '遊玩場', style: 'parkour', npcEmoji: '🎮', x: 965, y: 540, w: 175, h: 115, doorX: 965, doorY: 610 }
     };
 
     const OBSTACLES = [
@@ -1863,6 +1977,7 @@
       jumpsUsed: 0,
       isChargingJump: false,
       chargeRatio: 0,
+      leapOverTimer: 0,
       dashTimer: 0,
       dashCooldown: 0,
       dashVx: 0,
@@ -1981,6 +2096,14 @@
       spawnBurstParticles(player.x, player.y, '#facc15', 18);
     };
 
+    function isBuildingObstacle(ob) {
+      return Object.values(ZONES).some(z =>
+        Math.abs(ob.x - (z.x - z.w / 2)) < 0.01 &&
+        Math.abs(ob.y - (z.y - z.h / 2)) < 0.01 &&
+        Math.abs(ob.w - z.w) < 0.01
+      );
+    }
+
     function collidesWithObstacles(nx, ny) {
       const halfW = 14;
       const halfH = 12;
@@ -1988,6 +2111,7 @@
         return true;
       }
       for (const ob of OBSTACLES) {
+        if (player.leapOverTimer > 0 && isBuildingObstacle(ob)) continue;
         if (
           nx + halfW > ob.x &&
           nx - halfW < ob.x + ob.w &&
@@ -2165,9 +2289,11 @@
 
       if (!document.getElementById('parkourModal').classList.contains('hidden')) {
         keysDown[e.key] = true;
-        if ((e.code === 'Space' || e.key === 'Shift') && !e.repeat) {
+        if ((e.code === 'Space' || e.key === 'Control' || e.code === 'ControlLeft' || e.code === 'ControlRight') && !e.repeat) {
           e.preventDefault();
-          pkTriggerSkillInput(true);
+          if (!document.getElementById('arcadeClimbPanel').classList.contains('hidden')) clTriggerSkillInput(true);
+          else if (!document.getElementById('arcadeIcecreamPanel').classList.contains('hidden')) { if (e.code === 'Space') dropIcecreamBall(); }
+          else pkTriggerSkillInput(true);
         }
         return;
       }
@@ -2201,7 +2327,7 @@
 
       keysDown[e.key] = true;
 
-      if (e.key === 'Shift' && !isTyping) {
+      if ((e.key === 'Control' || e.code === 'ControlLeft' || e.code === 'ControlRight') && !isTyping) {
         e.preventDefault();
         triggerJobDash();
       }
@@ -2226,14 +2352,20 @@
     window.addEventListener('keyup', (e) => {
       keysDown[e.key] = false;
       if (!document.getElementById('parkourModal').classList.contains('hidden')) {
-        if (e.code === 'Space' || e.key === 'Shift') {
+        if (e.code === 'Space' || e.key === 'Control' || e.code === 'ControlLeft' || e.code === 'ControlRight') {
+          clTriggerSkillInput(false);
           pkTriggerSkillInput(false);
         }
       }
       if (e.code === 'Space' && player.isChargingJump) {
-        const mult = 1.0 + player.chargeRatio * 0.75;
+        const canLeapBuilding = player.chargeRatio >= 0.45;
+        const mult = 1.0 + player.chargeRatio * 0.65;
         player.isChargingJump = false;
         player.chargeRatio = 0;
+        if (canLeapBuilding) {
+          player.leapOverTimer = 0.65;
+          spawnFloatingText(player.x, player.y - 34, '🏯 飛越建築！', '#fde047');
+        }
         triggerPlayerJump(mult);
       }
     });
@@ -2264,6 +2396,9 @@
         }
       }
 
+      if (player.leapOverTimer > 0) {
+        player.leapOverTimer = Math.max(0, player.leapOverTimer - dt);
+      }
       if (player.isChargingJump) {
         player.chargeRatio = Math.min(1, player.chargeRatio + dt * 1.15);
       }
@@ -6101,6 +6236,7 @@
       chargeVal: 0,
       isCharging: false,
       onGround: false,
+      standingPlatId: null,
       lastPlatId: -1
     };
 
@@ -6169,8 +6305,8 @@
         sprint_run: '⚡ 疾行跑步：左右移動超快 + 空白鍵小跳，靈活閃避尖刺與斷裂階梯！',
         double_jump: '🦘 二段跳躍：按空白鍵可二段跳，踩空也能空中跳回台階！',
         charge_jump: '💥 蓄力大跳：按住空白鍵集氣後放開，可一口氣躍上高處平台！',
-        dash_charge: '🐉 龍炎衝鋒 / 旋風衝刺：按空白鍵/Shift 橫向高速衝刺跨越遠距離缺口！',
-        blink_burst: '✨ 魔導閃步：按空白鍵/Shift 向上魔法瞬移並回復 10% 生命！'
+        dash_charge: '🐉 龍炎衝鋒 / 旋風衝刺：按空白鍵/Ctrl 橫向高速衝刺跨越遠距離缺口！',
+        blink_burst: '✨ 魔導閃步：按空白鍵/Ctrl 向上魔法瞬移並回復 10% 生命！'
       };
       const hintEl = document.getElementById('parkourJobSkillHint');
       const badgeEl = document.getElementById('pkActiveSkillBadge');
@@ -6180,7 +6316,7 @@
       const overlay = document.getElementById('pkOverlayScreen');
       if (overlay) overlay.classList.remove('hidden');
       document.getElementById('pkOverlayTitle').textContent = '🏃 小朋友下樓梯 · 準備出發！';
-      document.getElementById('pkOverlayDesc').innerHTML = `目前裝備技能：<span class="text-amber-300 font-black">${mechInfo.tag}</span><br>${skillHints[mechInfo.mech] || ''}<br>每下潛 <span class="text-emerald-300 font-black">10 層</span> 獲得 <span class="text-amber-300 font-black">+2 金幣</span>！`;
+      document.getElementById('pkOverlayDesc').innerHTML = `目前裝備技能：<span class="text-amber-300 font-black">${mechInfo.tag}</span><br>${skillHints[mechInfo.mech] || ''}<br>純粹挑戰模式（無任何獎勵）！`;
 
       openModal('parkourModal');
       drawParkourFrame();
@@ -6188,6 +6324,8 @@
 
     window.exitParkourGame = function() {
       pkState.running = false;
+      clState.running = false;
+      if (clState.rafId) { cancelAnimationFrame(clState.rafId); clState.rafId = null; }
       if (pkState.rafId) {
         cancelAnimationFrame(pkState.rafId);
         pkState.rafId = null;
@@ -6237,6 +6375,7 @@
       pkState.chargeVal = 0;
       pkState.isCharging = false;
       pkState.onGround = false;
+      pkState.standingPlatId = null;
       pkState.lastPlatId = -1;
       pkState.platforms = [];
 
@@ -6256,25 +6395,19 @@
 
     function finishParkourRun(reasonText) {
       pkState.running = false;
+      clState.running = false;
+      if (clState.rafId) { cancelAnimationFrame(clState.rafId); clState.rafId = null; }
       if (pkState.rafId) {
         cancelAnimationFrame(pkState.rafId);
         pkState.rafId = null;
       }
       if (pkState.floor > pkState.bestFloor) pkState.bestFloor = pkState.floor;
-      const earnedGold = Math.floor(pkState.floor / 10) * 2;
-      const me = roomData.roles?.[currentRoleId];
-      if (me && earnedGold > 0 && currentRoleId !== 'parent') {
-        me.gold = (me.gold || 0) + earnedGold;
-        saveRoomState(false);
-        sfx.playCoin();
-      } else {
-        sfx.playTone(220, 'sawtooth', 0.25, 0, 0.08);
-      }
-
+      updateArcadeLeaderboardRecord('stairs', pkState.bestFloor, `B${pkState.bestFloor}`, false);
+      sfx.playTone(220, 'sawtooth', 0.25, 0, 0.08);
       const overlay = document.getElementById('pkOverlayScreen');
       if (overlay) overlay.classList.remove('hidden');
       document.getElementById('pkOverlayTitle').textContent = `💥 挑戰結束（抵達 B${pkState.floor} 層）`;
-      document.getElementById('pkOverlayDesc').innerHTML = `${reasonText}<br>最高紀錄：<span class="text-emerald-300 font-black">B${pkState.bestFloor} 層</span> · 本次獲得：<span class="text-amber-300 font-black">+${earnedGold} 🪙 金幣</span>`;
+      document.getElementById('pkOverlayDesc').innerHTML = `${reasonText}<br>最高紀錄：<span class="text-emerald-300 font-black">B${pkState.bestFloor} 層</span> · 純粹玩（無獎勵）`;
     }
 
     function parkourLoop(ts) {
@@ -6310,26 +6443,61 @@
       if (pkState.px > 364) pkState.px = 364;
 
       const prevPy = pkState.py;
-      pkState.vy += 860 * dt;
-      pkState.py += pkState.vy * dt;
-      pkState.onGround = false;
+      let stillStandingOnPlat = null;
+
+      if (pkState.standingPlatId !== null && pkState.vy >= 0) {
+        const curStand = pkState.platforms.find(item => item.id === pkState.standingPlatId && !item.broken);
+        if (curStand && pkState.px >= curStand.x - 10 && pkState.px <= curStand.x + curStand.w + 10) {
+          stillStandingOnPlat = curStand;
+        } else {
+          pkState.standingPlatId = null;
+        }
+      }
+
+      if (stillStandingOnPlat) {
+        pkState.onGround = true;
+        pkState.vy = 0;
+        pkState.airJumpsLeft = mech === 'double_jump' ? 1 : 0;
+        if (stillStandingOnPlat.type === 'conveyor_l') {
+          pkState.px = Math.max(16, pkState.px - 90 * dt);
+        } else if (stillStandingOnPlat.type === 'conveyor_r') {
+          pkState.px = Math.min(364, pkState.px + 90 * dt);
+        }
+        // 若被輸送帶帶出磚塊邊緣則脫離站立
+        if (pkState.px < stillStandingOnPlat.x - 10 || pkState.px > stillStandingOnPlat.x + stillStandingOnPlat.w + 10) {
+          stillStandingOnPlat = null;
+          pkState.standingPlatId = null;
+          pkState.onGround = false;
+        }
+      }
+
+      if (!stillStandingOnPlat) {
+        pkState.vy += 860 * dt;
+        pkState.py += pkState.vy * dt;
+        pkState.onGround = false;
+      }
 
       for (let i = pkState.platforms.length - 1; i >= 0; i--) {
         const p = pkState.platforms[i];
         p.y -= dyScroll;
+        if (stillStandingOnPlat && stillStandingOnPlat.id === p.id) {
+          pkState.py = p.y;
+        }
         if (p.broken) {
           p.breakTimer += dt;
           if (p.breakTimer > 0.25) {
+            if (pkState.standingPlatId === p.id) pkState.standingPlatId = null;
             pkState.platforms.splice(i, 1);
             continue;
           }
         }
         if (p.y < -20) {
+          if (pkState.standingPlatId === p.id) pkState.standingPlatId = null;
           pkState.platforms.splice(i, 1);
           continue;
         }
 
-        if (!p.broken && pkState.vy >= 0 && prevPy <= p.y + 4 && pkState.py >= p.y && pkState.px >= p.x - 10 && pkState.px <= p.x + p.w + 10) {
+        if (!stillStandingOnPlat && !p.broken && pkState.vy >= 0 && prevPy <= p.y + 8 && pkState.py >= p.y - 2 && pkState.px >= p.x - 10 && pkState.px <= p.x + p.w + 10) {
           pkState.py = p.y;
           pkState.vy = 0;
           pkState.onGround = true;
@@ -6338,20 +6506,22 @@
           if (p.type === 'spring') {
             pkState.vy = -440;
             pkState.onGround = false;
+            pkState.standingPlatId = null;
             sfx.playTone(660, 'sine', 0.12, 0, 0.08);
           } else if (p.type === 'fragile') {
             p.broken = true;
+            pkState.standingPlatId = null;
             sfx.playTone(260, 'triangle', 0.08, 0, 0.06);
-          } else if (p.type === 'conveyor_l') {
-            pkState.px = Math.max(16, pkState.px - 95 * dt);
-          } else if (p.type === 'conveyor_r') {
-            pkState.px = Math.min(364, pkState.px + 95 * dt);
           } else if (p.type === 'spikes') {
+            pkState.standingPlatId = p.id;
+            stillStandingOnPlat = p;
             if (pkState.lastPlatId !== p.id) {
               pkState.hp = Math.max(0, pkState.hp - 35);
               sfx.playTone(180, 'sawtooth', 0.14, 0, 0.08);
             }
           } else {
+            pkState.standingPlatId = p.id;
+            stillStandingOnPlat = p;
             if (pkState.lastPlatId !== p.id) {
               pkState.hp = Math.min(100, pkState.hp + 8);
             }
@@ -6464,6 +6634,628 @@
         pCtx.fillRect(pkState.px - 20, pkState.py - 52, 40, 6);
         pCtx.fillStyle = pkState.chargeVal > 0.85 ? '#ef4444' : '#facc15';
         pCtx.fillRect(pkState.px - 19, pkState.py - 51, 38 * pkState.chargeVal, 4);
+      }
+    }
+
+
+    // ==================== 遊玩場：對對碰 ====================
+    let matchCards = [];
+    let matchFlippedIndices = [];
+    let matchLocked = false;
+    let matchMoves = 0;
+    let matchRewardClaimed = false;
+
+    const clState = {
+      running: false,
+      rafId: null,
+      lastTs: 0,
+      px: 190,
+      py: 350,
+      vx: 0,
+      vy: 0,
+      floor: 1,
+      bestFloor: 1,
+      maxHeightClimbed: 0,
+      platforms: [],
+      left: false,
+      right: false,
+      airJumpsLeft: 0,
+      dashTimer: 0,
+      dashCooldown: 0,
+      chargeVal: 0,
+      isCharging: false
+    };
+
+    window.clSetInput = function(dir, isDown) {
+      if (dir === 'left') clState.left = isDown;
+      if (dir === 'right') clState.right = isDown;
+    };
+
+    window.clTriggerSkillInput = function(isDown) {
+      if (!clState.running) return;
+      const mech = getCurrentPlayerMechanic().mech;
+      if (isDown) {
+        if (mech === 'charge_jump') {
+          clState.isCharging = true;
+        } else if (mech === 'double_jump') {
+          clState.vy = -390;
+          clState.airJumpsLeft = Math.max(0, clState.airJumpsLeft - 1);
+          sfx.playTone(620, 'sine', 0.1, 0, 0.08);
+        } else if (mech === 'dash_charge' || mech === 'blink_burst') {
+          if (clState.dashCooldown <= 0) {
+            const dirSign = clState.left ? -1 : (clState.right ? 1 : 0);
+            clState.vx = dirSign * 420;
+            clState.vy = -370;
+            clState.dashTimer = 0.16;
+            clState.dashCooldown = 0.65;
+            sfx.playInteract();
+          }
+        } else {
+          // 疾行跑步：靈活跳躍
+          clState.vy = -370;
+          sfx.playTone(540, 'sine', 0.09, 0, 0.07);
+        }
+      } else {
+        if (mech === 'charge_jump' && clState.isCharging) {
+          const boost = 360 + clState.chargeVal * 210;
+          clState.isCharging = false;
+          clState.chargeVal = 0;
+          clState.vy = -boost;
+          sfx.playTone(450, 'sine', 0.14, 0, 0.09);
+        }
+      }
+    };
+
+    function spawnClimbPlatform(yPos, forceNormal = false) {
+      const types = ['normal', 'normal', 'normal', 'spring', 'fragile'];
+      const type = forceNormal ? 'normal' : types[Math.floor(Math.random() * types.length)];
+      const w = 84;
+      const x = 14 + Math.random() * (380 - 28 - w);
+      return {
+        id: Math.random(),
+        x,
+        y: yPos,
+        w,
+        h: 12,
+        type,
+        broken: false
+      };
+    }
+
+    window.startClimbGame = function() {
+      sfx.playInteract();
+      const overlay = document.getElementById('clOverlayScreen');
+      if (overlay) overlay.classList.add('hidden');
+
+      clState.running = true;
+      clState.px = 190;
+      clState.py = 345;
+      clState.vx = 0;
+      clState.vy = -360;
+      clState.floor = 1;
+      clState.maxHeightClimbed = 0;
+      clState.airJumpsLeft = 1;
+      clState.dashTimer = 0;
+      clState.dashCooldown = 0;
+      clState.chargeVal = 0;
+      clState.isCharging = false;
+      clState.platforms = [
+        { id: 1, x: 145, y: 375, w: 92, h: 12, type: 'normal', broken: false }
+      ];
+      for (let i = 1; i < 8; i++) {
+        clState.platforms.push(spawnClimbPlatform(375 - i * 54, i < 2));
+      }
+
+      clState.lastTs = performance.now();
+      if (clState.rafId) cancelAnimationFrame(clState.rafId);
+      clState.rafId = requestAnimationFrame(climbLoop);
+    };
+
+    function finishClimbRun() {
+      clState.running = false;
+      if (clState.rafId) {
+        cancelAnimationFrame(clState.rafId);
+        clState.rafId = null;
+      }
+      if (clState.floor > clState.bestFloor) clState.bestFloor = clState.floor;
+      updateArcadeLeaderboardRecord('climb', clState.bestFloor, `${clState.bestFloor}F`, false);
+      sfx.playTone(220, 'sawtooth', 0.25, 0, 0.08);
+
+      const overlay = document.getElementById('clOverlayScreen');
+      if (overlay) overlay.classList.remove('hidden');
+      document.getElementById('clOverlayTitle').textContent = `🪜 挑戰結束（爬到 ${clState.floor}F）`;
+      document.getElementById('clOverlayDesc').innerHTML = `最高紀錄：<span class="text-emerald-300 font-black">${clState.bestFloor}F</span> · 純粹玩（無獎勵）`;
+    }
+
+    function climbLoop(ts) {
+      if (!clState.running) return;
+      const dt = Math.min(0.05, (ts - clState.lastTs) / 1000);
+      clState.lastTs = ts;
+
+      const mech = getCurrentPlayerMechanic().mech;
+      if (clState.dashCooldown > 0) clState.dashCooldown = Math.max(0, clState.dashCooldown - dt);
+      if (clState.isCharging) clState.chargeVal = Math.min(1, clState.chargeVal + dt * 1.4);
+
+      const moveSpd = mech === 'sprint_run' ? 285 : 215;
+      if (clState.dashTimer > 0) {
+        clState.dashTimer -= dt;
+      } else {
+        let dirX = 0;
+        if (clState.left || keysDown['ArrowLeft'] || keysDown['a'] || keysDown['A']) dirX -= 1;
+        if (clState.right || keysDown['ArrowRight'] || keysDown['d'] || keysDown['D']) dirX += 1;
+        clState.vx = dirX * moveSpd;
+      }
+
+      clState.px += clState.vx * dt;
+      if (clState.px < 16) clState.px = 16;
+      if (clState.px > 364) clState.px = 364;
+
+      const prevPy = clState.py;
+      clState.vy += 820 * dt;
+      clState.py += clState.vy * dt;
+
+      // 當角色往上爬超過中線（y < 185）時，畫面與樓梯往下捲動，樓層上升
+      if (clState.py < 185) {
+        const lift = 185 - clState.py;
+        clState.py = 185;
+        clState.maxHeightClimbed += lift;
+        clState.floor = Math.max(1, 1 + Math.floor(clState.maxHeightClimbed / 54));
+        clState.platforms.forEach(p => { p.y += lift; });
+      }
+
+      for (let i = clState.platforms.length - 1; i >= 0; i--) {
+        const p = clState.platforms[i];
+        if (p.y > 440) {
+          clState.platforms.splice(i, 1);
+          continue;
+        }
+        // 往下落時踩到階梯
+        if (!p.broken && clState.vy >= 0 && prevPy <= p.y + 4 && clState.py >= p.y && clState.px >= p.x - 10 && clState.px <= p.x + p.w + 10) {
+          clState.py = p.y;
+          if (p.type === 'spring') {
+            clState.vy = -520;
+            sfx.playTone(680, 'sine', 0.12, 0, 0.08);
+          } else {
+            clState.vy = -360;
+            sfx.playTone(480, 'sine', 0.08, 0, 0.06);
+          }
+          if (p.type === 'fragile') {
+            p.broken = true;
+          }
+          clState.airJumpsLeft = mech === 'double_jump' ? 1 : 0;
+        }
+      }
+
+      while (clState.platforms.length < 8) {
+        const minY = clState.platforms.reduce((m, p) => Math.min(m, p.y), 350);
+        clState.platforms.push(spawnClimbPlatform(minY - 54, false));
+      }
+
+      document.getElementById('clFloorText').textContent = `${clState.floor}F`;
+      document.getElementById('clBestText').textContent = `${Math.max(clState.bestFloor, clState.floor)}F`;
+
+      drawClimbFrame();
+
+      if (clState.py > 435) {
+        return finishClimbRun();
+      }
+
+      clState.rafId = requestAnimationFrame(climbLoop);
+    }
+
+    function drawClimbFrame() {
+      const c = document.getElementById('climbCanvas');
+      if (!c) return;
+      const pCtx = c.getContext('2d');
+      pCtx.clearRect(0, 0, c.width, c.height);
+
+      pCtx.fillStyle = '#091629';
+      pCtx.fillRect(0, 0, c.width, c.height);
+
+      clState.platforms.forEach(p => {
+        if (p.broken) return;
+        if (p.type === 'normal') {
+          pCtx.fillStyle = '#22c55e';
+          pCtx.fillRect(p.x, p.y, p.w, p.h);
+          pCtx.fillStyle = '#86efac';
+          pCtx.fillRect(p.x, p.y, p.w, 4);
+        } else if (p.type === 'spring') {
+          pCtx.fillStyle = '#38bdf8';
+          pCtx.fillRect(p.x, p.y, p.w, p.h);
+          pCtx.fillStyle = '#facc15';
+          pCtx.fillRect(p.x + 12, p.y - 4, p.w - 24, 4);
+        } else if (p.type === 'fragile') {
+          pCtx.fillStyle = '#fb923c';
+          pCtx.fillRect(p.x, p.y, p.w, p.h);
+        }
+      });
+
+      const me = roomData.roles?.[currentRoleId] || {};
+      const faceDir = clState.left ? 'left' : (clState.right ? 'right' : 'down');
+      drawPaperDollCharacter(pCtx, clState.px, clState.py - 10, 0.78, 'preview', me, clState.running ? performance.now() * 0.015 : 0, false, faceDir, 0);
+
+      if (clState.isCharging) {
+        pCtx.fillStyle = 'rgba(15,23,42,0.9)';
+        pCtx.fillRect(clState.px - 20, clState.py - 52, 40, 6);
+        pCtx.fillStyle = clState.chargeVal > 0.85 ? '#ef4444' : '#facc15';
+        pCtx.fillRect(clState.px - 19, clState.py - 51, 38 * clState.chargeVal, 4);
+      }
+    }
+
+    window.switchArcadeTab = function(tabName) {
+      sfx.playNav();
+      renderLeaderboardHoverRows();
+      const stairsPanel = document.getElementById('arcadeStairsPanel');
+      const climbPanel = document.getElementById('arcadeClimbPanel');
+      const matchPanel = document.getElementById('arcadeMatchPanel');
+      const icecreamPanel = document.getElementById('arcadeIcecreamPanel');
+      const tabStairs = document.getElementById('tabGameStairs');
+      const tabClimb = document.getElementById('tabGameClimb');
+      const tabMatch = document.getElementById('tabGameMatch');
+      const tabIcecream = document.getElementById('tabGameIcecream');
+
+      pkState.running = false;
+      clState.running = false;
+      icState.running = false;
+      if (icState.rafId) { cancelAnimationFrame(icState.rafId); icState.rafId = null; }
+      if (clState.rafId) { cancelAnimationFrame(clState.rafId); clState.rafId = null; }
+      if (pkState.rafId) { cancelAnimationFrame(pkState.rafId); pkState.rafId = null; }
+      if (icState.rafId) { cancelAnimationFrame(icState.rafId); icState.rafId = null; }
+
+      const inactiveCls = 'rpg-btn px-2.5 py-1.5 rounded-xl font-black text-xs bg-slate-800 text-slate-200 border border-slate-600 cursor-pointer';
+      const activeCls = 'rpg-btn px-2.5 py-1.5 rounded-xl font-black text-xs bg-amber-400 text-slate-950 cursor-pointer';
+
+      if (stairsPanel) stairsPanel.classList.toggle('hidden', tabName !== 'stairs');
+      if (climbPanel) {
+        climbPanel.classList.toggle('hidden', tabName !== 'climb');
+        climbPanel.classList.toggle('flex', tabName === 'climb');
+      }
+      if (matchPanel) {
+        matchPanel.classList.toggle('hidden', tabName !== 'match');
+        matchPanel.classList.toggle('flex', tabName === 'match');
+      }
+      if (icecreamPanel) {
+        icecreamPanel.classList.toggle('hidden', tabName !== 'icecream');
+        icecreamPanel.classList.toggle('flex', tabName === 'icecream');
+      }
+
+      if (tabStairs) tabStairs.className = tabName === 'stairs' ? activeCls : inactiveCls;
+      if (tabClimb) tabClimb.className = tabName === 'climb' ? activeCls : inactiveCls;
+      if (tabMatch) tabMatch.className = tabName === 'match' ? activeCls : inactiveCls;
+      if (tabIcecream) tabIcecream.className = tabName === 'icecream' ? activeCls : inactiveCls;
+
+      if (tabName === 'match') {
+        if (matchCards.length === 0) initMatchGame();
+      } else if (tabName === 'climb') {
+        const mechInfo = getCurrentPlayerMechanic();
+        const clBadge = document.getElementById('clActiveSkillBadge');
+        if (clBadge) clBadge.textContent = mechInfo.tag;
+        drawClimbFrame();
+      } else if (tabName === 'icecream') {
+        drawIcecreamFrame();
+      } else {
+        drawParkourFrame();
+      }
+    };
+
+    window.initMatchGame = function() {
+      sfx.playInteract();
+      const icons = ['🗡️', '🛡️', '👑', '🔮', '🐉', '⭐'];
+      const deck = [...icons, ...icons].map((icon, idx) => ({
+        uid: idx,
+        icon,
+        flipped: false,
+        matched: false
+      }));
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      matchCards = deck;
+      matchFlippedIndices = [];
+      matchLocked = false;
+      matchMoves = 0;
+      matchRewardClaimed = false;
+      const winEl = document.getElementById('matchWinBanner');
+      if (winEl) winEl.classList.add('hidden');
+      renderMatchBoard();
+    };
+
+    function renderMatchBoard() {
+      const grid = document.getElementById('matchCardsGrid');
+      const matchedEl = document.getElementById('matchMatchedCount');
+      const movesEl = document.getElementById('matchMovesCount');
+      if (!grid) return;
+
+      const matchedPairs = matchCards.filter(c => c.matched).length / 2;
+      if (matchedEl) matchedEl.textContent = String(matchedPairs);
+      if (movesEl) movesEl.textContent = String(matchMoves);
+
+      grid.innerHTML = matchCards.map((card, idx) => {
+        const revealed = card.flipped || card.matched;
+        return `
+          <button type="button" onclick="flipMatchCard(${idx})" class="h-16 sm:h-20 rounded-2xl border-2 font-black text-2xl sm:text-3xl flex items-center justify-center cursor-pointer transition ${
+            card.matched
+              ? 'bg-emerald-900/80 border-emerald-400 text-white'
+              : revealed
+                ? 'bg-indigo-900 border-amber-300 text-white'
+                : 'bg-slate-800 hover:bg-slate-700 border-sky-400/60 text-sky-300'
+          }">
+            ${revealed ? card.icon : '❓'}
+          </button>
+        `;
+      }).join('');
+    }
+
+    window.flipMatchCard = async function(idx) {
+      if (matchLocked) return;
+      const card = matchCards[idx];
+      if (!card || card.flipped || card.matched) return;
+
+      sfx.playNav();
+      card.flipped = true;
+      matchFlippedIndices.push(idx);
+      renderMatchBoard();
+
+      if (matchFlippedIndices.length === 2) {
+        matchMoves += 1;
+        if (document.getElementById('matchMovesCount')) {
+          document.getElementById('matchMovesCount').textContent = String(matchMoves);
+        }
+        const [i1, i2] = matchFlippedIndices;
+        const c1 = matchCards[i1];
+        const c2 = matchCards[i2];
+        matchFlippedIndices = [];
+
+        if (c1.icon === c2.icon) {
+          c1.matched = true;
+          c2.matched = true;
+          sfx.playInteract();
+          renderMatchBoard();
+
+          if (matchCards.every(c => c.matched) && !matchRewardClaimed) {
+            matchRewardClaimed = true;
+            updateArcadeLeaderboardRecord('match', matchMoves, `${matchMoves} 步`, true);
+            sfx.playLevelUp();
+            const winEl = document.getElementById('matchWinBanner');
+            if (winEl) winEl.classList.remove('hidden');
+          }
+        } else {
+          matchLocked = true;
+          setTimeout(() => {
+            c1.flipped = false;
+            c2.flipped = false;
+            matchLocked = false;
+            renderMatchBoard();
+          }, 550);
+        }
+      }
+    };
+
+
+    // ==================== 遊玩場：排行榜 & 疊冰淇淋 ====================
+    const arcadeRecords = {
+      stairs: { name: '尚未紀錄', score: 0, label: 'B0' },
+      climb: { name: '尚未紀錄', score: 0, label: '0F' },
+      match: { name: '尚未紀錄', score: 999, label: '尚未完成' },
+      icecream: { name: '尚未紀錄', score: 0, label: '0 球' }
+    };
+
+    function getCurrentPlayerDisplayName() {
+      const me = roomData.roles?.[currentRoleId];
+      return (me?.customName || '冒險者').trim() || '冒險者';
+    }
+
+    function updateArcadeLeaderboardRecord(gameKey, scoreVal, labelText, lowerIsBetter = false) {
+      const rec = arcadeRecords[gameKey];
+      if (!rec) return;
+      const pName = getCurrentPlayerDisplayName();
+      if (lowerIsBetter) {
+        if (scoreVal > 0 && scoreVal < rec.score) {
+          rec.name = pName;
+          rec.score = scoreVal;
+          rec.label = labelText;
+        }
+      } else {
+        if (scoreVal > rec.score) {
+          rec.name = pName;
+          rec.score = scoreVal;
+          rec.label = labelText;
+        }
+      }
+      renderLeaderboardHoverRows();
+    }
+
+    function renderLeaderboardHoverRows() {
+      const box = document.getElementById('leaderboardHoverRows');
+      if (!box) return;
+      box.innerHTML = `
+        <div>🏃 下樓梯第一名：<span class="text-amber-300">${arcadeRecords.stairs.name}</span>（${arcadeRecords.stairs.label}）</div>
+        <div>🪜 上樓梯第一名：<span class="text-emerald-300">${arcadeRecords.climb.name}</span>（${arcadeRecords.climb.label}）</div>
+        <div>🃏 對對碰第一名：<span class="text-sky-300">${arcadeRecords.match.name}</span>（${arcadeRecords.match.label}）</div>
+        <div>🍨 疊冰淇淋第一名：<span class="text-pink-300">${arcadeRecords.icecream.name}</span>（${arcadeRecords.icecream.label}）</div>
+      `;
+    }
+
+    const icState = {
+      running: false,
+      rafId: null,
+      lastTs: 0,
+      swingX: 190,
+      swingDir: 1,
+      swingSpeed: 175,
+      swingColor: '#fda4af',
+      fallingBall: null,
+      stackedBalls: [],
+      bestCount: 0
+    };
+
+    const IC_COLORS = ['#fda4af', '#fde047', '#93c5fd', '#86efac', '#f9a8d4', '#c4b5fd', '#fdba74'];
+
+    window.startIcecreamGame = function() {
+      sfx.playInteract();
+      const overlay = document.getElementById('icOverlayScreen');
+      if (overlay) overlay.classList.add('hidden');
+
+      icState.running = true;
+      icState.swingX = 190;
+      icState.swingDir = 1;
+      icState.swingSpeed = 175;
+      icState.swingColor = IC_COLORS[0];
+      icState.fallingBall = null;
+      icState.stackedBalls = [];
+      icState.lastTs = performance.now();
+
+      document.getElementById('icStackCountText').textContent = '0';
+      if (icState.rafId) cancelAnimationFrame(icState.rafId);
+      icState.rafId = requestAnimationFrame(icecreamLoop);
+    };
+
+    window.dropIcecreamBall = function() {
+      if (!icState.running || icState.fallingBall) return;
+      sfx.playTone(580, 'sine', 0.08, 0, 0.07);
+      icState.fallingBall = {
+        x: icState.swingX,
+        y: 66,
+        vy: 380,
+        r: 20,
+        color: icState.swingColor
+      };
+    };
+
+    function finishIcecreamRun(reasonText) {
+      icState.running = false;
+      if (icState.rafId) { cancelAnimationFrame(icState.rafId); icState.rafId = null; }
+      if (icState.rafId) {
+        cancelAnimationFrame(icState.rafId);
+        icState.rafId = null;
+      }
+      const count = icState.stackedBalls.length;
+      if (count > icState.bestCount) icState.bestCount = count;
+      updateArcadeLeaderboardRecord('icecream', count, `${count} 球`, false);
+      sfx.playTone(220, 'sawtooth', 0.22, 0, 0.08);
+
+      const overlay = document.getElementById('icOverlayScreen');
+      if (overlay) overlay.classList.remove('hidden');
+      document.getElementById('icOverlayTitle').textContent = `🍨 疊了 ${count} 球！`;
+      document.getElementById('icOverlayDesc').innerHTML = `${reasonText}<br>最高紀錄：<span class="text-pink-300 font-black">${icState.bestCount} 球</span> · 純粹玩（無獎勵）`;
+    }
+
+    function getIcecreamTargetTop() {
+      const coneTopY = 365;
+      const visibleBaseCount = Math.min(icState.stackedBalls.length, 7);
+      return coneTopY - visibleBaseCount * 24;
+    }
+
+    function getIcecreamTargetCenterX() {
+      if (icState.stackedBalls.length === 0) return 190;
+      return icState.stackedBalls[icState.stackedBalls.length - 1].x;
+    }
+
+    function icecreamLoop(ts) {
+      if (!icState.running) return;
+      const dt = Math.min(0.05, (ts - icState.lastTs) / 1000);
+      icState.lastTs = ts;
+
+      const curCount = icState.stackedBalls.length;
+      icState.swingSpeed = Math.min(340, 175 + curCount * 11);
+
+      if (!icState.fallingBall) {
+        icState.swingX += icState.swingDir * icState.swingSpeed * dt;
+        if (icState.swingX < 48) {
+          icState.swingX = 48;
+          icState.swingDir = 1;
+        } else if (icState.swingX > 332) {
+          icState.swingX = 332;
+          icState.swingDir = -1;
+        }
+      } else {
+        const fb = icState.fallingBall;
+        fb.vy += 900 * dt;
+        fb.y += fb.vy * dt;
+
+        const targetY = getIcecreamTargetTop();
+        const targetX = getIcecreamTargetCenterX();
+
+        if (fb.y >= targetY) {
+          const offsetX = Math.abs(fb.x - targetX);
+          if (offsetX <= 26) {
+            icState.stackedBalls.push({
+              x: fb.x,
+              color: fb.color
+            });
+            const nextCount = icState.stackedBalls.length;
+            if (nextCount > icState.bestCount) icState.bestCount = nextCount;
+            updateArcadeLeaderboardRecord('icecream', nextCount, `${nextCount} 球`, false);
+            document.getElementById('icStackCountText').textContent = String(nextCount);
+            document.getElementById('icBestText').textContent = String(icState.bestCount);
+            icState.fallingBall = null;
+            icState.swingColor = IC_COLORS[nextCount % IC_COLORS.length];
+            sfx.playTone(520 + Math.min(400, nextCount * 25), 'triangle', 0.1, 0, 0.08);
+          } else {
+            return finishIcecreamRun('偏太多啦！冰淇淋掉到地上囉！');
+          }
+        }
+      }
+
+      drawIcecreamFrame();
+      icState.rafId = requestAnimationFrame(icecreamLoop);
+    }
+
+    function drawIcecreamFrame() {
+      const c = document.getElementById('icecreamCanvas');
+      if (!c) return;
+      const pCtx = c.getContext('2d');
+      pCtx.clearRect(0, 0, c.width, c.height);
+
+      pCtx.fillStyle = '#1b1128';
+      pCtx.fillRect(0, 0, c.width, c.height);
+
+      // 甜筒底座（固定在下方）
+      const coneY = 365;
+      pCtx.fillStyle = '#d97706';
+      pCtx.beginPath();
+      pCtx.moveTo(164, coneY);
+      pCtx.lineTo(216, coneY);
+      pCtx.lineTo(190, 412);
+      pCtx.closePath();
+      pCtx.fill();
+      pCtx.strokeStyle = '#78350f';
+      pCtx.lineWidth = 2;
+      pCtx.stroke();
+
+      // 已疊上的冰淇淋球（最多顯示最近 7 球以保持畫面清晰）
+      const visibleBalls = icState.stackedBalls.slice(-7);
+      visibleBalls.forEach((b, idx) => {
+        const by = coneY - (idx + 1) * 24 + 6;
+        pCtx.fillStyle = b.color;
+        pCtx.strokeStyle = '#0f172a';
+        pCtx.lineWidth = 2;
+        pCtx.beginPath();
+        pCtx.arc(b.x, by, 20, 0, Math.PI * 2);
+        pCtx.fill();
+        pCtx.stroke();
+      });
+
+      // 掉落中的冰淇淋球
+      if (icState.fallingBall) {
+        const fb = icState.fallingBall;
+        pCtx.fillStyle = fb.color;
+        pCtx.strokeStyle = '#ffffff';
+        pCtx.lineWidth = 2;
+        pCtx.beginPath();
+        pCtx.arc(fb.x, fb.y, fb.r, 0, Math.PI * 2);
+        pCtx.fill();
+        pCtx.stroke();
+      } else {
+        // 上方左右晃動的冰淇淋球
+        pCtx.fillStyle = icState.swingColor;
+        pCtx.strokeStyle = '#fef08a';
+        pCtx.lineWidth = 2.5;
+        pCtx.beginPath();
+        pCtx.arc(icState.swingX, 56, 20, 0, Math.PI * 2);
+        pCtx.fill();
+        pCtx.stroke();
       }
     }
 
