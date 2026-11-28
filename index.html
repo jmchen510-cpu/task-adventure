@@ -1797,7 +1797,14 @@
       dir: 'down',
       walkAnim: 0,
       jumpZ: 0,
-      jumpVz: 0
+      jumpVz: 0,
+      jumpsUsed: 0,
+      isChargingJump: false,
+      chargeRatio: 0,
+      dashTimer: 0,
+      dashCooldown: 0,
+      dashVx: 0,
+      dashVy: 0
     };
 
     const keysDown = {};
@@ -1847,11 +1854,60 @@
       floatingTexts.push({ x, y, text, color, life: 1.3 });
     }
 
-    function triggerPlayerJump() {
-      if (player.jumpZ > 0.5) return;
-      player.jumpVz = 290;
-      sfx.playTone(520, 'sine', 0.11, 0, 0.08);
-      spawnBurstParticles(player.x, player.y + 10, '#e2e8f0', 8);
+    function getJobActionMechanic(jobId) {
+      const map = {
+        'M-01': { mech: 'sprint_run', tag: '⚡ 疾行跑步', desc: '移動速度大幅提升，奔跑時留下速度殘影' },
+        'M-02': { mech: 'double_jump', tag: '🦘 二段跳躍', desc: '在空中可再跳一次，靈活跨越障礙' },
+        'M-03': { mech: 'blink_burst', tag: '✨ 魔導閃步', desc: '按 Shift 觸發魔法衝刺，跳躍釋放星光波紋' },
+        'M-04': { mech: 'dash_charge', tag: '🐉 龍炎衝鋒', desc: '按 Shift 向前高速衝鋒並噴出龍焰粒子' },
+        'M-05': { mech: 'charge_jump', tag: '💥 蓄力大跳', desc: '按住空白鍵集氣條滿後放開，施展超高度大跳' },
+        'F-01': { mech: 'sprint_run', tag: '⚡ 疾行跑步', desc: '移動速度大幅提升，奔跑時留下速度殘影' },
+        'F-02': { mech: 'double_jump', tag: '🦘 二段跳躍', desc: '在空中可再跳一次，靈活跨越障礙' },
+        'F-03': { mech: 'blink_burst', tag: '✨ 魔導閃步', desc: '按 Shift 觸發魔法衝刺，跳躍釋放星光波紋' },
+        'F-04': { mech: 'dash_charge', tag: '🩰 旋風衝刺', desc: '按 Shift 向前高速衝刺並散落星光花瓣' },
+        'F-05': { mech: 'charge_jump', tag: '💥 蓄力大跳', desc: '按住空白鍵集氣條滿後放開，施展超高度大跳' }
+      };
+      return map[jobId] || { mech: 'sprint_run', tag: '⚡ 疾行跑步', desc: '敏捷移動' };
+    }
+
+    function getCurrentPlayerMechanic() {
+      if (!isLoggedIn) return { mech: 'sprint_run', tag: '⚡ 疾行跑步', desc: '' };
+      const me = roomData.roles?.[currentRoleId];
+      return getJobActionMechanic(me?.currentJobId || 'M-01');
+    }
+
+    function triggerJobDash() {
+      if (!isLoggedIn || isAnyModalOpen()) return;
+      if (player.dashCooldown > 0 || player.dashTimer > 0) return;
+      const dirVec = {
+        up: [0, -1],
+        down: [0, 1],
+        left: [-1, 0],
+        right: [1, 0]
+      }[player.dir] || [0, 1];
+      player.dashVx = dirVec[0] * 560;
+      player.dashVy = dirVec[1] * 560;
+      player.dashTimer = 0.18;
+      player.dashCooldown = 0.65;
+      sfx.playInteract();
+      spawnBurstParticles(player.x, player.y, '#38bdf8', 16);
+      spawnFloatingText(player.x, player.y - 26, '💨 衝鋒！', '#7dd3fc');
+    }
+
+    function triggerPlayerJump(powerMult = 1.0) {
+      const mechInfo = getCurrentPlayerMechanic();
+      const maxJumps = mechInfo.mech === 'double_jump' ? 2 : 1;
+      if (player.jumpZ > 0.5 && player.jumpsUsed >= maxJumps) return;
+      const isSecondJump = player.jumpZ > 0.5 && player.jumpsUsed < maxJumps;
+      player.jumpsUsed = isSecondJump ? (player.jumpsUsed + 1) : 1;
+      player.jumpVz = (isSecondJump ? 275 : 290) * powerMult;
+      sfx.playTone(isSecondJump ? 680 : (powerMult > 1.2 ? 380 : 520), 'sine', 0.12, 0, 0.08);
+      spawnBurstParticles(player.x, player.y + 10, isSecondJump ? '#86efac' : (powerMult > 1.2 ? '#facc15' : '#e2e8f0'), isSecondJump ? 14 : (powerMult > 1.2 ? 22 : 8));
+      if (isSecondJump) {
+        spawnFloatingText(player.x, player.y - 24, '🦘 二段跳！', '#86efac');
+      } else if (powerMult > 1.25) {
+        spawnFloatingText(player.x, player.y - 32, '💥 超級大跳！', '#fde047');
+      }
     }
 
     window.teleportToZone = function(zoneId) {
@@ -2051,23 +2107,66 @@
 
       keysDown[e.key] = true;
 
+      if (e.key === 'Shift' && !isTyping) {
+        e.preventDefault();
+        triggerJobDash();
+      }
+
       if (e.code === 'Space' && !isTyping) {
         e.preventDefault();
         if (nearbyTarget) {
           if (nearbyTarget.type === 'zone') triggerZoneInteraction(nearbyTarget.zone);
           else if (nearbyTarget.type === 'explore') collectExploreSpot(nearbyTarget.spot);
         } else {
-          triggerPlayerJump();
+          const mechInfo = getCurrentPlayerMechanic();
+          if (mechInfo.mech === 'charge_jump' && player.jumpZ <= 0.5) {
+            player.isChargingJump = true;
+            player.chargeRatio = Math.max(player.chargeRatio, 0.15);
+          } else {
+            triggerPlayerJump(1.0);
+          }
         }
       }
     });
 
     window.addEventListener('keyup', (e) => {
       keysDown[e.key] = false;
+      if (e.code === 'Space' && player.isChargingJump) {
+        const mult = 1.0 + player.chargeRatio * 0.75;
+        player.isChargingJump = false;
+        player.chargeRatio = 0;
+        triggerPlayerJump(mult);
+      }
     });
 
     function updateSimulation(dt) {
       if (!isLoggedIn) return;
+
+      const mechInfo = getCurrentPlayerMechanic();
+      if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
+      if (player.dashTimer > 0) {
+        player.dashTimer = Math.max(0, player.dashTimer - dt);
+        const dnx = player.x + player.dashVx * dt;
+        const dny = player.y + player.dashVy * dt;
+        if (!collidesWithObstacles(dnx, player.y)) player.x = dnx;
+        if (!collidesWithObstacles(player.x, dny)) player.y = dny;
+        if (Math.random() < 0.65) {
+          particles.push({
+            x: player.x,
+            y: player.y - 6,
+            vx: (Math.random() - 0.5) * 40,
+            vy: (Math.random() - 0.5) * 40,
+            color: mechInfo.mech === 'dash_charge' ? '#fb923c' : '#c084fc',
+            size: 5,
+            life: 0.25,
+            maxLife: 0.25
+          });
+        }
+      }
+
+      if (player.isChargingJump) {
+        player.chargeRatio = Math.min(1, player.chargeRatio + dt * 1.15);
+      }
 
       if (player.jumpZ > 0 || player.jumpVz !== 0) {
         player.jumpZ += player.jumpVz * dt;
@@ -2075,6 +2174,7 @@
         if (player.jumpZ <= 0) {
           player.jumpZ = 0;
           player.jumpVz = 0;
+          player.jumpsUsed = 0;
         }
       }
 
@@ -2091,6 +2191,8 @@
         }
       }
 
+      const activeSpeed = mechInfo.mech === 'sprint_run' ? player.speed * 1.42 : (mechInfo.mech === 'blink_burst' ? player.speed * 1.2 : player.speed);
+
       if (dx !== 0 || dy !== 0) {
         const len = Math.hypot(dx, dy);
         dx /= len;
@@ -2098,11 +2200,23 @@
         if (Math.abs(dx) > Math.abs(dy)) player.dir = dx < 0 ? 'left' : 'right';
         else player.dir = dy < 0 ? 'up' : 'down';
 
-        const nx = player.x + dx * player.speed * dt;
-        const ny = player.y + dy * player.speed * dt;
+        const nx = player.x + dx * activeSpeed * dt;
+        const ny = player.y + dy * activeSpeed * dt;
         if (!collidesWithObstacles(nx, player.y)) player.x = nx;
         if (!collidesWithObstacles(player.x, ny)) player.y = ny;
-        player.walkAnim += dt * 13;
+        player.walkAnim += dt * (mechInfo.mech === 'sprint_run' ? 18 : 13);
+        if (mechInfo.mech === 'sprint_run' && Math.random() < 0.25) {
+          particles.push({
+            x: player.x,
+            y: player.y + 8,
+            vx: 0,
+            vy: -15,
+            color: '#fef08a',
+            size: 3.5,
+            life: 0.22,
+            maxLife: 0.22
+          });
+        }
       } else {
         player.walkAnim = 0;
       }
@@ -2227,6 +2341,18 @@
       });
 
       drawParticlesAndTexts();
+      if (player.isChargingJump) {
+        const barW = 46;
+        const barH = 7;
+        const bx = player.x - barW / 2;
+        const by = player.y - 78 - player.jumpZ;
+        ctx.save();
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+        ctx.fillStyle = player.chargeRatio >= 0.95 ? '#ef4444' : '#facc15';
+        ctx.fillRect(bx, by, barW * player.chargeRatio, barH);
+        ctx.restore();
+      }
       ctx.restore();
 
       if (timeState.skyTint !== 'rgba(0,0,0,0)') {
@@ -3377,8 +3503,8 @@
 
       const buddy = roleData?.equippedGacha ? GACHA_CAPSULES_100.find(g => g.id === roleData.equippedGacha) : null;
       if (buddy) {
-        const bx = 38;
-        const by = -14 - Math.sin(Date.now() * 0.006) * 2.5;
+        const bx = 26;
+        const by = -43 - bounce - Math.sin(Date.now() * 0.006) * 2.5;
         targetCtx.fillStyle = buddy.bg;
         targetCtx.strokeStyle = '#ffffff';
         targetCtx.lineWidth = 1.8;
@@ -4787,7 +4913,7 @@
           <div class="bg-slate-950 border-2 border-amber-400 rounded-2xl p-3 text-center space-y-2">
             <div class="text-xs font-black text-amber-300">🧍 紙娃娃裝備位置預覽</div>
             <canvas id="gachaZoomPaperDollCanvas" width="150" height="165" class="mx-auto rounded-xl bg-emerald-950/75 border border-amber-400/40"></canvas>
-            <div class="text-[11px] font-bold text-emerald-300">👉 裝備後會懸浮在角色右側身邊跟隨移動！</div>
+            <div class="text-[11px] font-bold text-emerald-300">👉 裝備後會懸浮在人物右上角跟隨移動！</div>
           </div>
         </div>
 
@@ -4821,11 +4947,11 @@
           ...me,
           equippedGacha: g.id
         }, 0, false);
-        // 標註箭頭指向右側扭蛋夥伴位置
+        // 標註箭頭指向人物右上角扭蛋夥伴位置
         pCtx.fillStyle = '#fde047';
         pCtx.font = '900 10px "Noto Sans TC", sans-serif';
         pCtx.textAlign = 'center';
-        pCtx.fillText('▲ 扭蛋夥伴位置', 114, 145);
+        pCtx.fillText('▲ 人物右上角夥伴', 108, 152);
       }
     };
 
@@ -4998,7 +5124,7 @@
             <div class="text-xs font-black text-pink-300">👗 目前紙娃娃全身造型</div>
             <canvas id="wardrobeBigPreview" width="165" height="175" class="mx-auto rounded-2xl bg-emerald-950/70"></canvas>
             <div class="bg-slate-800/90 border border-fuchsia-400/50 rounded-xl p-2 text-left space-y-1">
-              <div class="text-[11px] font-black text-fuchsia-300">🔮 身邊扭蛋夥伴位置（右側跟隨）</div>
+              <div class="text-[11px] font-black text-fuchsia-300">🔮 右上角扭蛋夥伴位置</div>
               ${
                 eqGacha
                   ? `<div class="flex items-center justify-between gap-1.5">
@@ -5035,7 +5161,7 @@
             </div>
 
             <div>
-              <div class="text-xs font-black text-fuchsia-700 mb-1.5">🔮 已擁有動漫扭蛋（裝備後顯示在紙娃娃右側身邊）</div>
+              <div class="text-xs font-black text-fuchsia-700 mb-1.5">🔮 已擁有動漫扭蛋（裝備後顯示在紙娃娃右上角）</div>
               ${
                 ownedGachas.length === 0
                   ? `<div class="text-xs text-slate-400 font-bold bg-slate-50 border border-slate-200 rounded-xl p-3">尚未獲得動漫扭蛋，可至【動漫扭蛋館】抽取！</div>`
@@ -5081,42 +5207,160 @@
       openModal('jobModal');
     };
 
+    let shrineSelectedJobId = null;
+    let shrineDemoAnimTimer = null;
+
+    window.selectShrinePreviewJob = function(jobId) {
+      sfx.playNav();
+      shrineSelectedJobId = jobId;
+      renderJobModal();
+      runShrineSkillDemo(jobId);
+    };
+
+    window.runShrineSkillDemo = function(jobId) {
+      const targetId = jobId || shrineSelectedJobId || roomData.roles?.[currentRoleId]?.currentJobId || 'M-01';
+      const mechInfo = getJobActionMechanic(targetId);
+      const c = document.getElementById('shrinePreviewCanvas');
+      if (!c) return;
+      if (shrineDemoAnimTimer) {
+        clearInterval(shrineDemoAnimTimer);
+        shrineDemoAnimTimer = null;
+      }
+      sfx.playInteract();
+
+      let frame = 0;
+      const totalFrames = 26;
+      shrineDemoAnimTimer = setInterval(() => {
+        frame++;
+        const pCtx = c.getContext('2d');
+        pCtx.clearRect(0, 0, c.width, c.height);
+        const me = roomData.roles[currentRoleId] || {};
+
+        let demoX = 85;
+        let demoY = 122;
+        let demoJumpZ = 0;
+        let demoWalk = 0;
+        let chargeVal = 0;
+
+        if (mechInfo.mech === 'double_jump') {
+          demoWalk = frame * 0.6;
+          demoJumpZ = frame < 13 ? Math.sin((frame / 13) * Math.PI) * 28 : Math.sin(((frame - 13) / 13) * Math.PI) * 44;
+        } else if (mechInfo.mech === 'charge_jump') {
+          if (frame < 13) {
+            chargeVal = frame / 12;
+          } else {
+            demoJumpZ = Math.sin(((frame - 13) / 13) * Math.PI) * 56;
+          }
+        } else if (mechInfo.mech === 'sprint_run') {
+          demoWalk = frame * 1.1;
+          demoX = 55 + Math.sin((frame / totalFrames) * Math.PI) * 55;
+        } else {
+          demoWalk = frame * 0.8;
+          demoX = frame >= 8 && frame <= 18 ? 55 + ((frame - 8) / 10) * 65 : 85;
+        }
+
+        drawPaperDollCharacter(pCtx, demoX, demoY, 1.55, 'preview', {
+          ...me,
+          currentJobId: targetId
+        }, demoWalk, false, 'right', demoJumpZ);
+
+        if (chargeVal > 0) {
+          pCtx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+          pCtx.fillRect(58, 22, 54, 8);
+          pCtx.fillStyle = chargeVal > 0.85 ? '#ef4444' : '#facc15';
+          pCtx.fillRect(59, 23, 52 * chargeVal, 6);
+        }
+
+        if (frame >= totalFrames) {
+          clearInterval(shrineDemoAnimTimer);
+          shrineDemoAnimTimer = null;
+        }
+      }, 45);
+    };
+
     function renderJobModal() {
       const me = roomData.roles[currentRoleId];
       const body = document.getElementById('jobModalBody');
       if (!me || !body) return;
+      if (!shrineSelectedJobId) shrineSelectedJobId = me.currentJobId || 'M-01';
+
+      const prevJob = JOBS_DATA.find(j => j.id === shrineSelectedJobId) || JOBS_DATA[0];
+      const prevMech = getJobActionMechanic(prevJob.id);
+      const prevState = me.jobs?.[prevJob.id] || { unlocked: prevJob.tier === 'starter', level: 1, exp: 0 };
+      const isPrevUnlocked = currentRoleId === 'parent' || prevState.unlocked;
+      const isPrevActive = me.currentJobId === prevJob.id;
 
       body.innerHTML = `
         <div class="bg-slate-800 border border-purple-400/50 rounded-2xl p-3 flex items-center justify-between text-xs sm:text-sm">
           <span>🎖️ 持有職業硬幣：<strong class="text-amber-300 text-base">${currentRoleId === 'parent' ? '∞' : (me.jobCoins || 0)} 枚</strong></span>
           <span class="text-purple-200">每完成 1 個任務即得 1 枚</span>
         </div>
+
+        <div class="bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-900 border-2 border-amber-400 rounded-2xl p-3.5 grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+          <div class="sm:col-span-5 text-center space-y-1.5">
+            <canvas id="shrinePreviewCanvas" width="170" height="155" class="mx-auto rounded-xl bg-emerald-950/75 border border-amber-400/40"></canvas>
+            <button onclick="runShrineSkillDemo('${prevJob.id}')" class="rpg-btn px-3 py-1 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs cursor-pointer">
+              ▶️ 重播技能展現
+            </button>
+          </div>
+          <div class="sm:col-span-7 space-y-2 text-left">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-2xl">${prevJob.icon}</span>
+              <span class="font-black text-lg text-amber-300">${prevJob.name}</span>
+              <span class="text-xs font-black px-2 py-0.5 rounded-lg bg-purple-700 text-amber-200">${prevMech.tag}</span>
+            </div>
+            <div class="text-xs sm:text-sm text-emerald-300 font-bold">✨ 動作特色：${prevMech.desc}</div>
+            <div class="text-xs text-slate-300">🔥 職業招式【${prevJob.skillName}】：Lv.10 ${prevJob.lv10Desc} · Lv.50 ${prevJob.lv50Desc}</div>
+            <div class="pt-1">
+              ${
+                isPrevActive
+                  ? `<span class="inline-block text-xs font-black bg-amber-400 text-slate-950 px-3.5 py-1.5 rounded-xl">✓ 目前出戰職業</span>`
+                  : isPrevUnlocked
+                    ? `<button onclick="switchActiveJob('${prevJob.id}')" class="rpg-btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs px-4 py-2 rounded-xl cursor-pointer">切換為此職業</button>`
+                    : `<button onclick="unlockNewJob('${prevJob.id}')" class="rpg-btn bg-purple-600 hover:bg-purple-500 text-white font-black text-xs px-4 py-2 rounded-xl cursor-pointer">🎖️ 花費 ${prevJob.unlockCoins} 枚解鎖</button>`
+              }
+            </div>
+          </div>
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           ${JOBS_DATA.map(job => {
             const jState = me.jobs?.[job.id] || { unlocked: job.tier === 'starter', level: 1, exp: 0 };
             const isUnlocked = currentRoleId === 'parent' || jState.unlocked;
             const isActive = me.currentJobId === job.id;
+            const isSelectedPreview = shrineSelectedJobId === job.id;
+            const mInfo = getJobActionMechanic(job.id);
             return `
-              <div class="p-3.5 rounded-2xl border-2 ${isActive ? 'border-amber-400 bg-indigo-950' : isUnlocked ? 'border-purple-500/60 bg-slate-800' : 'border-slate-700 bg-slate-900/70'} flex items-center justify-between gap-2.5">
-                <div class="flex items-center gap-3">
-                  <span class="text-3xl ${!isUnlocked ? 'grayscale opacity-60' : ''}">${job.icon}</span>
-                  <div>
-                    <div class="font-black text-base text-amber-300">${job.name} ${isUnlocked ? `<span class="text-xs text-emerald-300">LV.${jState.level || 1}</span>` : ''}</div>
-                    <div class="text-xs text-slate-300">【${job.skillName}】· ${job.lv10Desc}</div>
+              <div onclick="selectShrinePreviewJob('${job.id}')" class="p-3 rounded-2xl border-2 cursor-pointer transition ${isSelectedPreview ? 'border-amber-400 bg-indigo-950' : isUnlocked ? 'border-purple-500/60 bg-slate-800 hover:border-amber-300' : 'border-slate-700 bg-slate-900/70'} flex items-center justify-between gap-2.5">
+                <div class="flex items-center gap-3 min-w-0">
+                  <span class="text-3xl shrink-0 ${!isUnlocked ? 'grayscale opacity-60' : ''}">${job.icon}</span>
+                  <div class="min-w-0">
+                    <div class="font-black text-sm sm:text-base text-amber-300 truncate">${job.name} <span class="text-[11px] text-sky-300">${mInfo.tag}</span></div>
+                    <div class="text-xs text-slate-300 truncate">${mInfo.desc}</div>
                   </div>
                 </div>
                 ${
                   isActive
-                    ? `<span class="text-xs font-black bg-amber-400 text-slate-950 px-3 py-1.5 rounded-xl shrink-0">✓ 目前職業</span>`
+                    ? `<span class="text-xs font-black bg-amber-400 text-slate-950 px-2.5 py-1 rounded-xl shrink-0">✓ 使用中</span>`
                     : isUnlocked
-                      ? `<button onclick="switchActiveJob('${job.id}')" class="rpg-btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs px-3 py-2 rounded-xl cursor-pointer shrink-0">轉職</button>`
-                      : `<button onclick="unlockNewJob('${job.id}')" class="rpg-btn bg-purple-600 hover:bg-purple-500 text-white font-black text-xs px-3 py-2 rounded-xl cursor-pointer shrink-0">🎖️ ${job.unlockCoins} 解鎖</button>`
+                      ? `<button onclick="event.stopPropagation(); switchActiveJob('${job.id}')" class="rpg-btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs px-3 py-1.5 rounded-xl cursor-pointer shrink-0">轉職</button>`
+                      : `<button onclick="event.stopPropagation(); unlockNewJob('${job.id}')" class="rpg-btn bg-purple-600 hover:bg-purple-500 text-white font-black text-xs px-3 py-1.5 rounded-xl cursor-pointer shrink-0">🎖️ ${job.unlockCoins} 解鎖</button>`
                 }
               </div>
             `;
           }).join('')}
         </div>
       `;
+
+      const c = document.getElementById('shrinePreviewCanvas');
+      if (c) {
+        const pCtx = c.getContext('2d');
+        pCtx.clearRect(0, 0, c.width, c.height);
+        drawPaperDollCharacter(pCtx, 85, 122, 1.55, 'preview', {
+          ...me,
+          currentJobId: prevJob.id
+        }, 0, false);
+      }
     }
 
     window.unlockNewJob = async function(jobId) {
