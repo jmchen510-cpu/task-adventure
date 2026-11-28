@@ -340,7 +340,7 @@
           ✨ 今日探索：<span id="hudExploreCount">0</span>/5
         </span>
         <span class="text-slate-600 hidden md:inline">|</span>
-        <span class="text-slate-300 text-[11px] hidden md:inline">⌨️ 方向鍵移動 · 空白鍵互動/跳躍 · ESC返回</span>
+        <span class="text-slate-300 text-[11px] hidden md:inline">⌨️ 方向鍵移動 · 空白鍵跳躍/集氣 · 停在門前按空白鍵進入</span>
         <span class="text-sky-300 text-[11px] md:hidden">👆 按住畫面滑動或點方向鍵移動</span>
       </div>
     </div>
@@ -513,6 +513,66 @@
         <button onclick="closeModal('reviewModal')" class="w-9 h-9 rounded-xl bg-slate-700 hover:bg-slate-600 font-black text-lg flex items-center justify-center cursor-pointer">✕</button>
       </div>
       <div id="reviewModalBody" class="p-3 overflow-y-auto space-y-3 flex-1"></div>
+    </div>
+  </div>
+
+  <!-- 6. 跑酷場：小朋友下樓梯（結合職業技能）視窗 -->
+  <div id="parkourModal" class="absolute inset-0 z-50 bg-slate-950/90 backdrop-blur-sm hidden items-center justify-center p-2 sm:p-3">
+    <div class="bg-slate-900 border-4 border-sky-400 rounded-2xl sm:rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl text-white flex flex-col max-h-full">
+      <div class="px-3.5 py-2.5 bg-gradient-to-r from-sky-600 via-indigo-700 to-purple-800 border-b border-sky-400/50 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="text-xl sm:text-2xl">🏃</span>
+          <div>
+            <h2 class="font-black text-base sm:text-lg text-amber-300">跑酷場 · 小朋友下樓梯（職業技能大挑戰）</h2>
+            <p id="parkourJobSkillHint" class="text-[11px] sm:text-xs text-sky-100 font-bold">左右移動往下跳層，善用你的職業專屬技能求生！</p>
+          </div>
+        </div>
+        <button onclick="exitParkourGame()" class="rpg-btn px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs sm:text-sm cursor-pointer">
+          🚪 離開跑酷場 [ESC]
+        </button>
+      </div>
+
+      <div class="p-2.5 sm:p-3 flex flex-col items-center gap-2 overflow-y-auto flex-1">
+        <div class="w-full flex flex-wrap items-center justify-between gap-2 bg-slate-950/90 border border-slate-700 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-black">
+          <div class="flex items-center gap-3">
+            <span class="text-amber-300">🏢 目前層數：<span id="pkFloorText" class="font-game text-base">B1</span></span>
+            <span class="text-emerald-300">🏆 最高紀錄：<span id="pkBestText" class="font-game">B1</span></span>
+            <span class="text-rose-400">❤️ 生命：<span id="pkHpText">100</span>%</span>
+          </div>
+          <div id="pkActiveSkillBadge" class="text-xs px-2 py-0.5 rounded-lg bg-purple-700 text-amber-200">⚡ 疾行跑步</div>
+        </div>
+
+        <div class="relative rounded-2xl overflow-hidden border-2 border-sky-400/70 bg-slate-950 shadow-inner">
+          <canvas id="parkourCanvas" width="380" height="440" class="block max-w-full"></canvas>
+          <div id="pkOverlayScreen" class="absolute inset-0 bg-slate-950/80 flex flex-col items-center justify-center p-4 text-center space-y-3">
+            <div class="text-4xl">🏃💨</div>
+            <div id="pkOverlayTitle" class="font-black text-xl text-amber-300">準備好挑戰小朋友下樓梯了嗎？</div>
+            <div id="pkOverlayDesc" class="text-xs sm:text-sm text-slate-200 max-w-sm leading-relaxed">
+              鍵盤 <span class="text-amber-300 font-black">← →</span> 左右移動，<span class="text-amber-300 font-black">空白鍵 / Shift</span> 施展職業技能！每下潛 <span class="text-amber-300 font-black">10 層</span> 獎勵 <span class="text-amber-300 font-black">+2 金幣</span>！
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              <button onclick="startParkourGame()" class="rpg-btn px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 font-black text-sm sm:text-base border-b-4 border-amber-700 cursor-pointer">
+                🚀 開始挑戰！
+              </button>
+              <button onclick="exitParkourGame()" class="rpg-btn px-4 py-2.5 rounded-2xl bg-slate-700 hover:bg-slate-600 text-white font-black text-xs sm:text-sm cursor-pointer">
+                🚪 返回小鎮
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="w-full max-w-[380px] grid grid-cols-3 gap-2">
+          <button type="button" onpointerdown="pkSetInput('left', true)" onpointerup="pkSetInput('left', false)" onpointerleave="pkSetInput('left', false)" class="rpg-btn py-2.5 rounded-xl bg-slate-800 active:bg-sky-600 border border-slate-600 font-black text-base cursor-pointer">
+            ◀ 向左
+          </button>
+          <button type="button" onpointerdown="pkTriggerSkillInput(true)" onpointerup="pkTriggerSkillInput(false)" class="rpg-btn py-2.5 rounded-xl bg-purple-700 active:bg-amber-500 border border-purple-400 font-black text-xs sm:text-sm text-amber-200 cursor-pointer">
+            ✨ 職業技能
+          </button>
+          <button type="button" onpointerdown="pkSetInput('right', true)" onpointerup="pkSetInput('right', false)" onpointerleave="pkSetInput('right', false)" class="rpg-btn py-2.5 rounded-xl bg-slate-800 active:bg-sky-600 border border-slate-600 font-black text-base cursor-pointer">
+            向右 ▶
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -975,7 +1035,8 @@
       wishing: { id: 'wishing', name: '轉職神殿', style: 'david_statue', npcEmoji: '🗿', x: 1230, y: 740, w: 185, h: 165, doorX: 1230, doorY: 830 },
       bank: { id: 'bank', name: '小鎮銀行', style: 'bank', npcEmoji: '🏦', x: 280, y: 535, w: 205, h: 135, doorX: 280, doorY: 615 },
       gacha: { id: 'gacha', name: '動漫扭蛋館', style: 'gacha', npcEmoji: '🔮', x: 1230, y: 535, w: 210, h: 140, doorX: 1230, doorY: 615 },
-      bulletin: { id: 'bulletin', name: '貨幣布告欄', style: 'bulletin', npcEmoji: '📋', x: 560, y: 540, w: 120, h: 95, doorX: 560, doorY: 605 }
+      bulletin: { id: 'bulletin', name: '貨幣布告欄', style: 'bulletin', npcEmoji: '📋', x: 560, y: 540, w: 120, h: 95, doorX: 560, doorY: 605 },
+      parkour: { id: 'parkour', name: '跑酷場', style: 'parkour', npcEmoji: '🏃', x: 965, y: 540, w: 175, h: 115, doorX: 965, doorY: 610 }
     };
 
     const OBSTACLES = [
@@ -1708,6 +1769,7 @@
       player.x = me.x || 740;
       player.y = me.y || 520;
       player.dir = me.dir || 'down';
+      ensurePlayerUnstuck();
       isLoggedIn = true;
 
       document.getElementById('loginOverlay').classList.add('hidden');
@@ -1922,6 +1984,9 @@
     function collidesWithObstacles(nx, ny) {
       const halfW = 14;
       const halfH = 12;
+      if (nx - halfW < 36 || nx + halfW > WORLD_W - 36 || ny - halfH < 42 || ny + halfH > WORLD_H - 36) {
+        return true;
+      }
       for (const ob of OBSTACLES) {
         if (
           nx + halfW > ob.x &&
@@ -1933,6 +1998,26 @@
         }
       }
       return false;
+    }
+
+    function ensurePlayerUnstuck() {
+      player.x = Math.max(54, Math.min(WORLD_W - 54, player.x));
+      player.y = Math.max(60, Math.min(WORLD_H - 54, player.y));
+      if (!collidesWithObstacles(player.x, player.y)) return;
+      for (let r = 8; r <= 240; r += 8) {
+        for (let a = 0; a < 16; a++) {
+          const ang = (Math.PI * 2 * a) / 16;
+          const tx = Math.max(54, Math.min(WORLD_W - 54, player.x + Math.cos(ang) * r));
+          const ty = Math.max(60, Math.min(WORLD_H - 54, player.y + Math.sin(ang) * r));
+          if (!collidesWithObstacles(tx, ty)) {
+            player.x = tx;
+            player.y = ty;
+            return;
+          }
+        }
+      }
+      player.x = 740;
+      player.y = 520;
     }
 
     function getActiveExploreSpot() {
@@ -2078,8 +2163,17 @@
         return;
       }
 
+      if (!document.getElementById('parkourModal').classList.contains('hidden')) {
+        keysDown[e.key] = true;
+        if ((e.code === 'Space' || e.key === 'Shift') && !e.repeat) {
+          e.preventDefault();
+          pkTriggerSkillInput(true);
+        }
+        return;
+      }
+
       if (isAnyModalOpen()) {
-        const openId = ['zoneModal', 'scheduleModal', 'wardrobeModal', 'gachaBagModal', 'gachaZoomModal', 'jobModal', 'reviewModal'].find(id => !document.getElementById(id).classList.contains('hidden'));
+        const openId = ['zoneModal', 'scheduleModal', 'wardrobeModal', 'gachaBagModal', 'gachaZoomModal', 'jobModal', 'reviewModal', 'parkourModal'].find(id => !document.getElementById(id).classList.contains('hidden'));
         const modalEl = openId ? document.getElementById(openId) : null;
         if (modalEl && !isTyping && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
           const list = Array.from(modalEl.querySelectorAll('button:not([disabled]), input, select')).filter(el => el.offsetParent !== null);
@@ -2131,6 +2225,11 @@
 
     window.addEventListener('keyup', (e) => {
       keysDown[e.key] = false;
+      if (!document.getElementById('parkourModal').classList.contains('hidden')) {
+        if (e.code === 'Space' || e.key === 'Shift') {
+          pkTriggerSkillInput(false);
+        }
+      }
       if (e.code === 'Space' && player.isChargingJump) {
         const mult = 1.0 + player.chargeRatio * 0.75;
         player.isChargingJump = false;
@@ -2141,6 +2240,7 @@
 
     function updateSimulation(dt) {
       if (!isLoggedIn) return;
+      ensurePlayerUnstuck();
 
       const mechInfo = getCurrentPlayerMechanic();
       if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
@@ -2229,17 +2329,20 @@
         me.lastSeen = Date.now();
       }
 
+      const isMovingNow = (dx !== 0 || dy !== 0 || player.dashTimer > 0);
       let foundTarget = null;
-      for (const z of Object.values(ZONES)) {
-        if (Math.hypot(player.x - z.doorX, player.y - z.doorY) < 62) {
-          foundTarget = { type: 'zone', zone: z };
-          break;
+      if (!isMovingNow && player.jumpZ <= 0.5) {
+        for (const z of Object.values(ZONES)) {
+          if (Math.hypot(player.x - z.doorX, player.y - z.doorY) < 42) {
+            foundTarget = { type: 'zone', zone: z };
+            break;
+          }
         }
-      }
-      if (!foundTarget) {
-        const spot = getActiveExploreSpot();
-        if (spot && Math.hypot(player.x - spot.x, player.y - spot.y) < 58) {
-          foundTarget = { type: 'explore', spot };
+        if (!foundTarget) {
+          const spot = getActiveExploreSpot();
+          if (spot && Math.hypot(player.x - spot.x, player.y - spot.y) < 40) {
+            foundTarget = { type: 'explore', spot };
+          }
         }
       }
       if (
@@ -2835,6 +2938,41 @@
         ctx.font = '12px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('🪙 🎖️ 🔑 ⭐', z.x, top + 57);
+      } else if (z.style === 'parkour') {
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(left + 12, top + 28, z.w - 24, z.h - 36, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        const stepColors = ['#22c55e', '#38bdf8', '#facc15', '#f43f5e'];
+        for (let i = 0; i < 4; i++) {
+          ctx.fillStyle = stepColors[i];
+          ctx.fillRect(left + 24 + i * 28, top + 74 - i * 11, 36, 8);
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(left + 24 + i * 28, top + 74 - i * 11, 36, 8);
+        }
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(left + z.w - 38, top + 8, 4, 24);
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.moveTo(left + z.w - 34, top + 8);
+        ctx.lineTo(left + z.w - 14, top + 14);
+        ctx.lineTo(left + z.w - 34, top + 20);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#0ea5e9';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(z.x - 18, top + z.h - 46, 36, 38, [16, 16, 2, 2]);
+        ctx.fill();
+        ctx.stroke();
       } else if (z.style === 'computer') {
         ctx.fillStyle = '#0f172a';
         ctx.strokeStyle = '#38bdf8';
@@ -3604,6 +3742,10 @@
       sfx.playInteract();
       if (zone.id === 'wishing') {
         openJobModal();
+        return;
+      }
+      if (zone.id === 'parkour') {
+        openParkourModal();
         return;
       }
       previewShopEquipped = null;
@@ -5934,6 +6076,397 @@
       }
     };
 
+
+    // ==================== 跑酷場：小朋友下樓梯（結合職業技能） ====================
+    const pkState = {
+      running: false,
+      rafId: null,
+      lastTs: 0,
+      px: 190,
+      py: 90,
+      vx: 0,
+      vy: 0,
+      hp: 100,
+      floor: 1,
+      bestFloor: 1,
+      scrollSpeed: 68,
+      distAcc: 0,
+      platforms: [],
+      left: false,
+      right: false,
+      airJumpsLeft: 0,
+      dashTimer: 0,
+      dashCooldown: 0,
+      blinkCooldown: 0,
+      chargeVal: 0,
+      isCharging: false,
+      onGround: false,
+      lastPlatId: -1
+    };
+
+    window.pkSetInput = function(dir, isDown) {
+      if (dir === 'left') pkState.left = isDown;
+      if (dir === 'right') pkState.right = isDown;
+    };
+
+    window.pkTriggerSkillInput = function(isDown) {
+      if (!pkState.running) return;
+      const mech = getCurrentPlayerMechanic().mech;
+      if (isDown) {
+        if (mech === 'charge_jump') {
+          if (pkState.onGround) pkState.isCharging = true;
+        } else if (mech === 'double_jump') {
+          if (pkState.onGround) {
+            pkState.vy = -340;
+            pkState.onGround = false;
+            pkState.airJumpsLeft = 1;
+            sfx.playTone(540, 'sine', 0.1, 0, 0.08);
+          } else if (pkState.airJumpsLeft > 0) {
+            pkState.vy = -340;
+            pkState.airJumpsLeft = 0;
+            sfx.playTone(720, 'sine', 0.12, 0, 0.09);
+          }
+        } else if (mech === 'dash_charge') {
+          if (pkState.dashCooldown <= 0) {
+            const dirSign = pkState.left ? -1 : 1;
+            pkState.vx = dirSign * 460;
+            pkState.dashTimer = 0.16;
+            pkState.dashCooldown = 0.7;
+            sfx.playInteract();
+          }
+        } else if (mech === 'blink_burst') {
+          if (pkState.blinkCooldown <= 0) {
+            pkState.py = Math.max(46, pkState.py - 65);
+            pkState.vy = -120;
+            pkState.hp = Math.min(100, pkState.hp + 10);
+            pkState.blinkCooldown = 2.2;
+            sfx.playLevelUp();
+          }
+        } else if (mech === 'sprint_run') {
+          if (pkState.onGround) {
+            pkState.vy = -290;
+            pkState.onGround = false;
+            sfx.playTone(500, 'sine', 0.09, 0, 0.07);
+          }
+        }
+      } else {
+        if (mech === 'charge_jump' && pkState.isCharging) {
+          const boost = 310 + pkState.chargeVal * 220;
+          pkState.isCharging = false;
+          pkState.chargeVal = 0;
+          if (pkState.onGround) {
+            pkState.vy = -boost;
+            pkState.onGround = false;
+            sfx.playTone(420, 'sine', 0.14, 0, 0.09);
+          }
+        }
+      }
+    };
+
+    window.openParkourModal = function() {
+      const mechInfo = getCurrentPlayerMechanic();
+      const skillHints = {
+        sprint_run: '⚡ 疾行跑步：左右移動超快 + 空白鍵小跳，靈活閃避尖刺與斷裂階梯！',
+        double_jump: '🦘 二段跳躍：按空白鍵可二段跳，踩空也能空中跳回台階！',
+        charge_jump: '💥 蓄力大跳：按住空白鍵集氣後放開，可一口氣躍上高處平台！',
+        dash_charge: '🐉 龍炎衝鋒 / 旋風衝刺：按空白鍵/Shift 橫向高速衝刺跨越遠距離缺口！',
+        blink_burst: '✨ 魔導閃步：按空白鍵/Shift 向上魔法瞬移並回復 10% 生命！'
+      };
+      const hintEl = document.getElementById('parkourJobSkillHint');
+      const badgeEl = document.getElementById('pkActiveSkillBadge');
+      if (hintEl) hintEl.textContent = skillHints[mechInfo.mech] || mechInfo.desc;
+      if (badgeEl) badgeEl.textContent = mechInfo.tag;
+
+      const overlay = document.getElementById('pkOverlayScreen');
+      if (overlay) overlay.classList.remove('hidden');
+      document.getElementById('pkOverlayTitle').textContent = '🏃 小朋友下樓梯 · 準備出發！';
+      document.getElementById('pkOverlayDesc').innerHTML = `目前裝備技能：<span class="text-amber-300 font-black">${mechInfo.tag}</span><br>${skillHints[mechInfo.mech] || ''}<br>每下潛 <span class="text-emerald-300 font-black">10 層</span> 獲得 <span class="text-amber-300 font-black">+2 金幣</span>！`;
+
+      openModal('parkourModal');
+      drawParkourFrame();
+    };
+
+    window.exitParkourGame = function() {
+      pkState.running = false;
+      if (pkState.rafId) {
+        cancelAnimationFrame(pkState.rafId);
+        pkState.rafId = null;
+      }
+      pkState.left = false;
+      pkState.right = false;
+      pkState.isCharging = false;
+      closeModal('parkourModal');
+      sfx.playNav();
+    };
+
+    function spawnParkourPlatform(yPos, forceNormal = false) {
+      const types = ['normal', 'normal', 'normal', 'spring', 'fragile', 'conveyor_l', 'conveyor_r', 'spikes'];
+      const type = forceNormal ? 'normal' : types[Math.floor(Math.random() * types.length)];
+      const w = 86;
+      const x = 14 + Math.random() * (380 - 28 - w);
+      return {
+        id: Math.random(),
+        x,
+        y: yPos,
+        w,
+        h: 13,
+        type,
+        broken: false,
+        breakTimer: 0
+      };
+    }
+
+    window.startParkourGame = function() {
+      sfx.playInteract();
+      const overlay = document.getElementById('pkOverlayScreen');
+      if (overlay) overlay.classList.add('hidden');
+
+      pkState.running = true;
+      pkState.px = 190;
+      pkState.py = 110;
+      pkState.vx = 0;
+      pkState.vy = 0;
+      pkState.hp = 100;
+      pkState.floor = 1;
+      pkState.scrollSpeed = 68;
+      pkState.distAcc = 0;
+      pkState.airJumpsLeft = 1;
+      pkState.dashTimer = 0;
+      pkState.dashCooldown = 0;
+      pkState.blinkCooldown = 0;
+      pkState.chargeVal = 0;
+      pkState.isCharging = false;
+      pkState.onGround = false;
+      pkState.lastPlatId = -1;
+      pkState.platforms = [];
+
+      for (let i = 0; i < 7; i++) {
+        const y = 90 + i * 62;
+        if (i === 1) {
+          pkState.platforms.push({ id: 1, x: 145, y, w: 90, h: 13, type: 'normal', broken: false, breakTimer: 0 });
+        } else {
+          pkState.platforms.push(spawnParkourPlatform(y, i < 3));
+        }
+      }
+
+      pkState.lastTs = performance.now();
+      if (pkState.rafId) cancelAnimationFrame(pkState.rafId);
+      pkState.rafId = requestAnimationFrame(parkourLoop);
+    };
+
+    function finishParkourRun(reasonText) {
+      pkState.running = false;
+      if (pkState.rafId) {
+        cancelAnimationFrame(pkState.rafId);
+        pkState.rafId = null;
+      }
+      if (pkState.floor > pkState.bestFloor) pkState.bestFloor = pkState.floor;
+      const earnedGold = Math.floor(pkState.floor / 10) * 2;
+      const me = roomData.roles?.[currentRoleId];
+      if (me && earnedGold > 0 && currentRoleId !== 'parent') {
+        me.gold = (me.gold || 0) + earnedGold;
+        saveRoomState(false);
+        sfx.playCoin();
+      } else {
+        sfx.playTone(220, 'sawtooth', 0.25, 0, 0.08);
+      }
+
+      const overlay = document.getElementById('pkOverlayScreen');
+      if (overlay) overlay.classList.remove('hidden');
+      document.getElementById('pkOverlayTitle').textContent = `💥 挑戰結束（抵達 B${pkState.floor} 層）`;
+      document.getElementById('pkOverlayDesc').innerHTML = `${reasonText}<br>最高紀錄：<span class="text-emerald-300 font-black">B${pkState.bestFloor} 層</span> · 本次獲得：<span class="text-amber-300 font-black">+${earnedGold} 🪙 金幣</span>`;
+    }
+
+    function parkourLoop(ts) {
+      if (!pkState.running) return;
+      const dt = Math.min(0.05, (ts - pkState.lastTs) / 1000);
+      pkState.lastTs = ts;
+
+      const mech = getCurrentPlayerMechanic().mech;
+      if (pkState.dashCooldown > 0) pkState.dashCooldown = Math.max(0, pkState.dashCooldown - dt);
+      if (pkState.blinkCooldown > 0) pkState.blinkCooldown = Math.max(0, pkState.blinkCooldown - dt);
+      if (pkState.isCharging) pkState.chargeVal = Math.min(1, pkState.chargeVal + dt * 1.4);
+
+      pkState.scrollSpeed = Math.min(165, 68 + pkState.floor * 1.15);
+      const dyScroll = pkState.scrollSpeed * dt;
+      pkState.distAcc += dyScroll;
+      if (pkState.distAcc >= 62) {
+        pkState.distAcc -= 62;
+        pkState.floor += 1;
+      }
+
+      const moveSpd = mech === 'sprint_run' ? 285 : 210;
+      if (pkState.dashTimer > 0) {
+        pkState.dashTimer -= dt;
+      } else {
+        let dirX = 0;
+        if (pkState.left || keysDown['ArrowLeft'] || keysDown['a'] || keysDown['A']) dirX -= 1;
+        if (pkState.right || keysDown['ArrowRight'] || keysDown['d'] || keysDown['D']) dirX += 1;
+        pkState.vx = dirX * moveSpd;
+      }
+
+      pkState.px += pkState.vx * dt;
+      if (pkState.px < 16) pkState.px = 16;
+      if (pkState.px > 364) pkState.px = 364;
+
+      const prevPy = pkState.py;
+      pkState.vy += 860 * dt;
+      pkState.py += pkState.vy * dt;
+      pkState.onGround = false;
+
+      for (let i = pkState.platforms.length - 1; i >= 0; i--) {
+        const p = pkState.platforms[i];
+        p.y -= dyScroll;
+        if (p.broken) {
+          p.breakTimer += dt;
+          if (p.breakTimer > 0.25) {
+            pkState.platforms.splice(i, 1);
+            continue;
+          }
+        }
+        if (p.y < -20) {
+          pkState.platforms.splice(i, 1);
+          continue;
+        }
+
+        if (!p.broken && pkState.vy >= 0 && prevPy <= p.y + 4 && pkState.py >= p.y && pkState.px >= p.x - 10 && pkState.px <= p.x + p.w + 10) {
+          pkState.py = p.y;
+          pkState.vy = 0;
+          pkState.onGround = true;
+          pkState.airJumpsLeft = mech === 'double_jump' ? 1 : 0;
+
+          if (p.type === 'spring') {
+            pkState.vy = -440;
+            pkState.onGround = false;
+            sfx.playTone(660, 'sine', 0.12, 0, 0.08);
+          } else if (p.type === 'fragile') {
+            p.broken = true;
+            sfx.playTone(260, 'triangle', 0.08, 0, 0.06);
+          } else if (p.type === 'conveyor_l') {
+            pkState.px = Math.max(16, pkState.px - 95 * dt);
+          } else if (p.type === 'conveyor_r') {
+            pkState.px = Math.min(364, pkState.px + 95 * dt);
+          } else if (p.type === 'spikes') {
+            if (pkState.lastPlatId !== p.id) {
+              pkState.hp = Math.max(0, pkState.hp - 35);
+              sfx.playTone(180, 'sawtooth', 0.14, 0, 0.08);
+            }
+          } else {
+            if (pkState.lastPlatId !== p.id) {
+              pkState.hp = Math.min(100, pkState.hp + 8);
+            }
+          }
+          pkState.lastPlatId = p.id;
+        }
+      }
+
+      while (pkState.platforms.length < 8) {
+        const maxY = pkState.platforms.reduce((m, p) => Math.max(m, p.y), 200);
+        pkState.platforms.push(spawnParkourPlatform(maxY + 62, false));
+      }
+
+      if (pkState.py <= 26) {
+        pkState.py = 28;
+        pkState.vy = 140;
+        pkState.hp = Math.max(0, pkState.hp - 40);
+        sfx.playTone(160, 'sawtooth', 0.15, 0, 0.09);
+      }
+
+      document.getElementById('pkFloorText').textContent = `B${pkState.floor}`;
+      document.getElementById('pkBestText').textContent = `B${Math.max(pkState.bestFloor, pkState.floor)}`;
+      document.getElementById('pkHpText').textContent = `${pkState.hp}`;
+
+      drawParkourFrame();
+
+      if (pkState.hp <= 0) {
+        return finishParkourRun('生命值歸零了！善用職業技能避開尖刺階梯吧！');
+      }
+      if (pkState.py > 455) {
+        return finishParkourRun('掉進深淵了！試著用二段跳、蓄力大跳或衝刺回到階梯上！');
+      }
+
+      pkState.rafId = requestAnimationFrame(parkourLoop);
+    }
+
+    function drawParkourFrame() {
+      const c = document.getElementById('parkourCanvas');
+      if (!c) return;
+      const pCtx = c.getContext('2d');
+      pCtx.clearRect(0, 0, c.width, c.height);
+
+      pCtx.fillStyle = '#0f172a';
+      pCtx.fillRect(0, 0, c.width, c.height);
+      pCtx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+      for (let y = 0; y < c.height; y += 32) {
+        pCtx.beginPath();
+        pCtx.moveTo(0, y);
+        pCtx.lineTo(c.width, y);
+        pCtx.stroke();
+      }
+
+      pCtx.fillStyle = '#ef4444';
+      for (let sx = 0; sx < c.width; sx += 16) {
+        pCtx.beginPath();
+        pCtx.moveTo(sx, 0);
+        pCtx.lineTo(sx + 8, 16);
+        pCtx.lineTo(sx + 16, 0);
+        pCtx.closePath();
+        pCtx.fill();
+      }
+
+      pkState.platforms.forEach(p => {
+        if (p.type === 'normal') {
+          pCtx.fillStyle = '#22c55e';
+          pCtx.fillRect(p.x, p.y, p.w, p.h);
+          pCtx.fillStyle = '#86efac';
+          pCtx.fillRect(p.x, p.y, p.w, 4);
+        } else if (p.type === 'spring') {
+          pCtx.fillStyle = '#38bdf8';
+          pCtx.fillRect(p.x, p.y, p.w, p.h);
+          pCtx.fillStyle = '#facc15';
+          pCtx.fillRect(p.x + 12, p.y - 4, p.w - 24, 4);
+        } else if (p.type === 'fragile') {
+          pCtx.fillStyle = p.broken ? 'rgba(251, 146, 60, 0.4)' : '#fb923c';
+          pCtx.fillRect(p.x, p.y, p.w, p.h);
+          pCtx.strokeStyle = '#7c2d12';
+          pCtx.beginPath();
+          pCtx.moveTo(p.x + p.w * 0.5, p.y);
+          pCtx.lineTo(p.x + p.w * 0.42, p.y + p.h);
+          pCtx.stroke();
+        } else if (p.type === 'conveyor_l' || p.type === 'conveyor_r') {
+          pCtx.fillStyle = '#a855f7';
+          pCtx.fillRect(p.x, p.y, p.w, p.h);
+          pCtx.fillStyle = '#ffffff';
+          pCtx.font = 'bold 10px sans-serif';
+          pCtx.textAlign = 'center';
+          pCtx.fillText(p.type === 'conveyor_l' ? '◀◀◀' : '▶▶▶', p.x + p.w / 2, p.y + 10);
+        } else if (p.type === 'spikes') {
+          pCtx.fillStyle = '#64748b';
+          pCtx.fillRect(p.x, p.y + 4, p.w, p.h - 4);
+          pCtx.fillStyle = '#f43f5e';
+          for (let kx = p.x + 4; kx < p.x + p.w - 6; kx += 12) {
+            pCtx.beginPath();
+            pCtx.moveTo(kx, p.y + 4);
+            pCtx.lineTo(kx + 5, p.y - 5);
+            pCtx.lineTo(kx + 10, p.y + 4);
+            pCtx.closePath();
+            pCtx.fill();
+          }
+        }
+      });
+
+      const me = roomData.roles?.[currentRoleId] || {};
+      const faceDir = pkState.left ? 'left' : (pkState.right ? 'right' : 'down');
+      drawPaperDollCharacter(pCtx, pkState.px, pkState.py - 10, 0.78, 'preview', me, pkState.running ? performance.now() * 0.015 : 0, false, faceDir, 0);
+
+      if (pkState.isCharging) {
+        pCtx.fillStyle = 'rgba(15,23,42,0.9)';
+        pCtx.fillRect(pkState.px - 20, pkState.py - 52, 40, 6);
+        pCtx.fillStyle = pkState.chargeVal > 0.85 ? '#ef4444' : '#facc15';
+        pCtx.fillRect(pkState.px - 19, pkState.py - 51, 38 * pkState.chargeVal, 4);
+      }
+    }
+
     function openModal(id) {
       const el = document.getElementById(id);
       if (!el) return;
@@ -5954,11 +6487,11 @@
     };
 
     function closeAllModals() {
-      ['zoneModal', 'scheduleModal', 'wardrobeModal', 'gachaBagModal', 'gachaZoomModal', 'jobModal', 'reviewModal'].forEach(id => closeModal(id));
+      if (!document.getElementById('parkourModal').classList.contains('hidden')) { exitParkourGame(); } ['zoneModal', 'scheduleModal', 'wardrobeModal', 'gachaBagModal', 'gachaZoomModal', 'jobModal', 'reviewModal'].forEach(id => closeModal(id));
     }
 
     function isAnyModalOpen() {
-      return ['zoneModal', 'scheduleModal', 'wardrobeModal', 'gachaBagModal', 'gachaZoomModal', 'jobModal', 'reviewModal']
+      return ['zoneModal', 'scheduleModal', 'wardrobeModal', 'gachaBagModal', 'gachaZoomModal', 'jobModal', 'reviewModal', 'parkourModal']
         .some(id => !document.getElementById(id).classList.contains('hidden'));
     }
 
