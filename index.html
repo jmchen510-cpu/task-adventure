@@ -2035,13 +2035,13 @@
       const map = {
         'M-01': { mech: 'sprint_run', tag: '⚡ 疾行跑步', desc: '移動速度大幅提升，奔跑時留下速度殘影' },
         'M-02': { mech: 'double_jump', tag: '🦘 二段跳躍', desc: '在空中可再跳一次，靈活跨越障礙' },
-        'M-03': { mech: 'blink_burst', tag: '✨ 魔導閃步', desc: '按 Shift 觸發魔法衝刺，跳躍釋放星光波紋' },
-        'M-04': { mech: 'dash_charge', tag: '🐉 龍炎衝鋒', desc: '按 Shift 向前高速衝鋒並噴出龍焰粒子' },
+        'M-03': { mech: 'blink_burst', tag: '✨ 魔導閃步', desc: '按 Ctrl 觸發魔法衝刺，跳躍釋放星光波紋' },
+        'M-04': { mech: 'dash_charge', tag: '🐉 龍炎衝鋒', desc: '按 Ctrl 向前高速衝鋒並噴出龍焰粒子' },
         'M-05': { mech: 'charge_jump', tag: '💥 蓄力大跳', desc: '按住空白鍵集氣條滿後放開，施展超高度大跳' },
         'F-01': { mech: 'sprint_run', tag: '⚡ 疾行跑步', desc: '移動速度大幅提升，奔跑時留下速度殘影' },
         'F-02': { mech: 'double_jump', tag: '🦘 二段跳躍', desc: '在空中可再跳一次，靈活跨越障礙' },
-        'F-03': { mech: 'blink_burst', tag: '✨ 魔導閃步', desc: '按 Shift 觸發魔法衝刺，跳躍釋放星光波紋' },
-        'F-04': { mech: 'dash_charge', tag: '🩰 旋風衝刺', desc: '按 Shift 向前高速衝刺並散落星光花瓣' },
+        'F-03': { mech: 'blink_burst', tag: '✨ 魔導閃步', desc: '按 Ctrl 觸發魔法衝刺，跳躍釋放星光波紋' },
+        'F-04': { mech: 'dash_charge', tag: '🩰 旋風衝刺', desc: '按 Ctrl 向前高速衝刺並散落星光花瓣' },
         'F-05': { mech: 'charge_jump', tag: '💥 蓄力大跳', desc: '按住空白鍵集氣條滿後放開，施展超高度大跳' }
       };
       return map[jobId] || { mech: 'sprint_run', tag: '⚡ 疾行跑步', desc: '敏捷移動' };
@@ -2055,6 +2055,10 @@
 
     function triggerJobDash() {
       if (!isLoggedIn || isAnyModalOpen()) return;
+      const mechInfo = getCurrentPlayerMechanic();
+      if (mechInfo.mech !== 'dash_charge' && mechInfo.mech !== 'blink_burst') {
+        return showToast('⚠️ 只有「馴龍師／舞者（衝刺）」或「大法師／占星師（閃步）」職業才能使用 Ctrl 衝刺喔！');
+      }
       if (player.dashCooldown > 0 || player.dashTimer > 0) return;
       const dirVec = {
         up: [0, -1],
