@@ -488,6 +488,17 @@
     </div>
   </div>
 
+  <!-- 4.6. 扭蛋角色放大預覽 & 紙娃娃裝備位置展示視窗 -->
+  <div id="gachaZoomModal" class="absolute inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-3">
+    <div class="bg-slate-900 border-4 border-amber-400 rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl text-white flex flex-col">
+      <div class="px-4 py-3 bg-gradient-to-r from-fuchsia-700 via-purple-700 to-indigo-800 flex items-center justify-between">
+        <div class="font-black text-base sm:text-lg text-amber-300">🔍 扭蛋角色放大預覽 & 紙娃娃位置</div>
+        <button onclick="closeModal('gachaZoomModal')" class="w-8 h-8 rounded-xl bg-black/25 hover:bg-black/40 font-black text-base flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+      <div id="gachaZoomModalBody" class="p-4 space-y-3"></div>
+    </div>
+  </div>
+
   <!-- 5. 國王（家長）極簡管理後台 -->
   <div id="reviewModal" class="absolute inset-0 z-40 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-2 sm:p-3">
     <div class="bg-slate-900 border-4 border-amber-400 rounded-2xl sm:rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl text-white flex flex-col max-h-full">
@@ -2012,7 +2023,7 @@
       }
 
       if (isAnyModalOpen()) {
-        const openId = ['zoneModal', 'scheduleModal', 'wardrobeModal', 'gachaBagModal', 'jobModal', 'reviewModal'].find(id => !document.getElementById(id).classList.contains('hidden'));
+        const openId = ['zoneModal', 'scheduleModal', 'wardrobeModal', 'gachaBagModal', 'gachaZoomModal', 'jobModal', 'reviewModal'].find(id => !document.getElementById(id).classList.contains('hidden'));
         const modalEl = openId ? document.getElementById(openId) : null;
         if (modalEl && !isTyping && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
           const list = Array.from(modalEl.querySelectorAll('button:not([disabled]), input, select')).filter(el => el.offsetParent !== null);
@@ -3366,16 +3377,16 @@
 
       const buddy = roleData?.equippedGacha ? GACHA_CAPSULES_100.find(g => g.id === roleData.equippedGacha) : null;
       if (buddy) {
-        const bx = 30;
-        const by = 4 - Math.sin(Date.now() * 0.006) * 3;
+        const bx = 38;
+        const by = -14 - Math.sin(Date.now() * 0.006) * 2.5;
         targetCtx.fillStyle = buddy.bg;
         targetCtx.strokeStyle = '#ffffff';
-        targetCtx.lineWidth = 2;
+        targetCtx.lineWidth = 1.8;
         targetCtx.beginPath();
-        targetCtx.arc(bx, by, 12, 0, Math.PI * 2);
+        targetCtx.arc(bx, by, 9.5, 0, Math.PI * 2);
         targetCtx.fill();
         targetCtx.stroke();
-        targetCtx.font = '14px sans-serif';
+        targetCtx.font = '11px sans-serif';
         targetCtx.textAlign = 'center';
         targetCtx.textBaseline = 'middle';
         targetCtx.fillText(buddy.icon, bx, by);
@@ -3699,11 +3710,12 @@
               ${filteredPool.map(g => {
                 const isOwned = ownedIds.includes(g.id);
                 return `
-                  <div class="p-2 rounded-xl border ${isOwned ? 'border-fuchsia-400 bg-fuchsia-50' : 'border-slate-200 bg-slate-50 opacity-75'} flex items-center gap-2">
-                    <img src="${getPixelizedGachaDataUrl(g)}" alt="${g.name}" style="image-rendering: pixelated;" class="w-10 h-10 rounded-lg border border-slate-300 shrink-0 ${isOwned ? '' : 'grayscale opacity-55'}" />
-                    <div class="min-w-0">
+                  <div onclick="openGachaZoomPreview('${g.id}')" title="點擊放大預覽與查看紙娃娃裝備位置" class="p-2 rounded-xl border cursor-pointer transition hover:scale-[1.02] hover:border-amber-400 ${isOwned ? 'border-fuchsia-400 bg-fuchsia-50' : 'border-slate-200 bg-slate-50 opacity-85'} flex items-center gap-2">
+                    <img src="${getPixelizedGachaDataUrl(g)}" alt="${g.name}" style="image-rendering: pixelated;" class="w-10 h-10 rounded-lg border border-slate-300 shrink-0 ${isOwned ? '' : 'grayscale opacity-65'}" />
+                    <div class="min-w-0 flex-1">
                       <div class="text-[10px] font-bold text-purple-600 truncate">${g.series} · ${g.rarity}</div>
                       <div class="text-xs font-black text-slate-800 truncate">${g.name} ${isOwned ? '✓' : ''}</div>
+                      <div class="text-[9px] font-bold text-sky-600">🔍 點擊放大看</div>
                     </div>
                   </div>
                 `;
@@ -4745,6 +4757,76 @@
       await saveRoomState(false);
       if (currentOpenZoneId === 'gacha') openZoneModal('gacha');
       if (!document.getElementById('gachaBagModal').classList.contains('hidden')) renderGachaBagModal();
+      if (!document.getElementById('wardrobeModal').classList.contains('hidden')) renderWardrobeModal();
+    };
+
+    window.openGachaZoomPreview = function(gachaId) {
+      const g = GACHA_CAPSULES_100.find(x => x.id === gachaId);
+      const me = roomData.roles[currentRoleId];
+      const body = document.getElementById('gachaZoomModalBody');
+      if (!g || !me || !body) return;
+      sfx.playInteract();
+
+      const ownedIds = currentRoleId === 'parent'
+        ? GACHA_CAPSULES_100.map(x => x.id)
+        : (Array.isArray(me.ownedGachas) ? me.ownedGachas : []);
+      const isOwned = ownedIds.includes(g.id);
+      const isEquipped = me.equippedGacha === g.id;
+
+      body.innerHTML = `
+        <div class="grid grid-cols-2 gap-3 items-center">
+          <div class="bg-slate-950 border-2 border-fuchsia-400 rounded-2xl p-3 text-center space-y-2">
+            <div class="text-xs font-black text-pink-300">✨ 角色像素立繪放大</div>
+            <img src="${getPixelizedGachaDataUrl(g)}" alt="${g.name}" style="image-rendering: pixelated;" class="w-28 h-28 mx-auto rounded-2xl border-2 border-amber-300 shadow-lg" />
+            <div>
+              <span class="text-[11px] font-black px-2 py-0.5 rounded-lg bg-purple-700 text-amber-200">《${g.series}》· ${g.rarity}</span>
+              <div class="font-black text-sm sm:text-base text-white mt-1">${g.name}</div>
+            </div>
+          </div>
+
+          <div class="bg-slate-950 border-2 border-amber-400 rounded-2xl p-3 text-center space-y-2">
+            <div class="text-xs font-black text-amber-300">🧍 紙娃娃裝備位置預覽</div>
+            <canvas id="gachaZoomPaperDollCanvas" width="150" height="165" class="mx-auto rounded-xl bg-emerald-950/75 border border-amber-400/40"></canvas>
+            <div class="text-[11px] font-bold text-emerald-300">👉 裝備後會懸浮在角色右側身邊跟隨移動！</div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-1">
+          ${
+            isOwned
+              ? `<button onclick="equipGachaCompanion('${g.id}'); openGachaZoomPreview('${g.id}');" class="rpg-btn flex-1 py-2.5 rounded-2xl font-black text-sm cursor-pointer ${isEquipped ? 'bg-fuchsia-600 text-white' : 'bg-emerald-500 text-slate-950'}">
+                  ${isEquipped ? '✓ 目前已裝備在身邊（點擊卸下）' : '🎒 裝備到紙娃娃身邊'}
+                </button>`
+              : `<div class="flex-1 text-center py-2 px-3 rounded-2xl bg-slate-800 border border-slate-700 text-xs font-bold text-slate-300">
+                  🔒 尚未獲得此扭蛋（上方可花 300🪙 抽取）
+                </div>`
+          }
+          <button onclick="closeModal('gachaZoomModal')" class="rpg-btn px-4 py-2.5 rounded-2xl bg-slate-700 hover:bg-slate-600 text-white font-black text-xs sm:text-sm cursor-pointer">
+            關閉
+          </button>
+        </div>
+      `;
+
+      const modalEl = document.getElementById('gachaZoomModal');
+      if (modalEl) {
+        modalEl.classList.remove('hidden');
+        modalEl.classList.add('flex');
+      }
+
+      const c = document.getElementById('gachaZoomPaperDollCanvas');
+      if (c) {
+        const pCtx = c.getContext('2d');
+        pCtx.clearRect(0, 0, c.width, c.height);
+        drawPaperDollCharacter(pCtx, 65, 112, 1.65, 'preview', {
+          ...me,
+          equippedGacha: g.id
+        }, 0, false);
+        // 標註箭頭指向右側扭蛋夥伴位置
+        pCtx.fillStyle = '#fde047';
+        pCtx.font = '900 10px "Noto Sans TC", sans-serif';
+        pCtx.textAlign = 'center';
+        pCtx.fillText('▲ 扭蛋夥伴位置', 114, 145);
+      }
     };
 
     window.openGachaBagModal = function() {
@@ -4895,34 +4977,89 @@
       openModal('wardrobeModal');
     };
 
+    let wardrobeListScrollTop = 0;
     function renderWardrobeModal() {
       const me = roomData.roles[currentRoleId];
       const body = document.getElementById('wardrobeModalBody');
       if (!me || !body) return;
+      const existingScrollBox = document.getElementById('wardrobeItemsScrollContainer');
+      if (existingScrollBox) {
+        wardrobeListScrollTop = existingScrollBox.scrollTop;
+      }
       const ownedIds = currentRoleId === 'parent' ? PAPER_DOLL_ITEMS.map(i => i.id) : (me.ownedItems || []);
       const ownedItems = PAPER_DOLL_ITEMS.filter(i => ownedIds.includes(i.id));
+      const ownedGachaIds = currentRoleId === 'parent' ? GACHA_CAPSULES_100.map(g => g.id) : (me.ownedGachas || []);
+      const ownedGachas = GACHA_CAPSULES_100.filter(g => ownedGachaIds.includes(g.id));
+      const eqGacha = me.equippedGacha ? GACHA_CAPSULES_100.find(g => g.id === me.equippedGacha) : null;
 
       body.innerHTML = `
         <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start">
           <div class="sm:col-span-4 bg-slate-900 border-2 border-pink-400 rounded-2xl p-3 text-center text-white space-y-2">
             <div class="text-xs font-black text-pink-300">👗 目前紙娃娃全身造型</div>
-            <canvas id="wardrobeBigPreview" width="150" height="175" class="mx-auto rounded-2xl bg-emerald-950/70"></canvas>
+            <canvas id="wardrobeBigPreview" width="165" height="175" class="mx-auto rounded-2xl bg-emerald-950/70"></canvas>
+            <div class="bg-slate-800/90 border border-fuchsia-400/50 rounded-xl p-2 text-left space-y-1">
+              <div class="text-[11px] font-black text-fuchsia-300">🔮 身邊扭蛋夥伴位置（右側跟隨）</div>
+              ${
+                eqGacha
+                  ? `<div class="flex items-center justify-between gap-1.5">
+                      <div class="flex items-center gap-1.5 min-w-0">
+                        <img src="${getPixelizedGachaDataUrl(eqGacha)}" alt="${eqGacha.name}" style="image-rendering: pixelated;" class="w-8 h-8 rounded-lg border border-amber-300 shrink-0" />
+                        <div class="text-xs font-black text-amber-200 truncate">${eqGacha.name}</div>
+                      </div>
+                      <button onclick="equipGachaCompanion('${eqGacha.id}')" class="text-[10px] font-black bg-rose-600 hover:bg-rose-500 text-white px-2 py-1 rounded-lg cursor-pointer shrink-0">卸下</button>
+                    </div>`
+                  : `<div class="text-[11px] text-slate-400 font-bold">尚未裝備扭蛋（可在右側切換）</div>`
+              }
+            </div>
           </div>
-          <div class="sm:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[55vh] overflow-y-auto pr-1">
-            ${ownedItems.map(item => {
-              const isEq = me.equipped?.[item.slot] === item.id;
-              return `
-                <div class="p-2.5 rounded-2xl border-2 ${isEq ? 'border-pink-500 bg-pink-50' : 'border-slate-200 bg-white'} flex items-center justify-between gap-2">
-                  <div class="flex items-center gap-2">
-                    <span class="text-2xl">${item.icon}</span>
-                    <div class="font-black text-xs sm:text-sm text-slate-900">${item.name}</div>
-                  </div>
-                  <button onclick="toggleEquipItem('${item.id}')" class="rpg-btn px-3 py-1.5 rounded-xl font-black text-xs cursor-pointer ${isEq ? 'bg-pink-600 text-white' : 'bg-slate-800 text-white'}">
-                    ${isEq ? '✓ 穿戴中' : '換上'}
-                  </button>
-                </div>
-              `;
-            }).join('')}
+
+          <div id="wardrobeItemsScrollContainer" class="sm:col-span-8 space-y-3 max-h-[55vh] overflow-y-auto pr-1">
+            <div>
+              <div class="text-xs font-black text-slate-700 mb-1.5">⚔️👗 裝備與服裝（6大部位）</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${ownedItems.map(item => {
+                  const isEq = me.equipped?.[item.slot] === item.id;
+                  return `
+                    <div class="p-2.5 rounded-2xl border-2 ${isEq ? 'border-pink-500 bg-pink-50' : 'border-slate-200 bg-white'} flex items-center justify-between gap-2">
+                      <div class="flex items-center gap-2">
+                        <span class="text-2xl">${item.icon}</span>
+                        <div class="font-black text-xs sm:text-sm text-slate-900">${item.name}</div>
+                      </div>
+                      <button onclick="toggleEquipItem('${item.id}')" class="rpg-btn px-3 py-1.5 rounded-xl font-black text-xs cursor-pointer ${isEq ? 'bg-pink-600 text-white' : 'bg-slate-800 text-white'}">
+                        ${isEq ? '✓ 穿戴中' : '換上'}
+                      </button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <div>
+              <div class="text-xs font-black text-fuchsia-700 mb-1.5">🔮 已擁有動漫扭蛋（裝備後顯示在紙娃娃右側身邊）</div>
+              ${
+                ownedGachas.length === 0
+                  ? `<div class="text-xs text-slate-400 font-bold bg-slate-50 border border-slate-200 rounded-xl p-3">尚未獲得動漫扭蛋，可至【動漫扭蛋館】抽取！</div>`
+                  : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      ${ownedGachas.map(g => {
+                        const isEq = me.equippedGacha === g.id;
+                        return `
+                          <div class="p-2 rounded-2xl border-2 ${isEq ? 'border-fuchsia-500 bg-fuchsia-50' : 'border-slate-200 bg-white'} flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                              <img src="${getPixelizedGachaDataUrl(g)}" alt="${g.name}" style="image-rendering: pixelated;" class="w-9 h-9 rounded-lg border border-fuchsia-300 shrink-0" />
+                              <div class="min-w-0">
+                                <div class="text-[10px] font-bold text-purple-600 truncate">${g.series} · ${g.rarity}</div>
+                                <div class="font-black text-xs text-slate-900 truncate">${g.name}</div>
+                              </div>
+                            </div>
+                            <button onclick="equipGachaCompanion('${g.id}')" class="rpg-btn px-2.5 py-1.5 rounded-xl font-black text-xs cursor-pointer shrink-0 ${isEq ? 'bg-fuchsia-600 text-white' : 'bg-slate-800 text-white'}">
+                              ${isEq ? '✓ 陪伴中' : '帶身邊'}
+                            </button>
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>`
+              }
+            </div>
           </div>
         </div>
       `;
@@ -4930,7 +5067,11 @@
       if (c) {
         const pCtx = c.getContext('2d');
         pCtx.clearRect(0, 0, c.width, c.height);
-        drawPaperDollCharacter(pCtx, 75, 118, 1.85, 'preview', me, 0, false);
+        drawPaperDollCharacter(pCtx, 72, 118, 1.75, 'preview', me, 0, false);
+      }
+      const restoredScrollBox = document.getElementById('wardrobeItemsScrollContainer');
+      if (restoredScrollBox && wardrobeListScrollTop > 0) {
+        restoredScrollBox.scrollTop = wardrobeListScrollTop;
       }
     }
 
@@ -5569,11 +5710,11 @@
     };
 
     function closeAllModals() {
-      ['zoneModal', 'scheduleModal', 'wardrobeModal', 'gachaBagModal', 'jobModal', 'reviewModal'].forEach(id => closeModal(id));
+      ['zoneModal', 'scheduleModal', 'wardrobeModal', 'gachaBagModal', 'gachaZoomModal', 'jobModal', 'reviewModal'].forEach(id => closeModal(id));
     }
 
     function isAnyModalOpen() {
-      return ['zoneModal', 'scheduleModal', 'wardrobeModal', 'gachaBagModal', 'jobModal', 'reviewModal']
+      return ['zoneModal', 'scheduleModal', 'wardrobeModal', 'gachaBagModal', 'gachaZoomModal', 'jobModal', 'reviewModal']
         .some(id => !document.getElementById(id).classList.contains('hidden'));
     }
 
