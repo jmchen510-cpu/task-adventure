@@ -340,7 +340,7 @@
           ✨ 今日探索：<span id="hudExploreCount">0</span>/5
         </span>
         <span class="text-slate-600 hidden md:inline">|</span>
-        <span class="text-slate-300 text-[11px] hidden md:inline">⌨️ 方向鍵移動 · 空白鍵跳躍/飛越建築 · Ctrl衝刺 · 停在門前按空白鍵進入</span>
+        <span class="text-slate-300 text-[11px] hidden md:inline">⌨️ 方向鍵移動 · 空白鍵跳躍/飛越建築 · L鍵衝刺 · 停在門前按空白鍵進入</span>
         <span class="text-sky-300 text-[11px] md:hidden">👆 按住畫面滑動或點方向鍵移動</span>
       </div>
     </div>
@@ -542,6 +542,9 @@
         <button id="tabGameIcecream" onclick="switchArcadeTab('icecream')" class="rpg-btn px-2.5 py-1.5 rounded-xl font-black text-xs bg-slate-800 text-slate-200 border border-slate-600 cursor-pointer">
           🍨 疊冰淇淋
         </button>
+        <button id="tabGameMaze" onclick="switchArcadeTab('maze')" class="rpg-btn px-2.5 py-1.5 rounded-xl font-black text-xs bg-slate-800 text-slate-200 border border-slate-600 cursor-pointer">
+          🌀 走迷宮
+        </button>
 
         <!-- 遊戲排行榜：滑鼠移上去查看第一名創紀錄者 -->
         <div class="relative group inline-block">
@@ -571,7 +574,7 @@
             <div class="text-4xl">🏃💨</div>
             <div id="pkOverlayTitle" class="font-black text-xl text-amber-300">準備好挑戰小朋友下樓梯了嗎？</div>
             <div id="pkOverlayDesc" class="text-xs sm:text-sm text-slate-200 max-w-sm leading-relaxed">
-              鍵盤 <span class="text-amber-300 font-black">← →</span> 左右移動，<span class="text-amber-300 font-black">空白鍵 / Ctrl</span> 施展職業技能！純粹挑戰模式（無任何獎勵）！
+              鍵盤 <span class="text-amber-300 font-black">← →</span> 左右移動，<span class="text-amber-300 font-black">空白鍵</span> 跳躍，<span class="text-amber-300 font-black">L 鍵</span> 施展職業技能！
             </div>
             <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
               <button onclick="startParkourGame()" class="rpg-btn px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 font-black text-sm sm:text-base border-b-4 border-amber-700 cursor-pointer">
@@ -584,14 +587,17 @@
           </div>
         </div>
 
-        <div class="w-full max-w-[380px] grid grid-cols-3 gap-2">
-          <button type="button" onpointerdown="pkSetInput('left', true)" onpointerup="pkSetInput('left', false)" onpointerleave="pkSetInput('left', false)" class="rpg-btn py-2 rounded-xl bg-slate-800 active:bg-sky-600 border border-slate-600 font-black text-base cursor-pointer">
+        <div class="w-full max-w-[380px] grid grid-cols-4 gap-1.5">
+          <button type="button" onpointerdown="pkSetInput('left', true)" onpointerup="pkSetInput('left', false)" onpointerleave="pkSetInput('left', false)" class="rpg-btn py-2 rounded-xl bg-slate-800 active:bg-sky-600 border border-slate-600 font-black text-sm cursor-pointer">
             ◀ 向左
           </button>
-          <button type="button" onpointerdown="pkTriggerSkillInput(true)" onpointerup="pkTriggerSkillInput(false)" class="rpg-btn py-2 rounded-xl bg-purple-700 active:bg-amber-500 border border-purple-400 font-black text-xs sm:text-sm text-amber-200 cursor-pointer">
-            ✨ 職業技能
+          <button type="button" onpointerdown="pkTriggerRegularJump()" class="rpg-btn py-2 rounded-xl bg-emerald-700 active:bg-emerald-500 border border-emerald-400 font-black text-xs text-white cursor-pointer">
+            🦘 跳 [空白]
           </button>
-          <button type="button" onpointerdown="pkSetInput('right', true)" onpointerup="pkSetInput('right', false)" onpointerleave="pkSetInput('right', false)" class="rpg-btn py-2 rounded-xl bg-slate-800 active:bg-sky-600 border border-slate-600 font-black text-base cursor-pointer">
+          <button type="button" onpointerdown="pkTriggerSkillInput(true)" onpointerup="pkTriggerSkillInput(false)" class="rpg-btn py-2 rounded-xl bg-purple-700 active:bg-amber-500 border border-purple-400 font-black text-xs text-amber-200 cursor-pointer">
+            ✨ 技能 [L]
+          </button>
+          <button type="button" onpointerdown="pkSetInput('right', true)" onpointerup="pkSetInput('right', false)" onpointerleave="pkSetInput('right', false)" class="rpg-btn py-2 rounded-xl bg-slate-800 active:bg-sky-600 border border-slate-600 font-black text-sm cursor-pointer">
             向右 ▶
           </button>
         </div>
@@ -641,6 +647,50 @@
         <button type="button" onclick="dropIcecreamBall()" class="rpg-btn w-full max-w-[380px] py-2.5 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 text-white font-black text-sm cursor-pointer">
           🍦 放下冰淇淋 [空白鍵 / 點擊]
         </button>
+      </div>
+
+      <div id="arcadeMazePanel" class="hidden p-2.5 sm:p-3 flex-col items-center gap-2 overflow-y-auto flex-1">
+        <div class="w-full flex flex-wrap items-center justify-between gap-2 bg-slate-950/90 border border-slate-700 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-black">
+          <div class="flex items-center gap-3">
+            <span class="text-cyan-300">🌀 關卡：<span id="mzIdText" class="font-game">#1</span>/500</span>
+            <span class="text-amber-300">⏱️ 秒數：<span id="mzTimeText" class="font-game text-base">0.0</span>s</span>
+            <span class="text-emerald-300">🏆 最快紀錄：<span id="mzBestText" class="font-game">尚未通關</span></span>
+          </div>
+          <button type="button" onclick="resetMazeToOrigin()" class="rpg-btn px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 text-xs font-black cursor-pointer">
+            ↩️ 回原點重計時
+          </button>
+        </div>
+
+        <div class="relative rounded-2xl overflow-hidden border-2 border-cyan-400/70 bg-slate-950 shadow-inner">
+          <canvas id="mazeCanvas" width="380" height="380" class="block max-w-full"></canvas>
+          <div id="mzOverlayScreen" class="absolute inset-0 bg-slate-950/85 flex flex-col items-center justify-center p-4 text-center space-y-3">
+            <div class="text-4xl">🌀🏁</div>
+            <div id="mzOverlayTitle" class="font-black text-xl text-cyan-300">500種隨機迷宮競速！</div>
+            <div id="mzOverlayDesc" class="text-xs sm:text-sm text-slate-200 max-w-sm leading-relaxed">
+              使用 <span class="text-amber-300 font-black">方向鍵 / WASD</span> 或下方按鈕走到終點 🚩！<br>未過關不會換迷宮，隨時可回原點重跑；打破或追平最快紀錄得 <span class="text-amber-300 font-black">+10 金幣</span>！
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              <button onclick="startMazeRun()" class="rpg-btn px-5 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 font-black text-sm sm:text-base border-b-4 border-cyan-700 cursor-pointer">
+                🚀 開始走迷宮！
+              </button>
+              <button onclick="exitParkourGame()" class="rpg-btn px-4 py-2.5 rounded-2xl bg-slate-700 hover:bg-slate-600 text-white font-black text-xs sm:text-sm cursor-pointer">
+                🚪 返回小鎮
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-1.5 w-44">
+          <div></div>
+          <button type="button" onpointerdown="mzSetInput('up', true)" onpointerup="mzSetInput('up', false)" onpointerleave="mzSetInput('up', false)" onpointercancel="mzSetInput('up', false)" class="rpg-btn py-2 rounded-xl bg-slate-800 active:bg-cyan-600 border border-slate-600 font-black text-base cursor-pointer">▲</button>
+          <div></div>
+          <button type="button" onpointerdown="mzSetInput('left', true)" onpointerup="mzSetInput('left', false)" onpointerleave="mzSetInput('left', false)" onpointercancel="mzSetInput('left', false)" class="rpg-btn py-2 rounded-xl bg-slate-800 active:bg-cyan-600 border border-slate-600 font-black text-base cursor-pointer">◀</button>
+          <button type="button" onclick="resetMazeToOrigin()" class="rpg-btn py-2 rounded-xl bg-amber-500/90 text-slate-950 font-black text-xs cursor-pointer">回原點</button>
+          <button type="button" onpointerdown="mzSetInput('right', true)" onpointerup="mzSetInput('right', false)" onpointerleave="mzSetInput('right', false)" onpointercancel="mzSetInput('right', false)" class="rpg-btn py-2 rounded-xl bg-slate-800 active:bg-cyan-600 border border-slate-600 font-black text-base cursor-pointer">▶</button>
+          <div></div>
+          <button type="button" onpointerdown="mzSetInput('down', true)" onpointerup="mzSetInput('down', false)" onpointerleave="mzSetInput('down', false)" onpointercancel="mzSetInput('down', false)" class="rpg-btn py-2 rounded-xl bg-slate-800 active:bg-cyan-600 border border-slate-600 font-black text-base cursor-pointer">▼</button>
+          <div></div>
+        </div>
       </div>
     </div>
   </div>
@@ -1181,7 +1231,7 @@
         customName: defaultName,
         appearanceId,
         currentJobId: defaultJobId,
-        gold: 0,
+        gold: 50,
         jobCoins: 0,
         copperKeys: 0,
         goldKeys: 0,
@@ -1610,6 +1660,12 @@
           roomData = localFallback || createDefaultRoomState();
           saveRoomState(true);
         }
+        const prevQuestsDate = roomData.questsDate;
+        const prevQuestsLen = Array.isArray(roomData.quests) ? roomData.quests.length : 0;
+        ensureDailyQuestsReady();
+        if (roomData.questsDate !== prevQuestsDate || roomData.quests.length !== prevQuestsLen) {
+          saveRoomState(true);
+        }
         refreshExistingKidsQuickList();
         syncLoginJobGridWithAccount();
         if (isLoggedIn) {
@@ -1862,6 +1918,7 @@
           const snap = await getDoc(docRef);
           if (snap.exists() && snap.data()?.roles) {
             roomData = snap.data();
+            ensureDailyQuestsReady();
             recordRemotePresenceFromIncoming(roomData.roles);
           }
         } catch (fetchErr) {
@@ -2088,13 +2145,13 @@
       const map = {
         'M-01': { mech: 'sprint_run', tag: '⚡ 疾行跑步', desc: '移動速度大幅提升，奔跑時留下速度殘影' },
         'M-02': { mech: 'double_jump', tag: '🦘 二段跳躍', desc: '在空中可再跳一次，靈活跨越障礙' },
-        'M-03': { mech: 'blink_burst', tag: '✨ 魔導閃步', desc: '按 Ctrl 觸發魔法衝刺，跳躍釋放星光波紋' },
-        'M-04': { mech: 'dash_charge', tag: '🐉 龍炎衝鋒', desc: '按 Ctrl 向前高速衝鋒並噴出龍焰粒子' },
+        'M-03': { mech: 'blink_burst', tag: '✨ 魔導閃步', desc: '按 L 鍵觸發魔法衝刺，跳躍釋放星光波紋' },
+        'M-04': { mech: 'dash_charge', tag: '🐉 龍炎衝鋒', desc: '按 L 鍵向前高速衝鋒並噴出龍焰粒子' },
         'M-05': { mech: 'charge_jump', tag: '💥 蓄力大跳', desc: '按住空白鍵集氣條滿後放開，施展超高度大跳' },
         'F-01': { mech: 'sprint_run', tag: '⚡ 疾行跑步', desc: '移動速度大幅提升，奔跑時留下速度殘影' },
         'F-02': { mech: 'double_jump', tag: '🦘 二段跳躍', desc: '在空中可再跳一次，靈活跨越障礙' },
-        'F-03': { mech: 'blink_burst', tag: '✨ 魔導閃步', desc: '按 Ctrl 觸發魔法衝刺，跳躍釋放星光波紋' },
-        'F-04': { mech: 'dash_charge', tag: '🩰 旋風衝刺', desc: '按 Ctrl 向前高速衝刺並散落星光花瓣' },
+        'F-03': { mech: 'blink_burst', tag: '✨ 魔導閃步', desc: '按 L 鍵觸發魔法衝刺，跳躍釋放星光波紋' },
+        'F-04': { mech: 'dash_charge', tag: '🩰 旋風衝刺', desc: '按 L 鍵向前高速衝刺並散落星光花瓣' },
         'F-05': { mech: 'charge_jump', tag: '💥 蓄力大跳', desc: '按住空白鍵集氣條滿後放開，施展超高度大跳' }
       };
       return map[jobId] || { mech: 'sprint_run', tag: '⚡ 疾行跑步', desc: '敏捷移動' };
@@ -2110,7 +2167,7 @@
       if (!isLoggedIn || isAnyModalOpen()) return;
       const mechInfo = getCurrentPlayerMechanic();
       if (mechInfo.mech !== 'dash_charge' && mechInfo.mech !== 'blink_burst') {
-        return showToast('⚠️ 只有「馴龍師／舞者（衝刺）」或「大法師／占星師（閃步）」職業才能使用 Ctrl 衝刺喔！');
+        return showToast('⚠️ 只有「馴龍師／舞者（衝刺）」或「大法師／占星師（閃步）」職業才能使用 L 鍵衝刺喔！');
       }
       if (player.dashCooldown > 0 || player.dashTimer > 0) return;
       const dirVec = {
@@ -2346,10 +2403,25 @@
 
       if (!document.getElementById('parkourModal').classList.contains('hidden')) {
         keysDown[e.key] = true;
-        if ((e.code === 'Space' || e.key === 'Control' || e.code === 'ControlLeft' || e.code === 'ControlRight') && !e.repeat) {
+        if (!document.getElementById('arcadeMazePanel').classList.contains('hidden')) {
+          if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'W', 'a', 'A', 's', 'S', 'd', 'D'].includes(e.key)) {
+            e.preventDefault();
+          } else if ((e.key === 'r' || e.key === 'R') && !e.repeat) {
+            e.preventDefault();
+            resetMazeToOrigin();
+          }
+          return;
+        }
+        if (e.code === 'Space' && !e.repeat) {
           e.preventDefault();
-          if (!document.getElementById('arcadeIcecreamPanel').classList.contains('hidden')) { if (e.code === 'Space') dropIcecreamBall(); }
-          else pkTriggerSkillInput(true);
+          if (!document.getElementById('arcadeIcecreamPanel').classList.contains('hidden')) {
+            dropIcecreamBall();
+          } else {
+            pkTriggerRegularJump();
+          }
+        } else if ((e.key === 'l' || e.key === 'L' || e.code === 'KeyL') && !e.repeat) {
+          e.preventDefault();
+          pkTriggerSkillInput(true);
         }
         return;
       }
@@ -2383,7 +2455,7 @@
 
       keysDown[e.key] = true;
 
-      if ((e.key === 'Control' || e.code === 'ControlLeft' || e.code === 'ControlRight') && !isTyping) {
+      if ((e.key === 'l' || e.key === 'L' || e.code === 'KeyL') && !isTyping) {
         e.preventDefault();
         triggerJobDash();
       }
@@ -2408,7 +2480,7 @@
     window.addEventListener('keyup', (e) => {
       keysDown[e.key] = false;
       if (!document.getElementById('parkourModal').classList.contains('hidden')) {
-        if (e.code === 'Space' || e.key === 'Control' || e.code === 'ControlLeft' || e.code === 'ControlRight') {
+        if (e.key === 'l' || e.key === 'L' || e.code === 'KeyL') {
           pkTriggerSkillInput(false);
         }
       }
@@ -2582,6 +2654,7 @@
 
       drawCentralCrashedUfo(748, 555, timestamp);
       drawPerimeterFence();
+      drawSouthTownGate(748, WORLD_H - 18);
 
       DECOR_TREES.forEach(t => drawBlockyTree(t.x, t.y));
       STREET_LAMPS.forEach(l => drawStreetLamp(l.x, l.y, timeState.phase === 'night'));
@@ -2849,6 +2922,50 @@
       ctx.fillRect(0, WORLD_H - 32, WORLD_W, 32);
       ctx.fillRect(0, 0, 32, WORLD_H);
       ctx.fillRect(WORLD_W - 32, 0, 32, WORLD_H);
+    }
+
+    function drawSouthTownGate(gx, gy) {
+      ctx.save();
+      // 石造城門雙柱與拱門
+      ctx.fillStyle = '#475569';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 3;
+      ctx.fillRect(gx - 78, gy - 46, 26, 62);
+      ctx.strokeRect(gx - 78, gy - 46, 26, 62);
+      ctx.fillRect(gx + 52, gy - 46, 26, 62);
+      ctx.strokeRect(gx + 52, gy - 46, 26, 62);
+
+      // 緊閉的厚重木鐵城門
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(gx - 52, gy - 38, 104, 52);
+      ctx.strokeRect(gx - 52, gy - 38, 104, 52);
+      ctx.beginPath();
+      ctx.moveTo(gx, gy - 38);
+      ctx.lineTo(gx, gy + 14);
+      ctx.stroke();
+
+      // 金色門環與鎖鍊
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(gx - 12, gy - 12, 5, 0, Math.PI * 2);
+      ctx.arc(gx + 12, gy - 12, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 城門上方看板：「🚪 出城大門 · 即將開啟」
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.96)';
+      ctx.beginPath();
+      ctx.roundRect(gx - 115, gy - 76, 230, 30, 10);
+      ctx.fill();
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#fde047';
+      ctx.font = '900 15px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🚪 出城大門 · 即將開啟', gx, gy - 61);
+      ctx.restore();
     }
 
     function drawBlockyTree(x, y) {
@@ -6348,6 +6465,16 @@
       if (dir === 'right') pkState.right = isDown;
     };
 
+    window.pkTriggerRegularJump = function() {
+      if (!pkState.running) return;
+      if (pkState.onGround) {
+        pkState.vy = -310;
+        pkState.onGround = false;
+        pkState.standingPlatId = null;
+        sfx.playTone(520, 'sine', 0.09, 0, 0.07);
+      }
+    };
+
     window.pkTriggerSkillInput = function(isDown) {
       if (!pkState.running) return;
       const mech = getCurrentPlayerMechanic().mech;
@@ -6405,11 +6532,11 @@
     window.openParkourModal = function() {
       const mechInfo = getCurrentPlayerMechanic();
       const skillHints = {
-        sprint_run: '⚡ 疾行跑步：左右移動超快 + 空白鍵小跳，靈活閃避尖刺與斷裂階梯！',
-        double_jump: '🦘 二段跳躍：按空白鍵可二段跳，踩空也能空中跳回台階！',
-        charge_jump: '💥 蓄力大跳：按住空白鍵集氣後放開，可一口氣躍上高處平台！',
-        dash_charge: '🐉 龍炎衝鋒 / 旋風衝刺：按空白鍵/Ctrl 橫向高速衝刺跨越遠距離缺口！',
-        blink_burst: '✨ 魔導閃步：按空白鍵/Ctrl 向上魔法瞬移並回復 10% 生命！'
+        sprint_run: '⚡ 疾行跑步：空白鍵跳躍 + 左右移動超快，靈活閃避尖刺與斷裂階梯！',
+        double_jump: '🦘 二段跳躍：空白鍵跳躍，按 L 鍵可空中二段跳回到台階上！',
+        charge_jump: '💥 蓄力大跳：空白鍵跳躍，按住 L 鍵集氣放開可施展超高大跳！',
+        dash_charge: '🐉 龍炎衝鋒 / 旋風衝刺：空白鍵跳躍，按 L 鍵橫向高速衝刺跨越遠距離缺口！',
+        blink_burst: '✨ 魔導閃步：空白鍵跳躍，按 L 鍵向上魔法瞬移並回復 10% 生命！'
       };
       const hintEl = document.getElementById('parkourJobSkillHint');
       const badgeEl = document.getElementById('pkActiveSkillBadge');
@@ -6427,6 +6554,9 @@
 
     window.exitParkourGame = function() {
       pkState.running = false;
+      mzState.running = false;
+      if (mzState.rafId) { cancelAnimationFrame(mzState.rafId); mzState.rafId = null; }
+      if (mzState.timerId) { clearInterval(mzState.timerId); mzState.timerId = null; }
       if (pkState.rafId) {
         cancelAnimationFrame(pkState.rafId);
         pkState.rafId = null;
@@ -6584,7 +6714,7 @@
         }
         if (p.broken) {
           p.breakTimer += dt;
-          if (p.breakTimer > 0.25) {
+          if (p.breakTimer > 2.0) {
             if (pkState.standingPlatId === p.id) pkState.standingPlatId = null;
             pkState.platforms.splice(i, 1);
             continue;
@@ -6608,9 +6738,13 @@
             pkState.standingPlatId = null;
             sfx.playTone(660, 'sine', 0.12, 0, 0.08);
           } else if (p.type === 'fragile') {
-            p.broken = true;
-            pkState.standingPlatId = null;
-            sfx.playTone(260, 'triangle', 0.08, 0, 0.06);
+            if (!p.broken) {
+              p.broken = true;
+              p.breakTimer = 0;
+              sfx.playTone(260, 'triangle', 0.08, 0, 0.06);
+            }
+            pkState.standingPlatId = p.id;
+            stillStandingOnPlat = p;
           } else if (p.type === 'spikes') {
             pkState.standingPlatId = p.id;
             stillStandingOnPlat = p;
@@ -6695,8 +6829,13 @@
           pCtx.fillStyle = '#facc15';
           pCtx.fillRect(p.x + 12, p.y - 4, p.w - 24, 4);
         } else if (p.type === 'fragile') {
-          pCtx.fillStyle = p.broken ? 'rgba(251, 146, 60, 0.4)' : '#fb923c';
+          const remRatio = p.broken ? Math.max(0.15, 1 - (p.breakTimer / 2.0)) : 1;
+          pCtx.fillStyle = p.broken ? `rgba(251, 146, 60, ${0.25 + 0.75 * remRatio})` : '#fb923c';
           pCtx.fillRect(p.x, p.y, p.w, p.h);
+          if (p.broken) {
+            pCtx.fillStyle = '#fef08a';
+            pCtx.fillRect(p.x, p.y, p.w * remRatio, 3);
+          }
           pCtx.strokeStyle = '#7c2d12';
           pCtx.beginPath();
           pCtx.moveTo(p.x + p.w * 0.5, p.y);
@@ -6750,14 +6889,19 @@
       const stairsPanel = document.getElementById('arcadeStairsPanel');
       const matchPanel = document.getElementById('arcadeMatchPanel');
       const icecreamPanel = document.getElementById('arcadeIcecreamPanel');
+      const mazePanel = document.getElementById('arcadeMazePanel');
       const tabStairs = document.getElementById('tabGameStairs');
       const tabMatch = document.getElementById('tabGameMatch');
       const tabIcecream = document.getElementById('tabGameIcecream');
+      const tabMaze = document.getElementById('tabGameMaze');
 
       pkState.running = false;
       icState.running = false;
+      mzState.running = false;
       if (pkState.rafId) { cancelAnimationFrame(pkState.rafId); pkState.rafId = null; }
       if (icState.rafId) { cancelAnimationFrame(icState.rafId); icState.rafId = null; }
+      if (mzState.rafId) { cancelAnimationFrame(mzState.rafId); mzState.rafId = null; }
+      if (mzState.timerId) { clearInterval(mzState.timerId); mzState.timerId = null; }
 
       const inactiveCls = 'rpg-btn px-2.5 py-1.5 rounded-xl font-black text-xs bg-slate-800 text-slate-200 border border-slate-600 cursor-pointer';
       const activeCls = 'rpg-btn px-2.5 py-1.5 rounded-xl font-black text-xs bg-amber-400 text-slate-950 cursor-pointer';
@@ -6771,15 +6915,28 @@
         icecreamPanel.classList.toggle('hidden', tabName !== 'icecream');
         icecreamPanel.classList.toggle('flex', tabName === 'icecream');
       }
+      if (mazePanel) {
+        mazePanel.classList.toggle('hidden', tabName !== 'maze');
+        mazePanel.classList.toggle('flex', tabName === 'maze');
+      }
 
       if (tabStairs) tabStairs.className = tabName === 'stairs' ? activeCls : inactiveCls;
       if (tabMatch) tabMatch.className = tabName === 'match' ? activeCls : inactiveCls;
       if (tabIcecream) tabIcecream.className = tabName === 'icecream' ? activeCls : inactiveCls;
+      if (tabMaze) tabMaze.className = tabName === 'maze' ? activeCls : inactiveCls;
 
       if (tabName === 'match') {
         if (matchCards.length === 0) initMatchGame();
       } else if (tabName === 'icecream') {
+        if (!icState.running && icState.stackedBalls.length === 0) {
+          icState.coneX = 70 + Math.floor(Math.random() * 240);
+        }
         drawIcecreamFrame();
+      } else if (tabName === 'maze') {
+        if (!mzState.grid) {
+          loadMazeById(1 + Math.floor(Math.random() * 500));
+        }
+        drawMazeFrame();
       } else {
         drawParkourFrame();
       }
@@ -6884,7 +7041,8 @@
     const arcadeRecords = {
       stairs: { name: '尚未紀錄', score: 0, label: 'B0' },
       match: { name: '尚未紀錄', score: 999, label: '尚未完成' },
-      icecream: { name: '尚未紀錄', score: 0, label: '0 球' }
+      icecream: { name: '尚未紀錄', score: 0, label: '0 球' },
+      maze: { name: '尚未紀錄', score: 999999, label: '尚未通關' }
     };
 
     function getCurrentPlayerDisplayName() {
@@ -6892,24 +7050,42 @@
       return (me?.customName || '冒險者').trim() || '冒險者';
     }
 
-    function updateArcadeLeaderboardRecord(gameKey, scoreVal, labelText, lowerIsBetter = false) {
+    function awardRecordTieOrBreakBonus(gameTitle, labelText) {
+      const me = roomData.roles?.[currentRoleId];
+      if (!me) return;
+      if (currentRoleId !== 'parent') {
+        me.gold = (me.gold || 0) + 10;
+      }
+      sfx.playCoin();
+      saveRoomState(false);
+      showToast(`🏆 追平或打破【${gameTitle}】最高紀錄（${labelText}），獲得 +10 金幣！`);
+    }
+
+    function updateArcadeLeaderboardRecord(gameKey, scoreVal, labelText, lowerIsBetter = false, grantBonusOnTieOrBreak = true) {
       const rec = arcadeRecords[gameKey];
       if (!rec) return;
+      const gameTitles = { stairs: '下樓梯', match: '對對碰', icecream: '疊冰淇淋', maze: '走迷宮' };
       const pName = getCurrentPlayerDisplayName();
+      let tiedOrBroke = false;
       if (lowerIsBetter) {
-        if (scoreVal > 0 && scoreVal < rec.score) {
+        if (scoreVal > 0 && scoreVal <= rec.score) {
+          tiedOrBroke = true;
           rec.name = pName;
           rec.score = scoreVal;
           rec.label = labelText;
         }
       } else {
-        if (scoreVal > rec.score) {
+        if (scoreVal > 0 && scoreVal >= rec.score) {
+          tiedOrBroke = true;
           rec.name = pName;
           rec.score = scoreVal;
           rec.label = labelText;
         }
       }
       renderLeaderboardHoverRows();
+      if (tiedOrBroke && grantBonusOnTieOrBreak) {
+        awardRecordTieOrBreakBonus(gameTitles[gameKey] || gameKey, labelText);
+      }
     }
 
     function renderLeaderboardHoverRows() {
@@ -6919,6 +7095,7 @@
         <div>🏃 下樓梯第一名：<span class="text-amber-300">${arcadeRecords.stairs.name}</span>（${arcadeRecords.stairs.label}）</div>
         <div>🃏 對對碰第一名：<span class="text-sky-300">${arcadeRecords.match.name}</span>（${arcadeRecords.match.label}）</div>
         <div>🍨 疊冰淇淋第一名：<span class="text-pink-300">${arcadeRecords.icecream.name}</span>（${arcadeRecords.icecream.label}）</div>
+        <div>🌀 走迷宮第一名：<span class="text-cyan-300">${arcadeRecords.maze.name}</span>（${arcadeRecords.maze.label}）</div>
       `;
     }
 
@@ -6926,6 +7103,7 @@
       running: false,
       rafId: null,
       lastTs: 0,
+      coneX: 70 + Math.floor(Math.random() * 240),
       swingX: 190,
       swingDir: 1,
       swingSpeed: 175,
@@ -6943,7 +7121,8 @@
       if (overlay) overlay.classList.add('hidden');
 
       icState.running = true;
-      icState.swingX = 190;
+      icState.coneX = 75 + Math.floor(Math.random() * 230);
+      icState.swingX = Math.random() < 0.5 ? 60 : 320;
       icState.swingDir = 1;
       icState.swingSpeed = 175;
       icState.swingColor = IC_COLORS[0];
@@ -6977,7 +7156,7 @@
       }
       const count = icState.stackedBalls.length;
       if (count > icState.bestCount) icState.bestCount = count;
-      updateArcadeLeaderboardRecord('icecream', count, `${count} 球`, false);
+      updateArcadeLeaderboardRecord('icecream', count, `${count} 球`, false, true);
       sfx.playTone(220, 'sawtooth', 0.22, 0, 0.08);
 
       const overlay = document.getElementById('icOverlayScreen');
@@ -6993,7 +7172,7 @@
     }
 
     function getIcecreamTargetCenterX() {
-      if (icState.stackedBalls.length === 0) return 190;
+      if (icState.stackedBalls.length === 0) return icState.coneX;
       return icState.stackedBalls[icState.stackedBalls.length - 1].x;
     }
 
@@ -7031,7 +7210,7 @@
             });
             const nextCount = icState.stackedBalls.length;
             if (nextCount > icState.bestCount) icState.bestCount = nextCount;
-            updateArcadeLeaderboardRecord('icecream', nextCount, `${nextCount} 球`, false);
+            updateArcadeLeaderboardRecord('icecream', nextCount, `${nextCount} 球`, false, false);
             document.getElementById('icStackCountText').textContent = String(nextCount);
             document.getElementById('icBestText').textContent = String(icState.bestCount);
             icState.fallingBall = null;
@@ -7056,13 +7235,14 @@
       pCtx.fillStyle = '#1b1128';
       pCtx.fillRect(0, 0, c.width, c.height);
 
-      // 甜筒底座（固定在下方）
+      // 甜筒底座（隨機水平位置，不固定在中間）
       const coneY = 365;
+      const cx = icState.coneX;
       pCtx.fillStyle = '#d97706';
       pCtx.beginPath();
-      pCtx.moveTo(164, coneY);
-      pCtx.lineTo(216, coneY);
-      pCtx.lineTo(190, 412);
+      pCtx.moveTo(cx - 26, coneY);
+      pCtx.lineTo(cx + 26, coneY);
+      pCtx.lineTo(cx, 412);
       pCtx.closePath();
       pCtx.fill();
       pCtx.strokeStyle = '#78350f';
@@ -7102,6 +7282,320 @@
         pCtx.fill();
         pCtx.stroke();
       }
+    }
+
+    // ==================== 遊玩場：500種高複雜度流暢走迷宮 ====================
+    const mzState = {
+      mazeId: 1,
+      cols: 25,
+      rows: 25,
+      grid: null,
+      px: 1.5,
+      py: 1.5,
+      goalX: 23,
+      goalY: 23,
+      running: false,
+      startTime: 0,
+      elapsedSec: 0,
+      timerId: null,
+      rafId: null,
+      lastTs: 0,
+      trail: [],
+      input: { up: false, down: false, left: false, right: false }
+    };
+
+    window.mzSetInput = function(dir, isDown) {
+      mzState.input[dir] = isDown;
+    };
+
+    function loadMazeById(id) {
+      const clampedId = Math.max(1, Math.min(500, id));
+      mzState.mazeId = clampedId;
+      const cols = mzState.cols;
+      const rows = mzState.rows;
+      const grid = Array.from({ length: rows }, () => Array(cols).fill(1));
+      const rand = seededRandom(`town_complex_maze_v2_${clampedId}`);
+
+      // Growing-Tree 混合演算法（70% 最新分支深挖長死路 + 30% 隨機岔路分支），大幅提升迷宮岔路與欺敵死胡同複雜度
+      const active = [[1, 1]];
+      grid[1][1] = 0;
+
+      while (active.length > 0) {
+        const pickIdx = rand() < 0.72 ? active.length - 1 : Math.floor(rand() * active.length);
+        const [cx, cy] = active[pickIdx];
+        const dirs = [[0, -2], [2, 0], [0, 2], [-2, 0]];
+        for (let i = dirs.length - 1; i > 0; i--) {
+          const j = Math.floor(rand() * (i + 1));
+          [dirs[i], dirs[j]] = [dirs[j], dirs[i]];
+        }
+
+        let carved = false;
+        for (const [dx, dy] of dirs) {
+          const nx = cx + dx;
+          const ny = cy + dy;
+          if (nx > 0 && nx < cols - 1 && ny > 0 && ny < rows - 1 && grid[ny][nx] === 1) {
+            grid[cy + dy / 2][cx + dx / 2] = 0;
+            grid[ny][nx] = 0;
+            active.push([nx, ny]);
+            carved = true;
+            break;
+          }
+        }
+        if (!carved) {
+          active.splice(pickIdx, 1);
+        }
+      }
+
+      // 額外打通少量高迷惑性循環岔路（增加多路徑混淆感，而非單一死板樹狀）
+      let extraLoops = 6;
+      let guard = 0;
+      while (extraLoops > 0 && guard < 200) {
+        guard++;
+        const rx = 2 + Math.floor(rand() * (cols - 4));
+        const ry = 2 + Math.floor(rand() * (rows - 4));
+        if (grid[ry][rx] === 1) {
+          const openH = grid[ry][rx - 1] === 0 && grid[ry][rx + 1] === 0 && grid[ry - 1][rx] === 1 && grid[ry + 1][rx] === 1;
+          const openV = grid[ry - 1][rx] === 0 && grid[ry + 1][rx] === 0 && grid[ry][rx - 1] === 1 && grid[ry][rx + 1] === 1;
+          if (openH || openV) {
+            grid[ry][rx] = 0;
+            extraLoops--;
+          }
+        }
+      }
+
+      grid[1][1] = 0;
+      grid[rows - 2][cols - 2] = 0;
+      mzState.grid = grid;
+      mzState.px = 1.5;
+      mzState.py = 1.5;
+      mzState.goalX = cols - 2;
+      mzState.goalY = rows - 2;
+      mzState.elapsedSec = 0;
+      mzState.trail = [{ x: 1.5, y: 1.5 }];
+
+      const idEl = document.getElementById('mzIdText');
+      if (idEl) idEl.textContent = `#${clampedId}`;
+      const timeEl = document.getElementById('mzTimeText');
+      if (timeEl) timeEl.textContent = '0.0';
+      const bestEl = document.getElementById('mzBestText');
+      if (bestEl) bestEl.textContent = arcadeRecords.maze.label;
+    }
+
+    function mazeCanOccupy(cx, cy, radius = 0.30) {
+      const minX = Math.floor(cx - radius);
+      const maxX = Math.floor(cx + radius);
+      const minY = Math.floor(cy - radius);
+      const maxY = Math.floor(cy + radius);
+      for (let gy = minY; gy <= maxY; gy++) {
+        for (let gx = minX; gx <= maxX; gx++) {
+          if (gy < 0 || gy >= mzState.rows || gx < 0 || gx >= mzState.cols) return false;
+          if (mzState.grid[gy][gx] === 1) return false;
+        }
+      }
+      return true;
+    }
+
+    function startMazeTimerLoop() {
+      if (mzState.timerId) clearInterval(mzState.timerId);
+      mzState.startTime = performance.now();
+      mzState.elapsedSec = 0;
+      mzState.timerId = setInterval(() => {
+        if (!mzState.running) return;
+        mzState.elapsedSec = (performance.now() - mzState.startTime) / 1000;
+        const timeEl = document.getElementById('mzTimeText');
+        if (timeEl) timeEl.textContent = mzState.elapsedSec.toFixed(1);
+      }, 100);
+    }
+
+    function mazeLoop(ts) {
+      if (!mzState.running || !mzState.grid) return;
+      const dt = Math.min(0.05, (ts - mzState.lastTs) / 1000);
+      mzState.lastTs = ts;
+
+      let vx = 0;
+      let vy = 0;
+      if (mzState.input.up || keysDown['ArrowUp'] || keysDown['w'] || keysDown['W']) vy -= 1;
+      if (mzState.input.down || keysDown['ArrowDown'] || keysDown['s'] || keysDown['S']) vy += 1;
+      if (mzState.input.left || keysDown['ArrowLeft'] || keysDown['a'] || keysDown['A']) vx -= 1;
+      if (mzState.input.right || keysDown['ArrowRight'] || keysDown['d'] || keysDown['D']) vx += 1;
+
+      if (vx !== 0 || vy !== 0) {
+        const len = Math.hypot(vx, vy);
+        vx /= len;
+        vy /= len;
+        const speedCellsPerSec = 6.8;
+        const radius = 0.29;
+        const stepX = vx * speedCellsPerSec * dt;
+        const stepY = vy * speedCellsPerSec * dt;
+
+        // 水平平滑移動 + 轉角自動微調對齊（過彎不卡牆角）
+        if (stepX !== 0) {
+          if (mazeCanOccupy(mzState.px + stepX, mzState.py, radius)) {
+            mzState.px += stepX;
+          } else {
+            const centerCellY = Math.floor(mzState.py) + 0.5;
+            const diffY = centerCellY - mzState.py;
+            if (Math.abs(diffY) > 0.02 && Math.abs(diffY) < 0.46) {
+              const nudgeY = Math.sign(diffY) * Math.min(Math.abs(diffY), speedCellsPerSec * 0.85 * dt);
+              if (mazeCanOccupy(mzState.px, mzState.py + nudgeY, radius)) {
+                mzState.py += nudgeY;
+              }
+            }
+          }
+        }
+
+        // 垂直平滑移動 + 轉角自動微調對齊（過彎不卡牆角）
+        if (stepY !== 0) {
+          if (mazeCanOccupy(mzState.px, mzState.py + stepY, radius)) {
+            mzState.py += stepY;
+          } else {
+            const centerCellX = Math.floor(mzState.px) + 0.5;
+            const diffX = centerCellX - mzState.px;
+            if (Math.abs(diffX) > 0.02 && Math.abs(diffX) < 0.46) {
+              const nudgeX = Math.sign(diffX) * Math.min(Math.abs(diffX), speedCellsPerSec * 0.85 * dt);
+              if (mazeCanOccupy(mzState.px + nudgeX, mzState.py, radius)) {
+                mzState.px += nudgeX;
+              }
+            }
+          }
+        }
+
+        const lastPt = mzState.trail[mzState.trail.length - 1];
+        if (!lastPt || Math.hypot(mzState.px - lastPt.x, mzState.py - lastPt.y) > 0.18) {
+          mzState.trail.push({ x: mzState.px, y: mzState.py });
+          if (mzState.trail.length > 140) mzState.trail.shift();
+        }
+      }
+
+      drawMazeFrame();
+
+      // 抵達終點判定
+      const distGoal = Math.hypot(mzState.px - (mzState.goalX + 0.5), mzState.py - (mzState.goalY + 0.5));
+      if (distGoal < 0.52) {
+        mzState.running = false;
+        if (mzState.timerId) { clearInterval(mzState.timerId); mzState.timerId = null; }
+        if (mzState.rafId) { cancelAnimationFrame(mzState.rafId); mzState.rafId = null; }
+
+        const finalSec = Number(((performance.now() - mzState.startTime) / 1000).toFixed(2));
+        const label = `${finalSec.toFixed(2)} 秒`;
+        updateArcadeLeaderboardRecord('maze', finalSec, label, true, true);
+        const bestEl = document.getElementById('mzBestText');
+        if (bestEl) bestEl.textContent = arcadeRecords.maze.label;
+        sfx.playLevelUp();
+
+        const clearedId = mzState.mazeId;
+        let nextId = 1 + Math.floor(Math.random() * 500);
+        if (nextId === clearedId) nextId = (clearedId % 500) + 1;
+        loadMazeById(nextId);
+
+        const overlay = document.getElementById('mzOverlayScreen');
+        if (overlay) overlay.classList.remove('hidden');
+        document.getElementById('mzOverlayTitle').textContent = `🎉 迷宮 #${clearedId} 通關！耗時 ${finalSec.toFixed(2)} 秒`;
+        document.getElementById('mzOverlayDesc').innerHTML = `最快共用紀錄：<span class="text-emerald-300 font-black">${arcadeRecords.maze.label}</span>（${arcadeRecords.maze.name}）<br>已為你隨機切換到新迷宮 <span class="text-cyan-300 font-black">#${nextId}</span>！`;
+        return;
+      }
+
+      mzState.rafId = requestAnimationFrame(mazeLoop);
+    }
+
+    window.startMazeRun = function() {
+      sfx.playInteract();
+      if (!mzState.grid) {
+        loadMazeById(1 + Math.floor(Math.random() * 500));
+      }
+      mzState.px = 1.5;
+      mzState.py = 1.5;
+      mzState.trail = [{ x: 1.5, y: 1.5 }];
+      mzState.input = { up: false, down: false, left: false, right: false };
+      mzState.running = true;
+      const overlay = document.getElementById('mzOverlayScreen');
+      if (overlay) overlay.classList.add('hidden');
+      startMazeTimerLoop();
+      mzState.lastTs = performance.now();
+      if (mzState.rafId) cancelAnimationFrame(mzState.rafId);
+      mzState.rafId = requestAnimationFrame(mazeLoop);
+    };
+
+    window.resetMazeToOrigin = function() {
+      // 沒過關不會更換迷宮，直接回到原點 (1.5, 1.5) 重新計時開始
+      sfx.playNav();
+      if (!mzState.grid) {
+        loadMazeById(1 + Math.floor(Math.random() * 500));
+      }
+      mzState.px = 1.5;
+      mzState.py = 1.5;
+      mzState.trail = [{ x: 1.5, y: 1.5 }];
+      mzState.input = { up: false, down: false, left: false, right: false };
+      mzState.running = true;
+      const overlay = document.getElementById('mzOverlayScreen');
+      if (overlay) overlay.classList.add('hidden');
+      startMazeTimerLoop();
+      mzState.lastTs = performance.now();
+      if (mzState.rafId) cancelAnimationFrame(mzState.rafId);
+      mzState.rafId = requestAnimationFrame(mazeLoop);
+      showToast(`↩️ 已回到迷宮 #${mzState.mazeId} 原點重新計時！`);
+    };
+
+    function drawMazeFrame() {
+      const c = document.getElementById('mazeCanvas');
+      if (!c || !mzState.grid) return;
+      const mCtx = c.getContext('2d');
+      const cell = c.width / mzState.cols;
+      mCtx.clearRect(0, 0, c.width, c.height);
+
+      for (let y = 0; y < mzState.rows; y++) {
+        for (let x = 0; x < mzState.cols; x++) {
+          if (mzState.grid[y][x] === 1) {
+            mCtx.fillStyle = '#1e293b';
+            mCtx.fillRect(x * cell, y * cell, cell + 0.5, cell + 0.5);
+            mCtx.strokeStyle = '#334155';
+            mCtx.lineWidth = 0.6;
+            mCtx.strokeRect(x * cell, y * cell, cell, cell);
+          } else {
+            mCtx.fillStyle = '#09111e';
+            mCtx.fillRect(x * cell, y * cell, cell + 0.5, cell + 0.5);
+          }
+        }
+      }
+
+      // 起點標記
+      mCtx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+      mCtx.fillRect(1 * cell + 1.5, 1 * cell + 1.5, cell - 3, cell - 3);
+
+      // 流暢移動光軌跡
+      if (mzState.trail.length > 1) {
+        mCtx.save();
+        mCtx.strokeStyle = 'rgba(250, 204, 21, 0.32)';
+        mCtx.lineWidth = Math.max(2, cell * 0.28);
+        mCtx.lineCap = 'round';
+        mCtx.lineJoin = 'round';
+        mCtx.beginPath();
+        mCtx.moveTo(mzState.trail[0].x * cell, mzState.trail[0].y * cell);
+        for (let i = 1; i < mzState.trail.length; i++) {
+          mCtx.lineTo(mzState.trail[i].x * cell, mzState.trail[i].y * cell);
+        }
+        mCtx.stroke();
+        mCtx.restore();
+      }
+
+      // 終點旗幟
+      mCtx.fillStyle = '#10b981';
+      mCtx.beginPath();
+      mCtx.arc((mzState.goalX + 0.5) * cell, (mzState.goalY + 0.5) * cell, cell * 0.42, 0, Math.PI * 2);
+      mCtx.fill();
+      mCtx.font = `${Math.floor(cell * 0.8)}px sans-serif`;
+      mCtx.textAlign = 'center';
+      mCtx.textBaseline = 'middle';
+      mCtx.fillText('🚩', (mzState.goalX + 0.5) * cell, (mzState.goalY + 0.5) * cell);
+
+      // 平滑連續移動的玩家光球
+      mCtx.fillStyle = '#facc15';
+      mCtx.strokeStyle = '#ffffff';
+      mCtx.lineWidth = 1.8;
+      mCtx.beginPath();
+      mCtx.arc(mzState.px * cell, mzState.py * cell, cell * 0.34, 0, Math.PI * 2);
+      mCtx.fill();
+      mCtx.stroke();
     }
 
     function openModal(id) {
