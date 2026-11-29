@@ -1585,6 +1585,11 @@
               roomData.roles[currentRoleId].y = myLocal.y;
               roomData.roles[currentRoleId].dir = myLocal.dir;
               roomData.roles[currentRoleId].lastSeen = Date.now();
+              const incomingSeq = roomData.roles[currentRoleId]._equipSeq || 0;
+              if ((myLocal._equipSeq || 0) >= incomingSeq && myLocal.equipped) {
+                roomData.roles[currentRoleId].equipped = { ...myLocal.equipped };
+                roomData.roles[currentRoleId]._equipSeq = myLocal._equipSeq;
+              }
             }
           }
         } else {
@@ -4397,21 +4402,30 @@
       showToast(`🎉 成功購買並穿戴【${item.name}】！`);
     };
 
-    window.toggleEquipItem = async function(itemId) {
-      const item = PAPER_DOLL_ITEMS.find(i => i.id === itemId);
-      const me = roomData.roles[currentRoleId];
-      if (!item || !me) return;
-      if (!me.equipped) me.equipped = {};
-      me.equipped[item.slot] = (me.equipped[item.slot] === item.id) ? null : item.id;
-      previewShopEquipped = null;
-      sfx.playInteract();
-      await saveRoomState(false);
+    let localEquipMutationSeq = 0;
+
+    function syncEquipViewsImmediately() {
+      updateHud();
       if (currentOpenZoneId === 'weapon' || currentOpenZoneId === 'costume') {
         openZoneModal(currentOpenZoneId, true);
       }
       if (!document.getElementById('wardrobeModal').classList.contains('hidden')) {
         renderWardrobeModal();
       }
+    }
+
+    window.toggleEquipItem = function(itemId) {
+      const item = PAPER_DOLL_ITEMS.find(i => i.id === itemId);
+      const me = roomData.roles[currentRoleId];
+      if (!item || !me) return;
+      if (!me.equipped) me.equipped = {};
+      me.equipped[item.slot] = (me.equipped[item.slot] === item.id) ? null : item.id;
+      previewShopEquipped = null;
+      localEquipMutationSeq += 1;
+      me._equipSeq = localEquipMutationSeq;
+      sfx.playInteract();
+      syncEquipViewsImmediately();
+      saveRoomState(false);
     };
 
     window.buyKeyItem = async function(keyType) {
