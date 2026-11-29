@@ -1321,15 +1321,20 @@
       if (isCloudConnected && db) {
         try {
           const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId);
-          if (syncFullRoom || !isLoggedIn) {
+          if (syncFullRoom) {
             await setDoc(docRef, roomData, { merge: true });
-          } else {
+          } else if (isLoggedIn && roomData.roles[currentRoleId]) {
             try {
               await updateDoc(docRef, {
                 [`roles.${currentRoleId}`]: roomData.roles[currentRoleId]
               });
             } catch (updErr) {
               await setDoc(docRef, {
+                parentPin: roomData.parentPin || '0000',
+                lastResetDate: roomData.lastResetDate || getTodayDateString(),
+                questsDate: roomData.questsDate || getTodayDateString(),
+                questPools: roomData.questPools,
+                quests: roomData.quests,
                 roles: {
                   [currentRoleId]: roomData.roles[currentRoleId]
                 }
@@ -1579,19 +1584,28 @@
             const myLocal = isLoggedIn && roomData.roles[currentRoleId] ? { ...roomData.roles[currentRoleId] } : null;
             roomData = incoming;
             if (myLocal && roomData.roles[currentRoleId]) {
-              roomData.roles[currentRoleId].x = myLocal.x;
-              roomData.roles[currentRoleId].y = myLocal.y;
-              roomData.roles[currentRoleId].dir = myLocal.dir;
-              roomData.roles[currentRoleId].lastSeen = Date.now();
-              const incomingSeq = roomData.roles[currentRoleId]._equipSeq || 0;
+              const cloudMe = roomData.roles[currentRoleId];
+              cloudMe.x = myLocal.x;
+              cloudMe.y = myLocal.y;
+              cloudMe.dir = myLocal.dir;
+              cloudMe.lastSeen = Date.now();
+              const incomingSeq = cloudMe._equipSeq || 0;
               if ((myLocal._equipSeq || 0) >= incomingSeq && myLocal.equipped) {
-                roomData.roles[currentRoleId].equipped = { ...myLocal.equipped };
-                roomData.roles[currentRoleId]._equipSeq = myLocal._equipSeq;
+                cloudMe.equipped = { ...myLocal.equipped };
+                cloudMe._equipSeq = myLocal._equipSeq;
+              }
+              // Keep the highest accumulated progression if local hasn't finished pushing yet
+              if ((myLocal.gold || 0) > (cloudMe.gold || 0) && (myLocal._heartbeat || 0) > (cloudMe._heartbeat || 0)) {
+                cloudMe.gold = myLocal.gold;
+              }
+              if ((myLocal.jobCoins || 0) > (cloudMe.jobCoins || 0) && (myLocal._heartbeat || 0) > (cloudMe._heartbeat || 0)) {
+                cloudMe.jobCoins = myLocal.jobCoins;
               }
             }
           }
         } else {
-          roomData = createDefaultRoomState();
+          const localFallback = loadLocalRoomFallback(rId);
+          roomData = localFallback || createDefaultRoomState();
           saveRoomState(true);
         }
         refreshExistingKidsQuickList();
@@ -1618,12 +1632,12 @@
     }
 
     function findExistingKidByName(nameStr) {
-      const clean = (nameStr || '').trim();
+      const clean = (nameStr || '').trim().toLowerCase();
       if (!clean) return null;
       const rState = getCurrentRoomStateForLogin();
       const entries = Object.entries(rState.roles || {}).filter(([id]) => id !== 'parent');
       for (const [id, data] of entries) {
-        if ((data.customName || '').trim() === clean) {
+        if ((data.customName || '').trim().toLowerCase() === clean) {
           return { id, data };
         }
       }
@@ -1872,7 +1886,18 @@
         }
 
         const previewJob = JOBS_DATA.find(j => j.id === previewedJobId) || JOBS_DATA[0];
-        const existing = findExistingKidByName(kidName);
+        // Directly search roomData (which was just fetched from Firestore via getDoc) first, then fallback to local
+        let existing = null;
+        for (const [rId, rObj] of Object.entries(roomData.roles || {})) {
+          if (rId !== 'parent' && rObj && (rObj.customName || '').trim().toLowerCase() === kidName.toLowerCase()) {
+            existing = { id: rId, data: rObj };
+            break;
+          }
+        }
+        if (!existing) {
+          existing = findExistingKidByName(kidName);
+        }
+
         const isPreviewUnlocked = existing
           ? Boolean(existing.data.jobs?.[previewJob.id]?.unlocked)
           : previewJob.tier === 'starter';
@@ -1883,10 +1908,12 @@
 
         if (existing) {
           currentRoleId = existing.id;
+          // Preserve all accumulated progress (gold, jobCoins, jobs, ownedItems, equipped, ownedGachas, schedule, deposits, keys)
           roomData.roles[currentRoleId] = {
             ...existing.data,
-            currentJobId: selectedStarterJobId,
-            appearanceId: selectedAppearanceId,
+            customName: existing.data.customName || kidName,
+            currentJobId: selectedStarterJobId || existing.data.currentJobId,
+            appearanceId: selectedAppearanceId || existing.data.appearanceId,
             lastSeen: Date.now()
           };
         } else {
