@@ -1482,6 +1482,7 @@
             '把今天學到的一個課業觀念講給家人聽',
             '展示一張考卷或作業上的所有錯誤，在課本上找到對應的地方',
             '自己列出上課聽不懂的 1個問題，並讓大人上課',
+            '放學回家後不拖延，在晚餐前完成所有學校作業',
             '寫作業時保持正確坐姿（眼睛離桌面 30 公分）且字跡工整不潦草',
             '寫完作業後自己從頭到尾檢查一遍再交給家長',
             '複習上課內容 20 分鐘'
@@ -6496,7 +6497,7 @@
         }
         if (p.broken) {
           p.breakTimer += dt;
-          if (p.breakTimer > 0.9) {
+          if (p.breakTimer > 0.25) {
             if (pkState.standingPlatId === p.id) pkState.standingPlatId = null;
             pkState.platforms.splice(i, 1);
             continue;
@@ -6520,13 +6521,9 @@
             pkState.standingPlatId = null;
             sfx.playTone(660, 'sine', 0.12, 0, 0.08);
           } else if (p.type === 'fragile') {
-            if (!p.broken) {
-              p.broken = true;
-              p.breakTimer = 0;
-              pkState.standingPlatId = p.id;
-              stillStandingOnPlat = p;
-              sfx.playTone(260, 'triangle', 0.08, 0, 0.06);
-            }
+            p.broken = true;
+            pkState.standingPlatId = null;
+            sfx.playTone(260, 'triangle', 0.08, 0, 0.06);
           } else if (p.type === 'spikes') {
             pkState.standingPlatId = p.id;
             stillStandingOnPlat = p;
