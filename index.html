@@ -1362,40 +1362,52 @@
     const remotePlayerLocalRx = {};
     const remotePlayerSmoothPos = {};
 
+    function sanitizeForFirestore(val) {
+      if (val === undefined) return null;
+      if (val === null || typeof val !== 'object') return val;
+      if (Array.isArray(val)) return val.map(item => sanitizeForFirestore(item));
+      const out = {};
+      Object.keys(val).forEach(k => {
+        if (val[k] !== undefined) {
+          out[k] = sanitizeForFirestore(val[k]);
+        }
+      });
+      return out;
+    }
+
+    let lastCloudErrorShownAt = 0;
+    function reportCloudSyncError(err) {
+      const code = err?.code || err?.message || String(err);
+      console.error('Firestore sync error:', err);
+      const badge = document.getElementById('cloudStatusBadge');
+      if (badge) {
+        badge.textContent = `⚠️ 雲端同步異常 (${code})`;
+        badge.className = 'text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full bg-rose-500/25 text-rose-300 border border-rose-500/50';
+      }
+      const now = Date.now();
+      if (now - lastCloudErrorShownAt > 12000) {
+        lastCloudErrorShownAt = now;
+        showToast(`⚠️ 雲端儲存失敗（${code}），請檢查 Firebase 資料庫權限規則！`);
+      }
+    }
+
+    function markCloudSyncHealthy() {
+      const badge = document.getElementById('cloudStatusBadge');
+      if (badge) {
+        badge.textContent = '● 跨裝置雲端即時同步中';
+        badge.className = 'text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+      }
+    }
+
     async function saveRoomState(syncFullRoom = false) {
       if (isLoggedIn && roomData.roles[currentRoleId]) {
         roomData.roles[currentRoleId].lastSeen = Date.now();
+        roomData.roles[currentRoleId].updatedAt = Date.now();
         roomData.roles[currentRoleId]._heartbeat = (roomData.roles[currentRoleId]._heartbeat || 0) + 1;
+        roomData.roles[currentRoleId]._rev = (roomData.roles[currentRoleId]._rev || 0) + 1;
       }
 
-      if (isCloudConnected && db) {
-        try {
-          const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId);
-          if (syncFullRoom) {
-            await setDoc(docRef, roomData);
-          } else if (isLoggedIn && roomData.roles[currentRoleId]) {
-            try {
-              await updateDoc(docRef, {
-                [`roles.${currentRoleId}`]: roomData.roles[currentRoleId]
-              });
-            } catch (updErr) {
-              await setDoc(docRef, {
-                parentPin: roomData.parentPin || '0000',
-                lastResetDate: roomData.lastResetDate || getTodayDateString(),
-                questsDate: roomData.questsDate || getTodayDateString(),
-                questPools: roomData.questPools,
-                quests: roomData.quests,
-                roles: {
-                  [currentRoleId]: roomData.roles[currentRoleId]
-                }
-              }, { merge: true });
-            }
-          }
-        } catch (e) {
-          console.warn('Cloud save fallback to local:', e);
-        }
-      }
-
+      // 1. 先立即寫入本機 localStorage，確保任何重整或換帳號都能立刻讀到最新進度
       try {
         const storageKey = `starlight_room_${currentRoomId}`;
         if (!isCloudConnected) {
@@ -1411,6 +1423,43 @@
       } catch (e) {}
 
       if (isLoggedIn) updateHud();
+
+      // 2. 再同步寫入 Firestore 雲端資料庫
+      if (isCloudConnected && db) {
+        try {
+          const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId);
+          if (syncFullRoom) {
+            await setDoc(docRef, sanitizeForFirestore(roomData));
+            markCloudSyncHealthy();
+          } else if (isLoggedIn && roomData.roles[currentRoleId]) {
+            const cleanMe = sanitizeForFirestore(roomData.roles[currentRoleId]);
+            try {
+              await updateDoc(docRef, {
+                [`roles.${currentRoleId}`]: cleanMe
+              });
+              markCloudSyncHealthy();
+            } catch (updErr) {
+              if (updErr?.code === 'not-found') {
+                await setDoc(docRef, sanitizeForFirestore({
+                  parentPin: roomData.parentPin || '0000',
+                  lastResetDate: roomData.lastResetDate || getTodayDateString(),
+                  questsDate: roomData.questsDate || getTodayDateString(),
+                  questPools: roomData.questPools,
+                  quests: roomData.quests,
+                  roles: {
+                    [currentRoleId]: cleanMe
+                  }
+                }), { merge: true });
+                markCloudSyncHealthy();
+              } else {
+                throw updErr;
+              }
+            }
+          }
+        } catch (e) {
+          reportCloudSyncError(e);
+        }
+      }
     }
 
     window.addEventListener('storage', (e) => {
@@ -1564,13 +1613,17 @@
           const app = initializeApp(cfg);
           auth = getAuth(app);
           db = getFirestore(app);
-          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-            await signInWithCustomToken(auth, __initial_auth_token);
-          } else {
-            await signInAnonymously(auth);
-          }
-          currentUser = auth.currentUser;
           isCloudConnected = true;
+          try {
+            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+              await signInWithCustomToken(auth, __initial_auth_token);
+            } else {
+              await signInAnonymously(auth);
+            }
+            currentUser = auth.currentUser;
+          } catch (authErr) {
+            console.warn('Anonymous auth skipped/failed, continuing with Firestore:', authErr);
+          }
           const badge = document.getElementById('cloudStatusBadge');
           if (badge) badge.textContent = '● 跨裝置雲端同城連線已啟動';
         } else {
@@ -1598,10 +1651,9 @@
       Object.entries(incomingRoles || {}).forEach(([rId, rData]) => {
         if (rId === currentRoleId || !rData) return;
         const prev = remotePlayerLocalRx[rId];
-        const sig = `${rData.x}_${rData.y}_${rData.dir}_${rData._heartbeat || 0}`;
+        const sig = `${rData.x}_${rData.y}_${rData.dir}_${rData._heartbeat || 0}_${rData._rev || 0}`;
         if (!prev) {
-          // 首次見到時，若對方剛上線或有活動，給予本地接收時間戳記
-          if ((rData.lastSeen || 0) > 0) {
+          if ((rData.lastSeen || 0) > 0 || (rData._rev || 0) > 0) {
             remotePlayerLocalRx[rId] = { rxAt: now, sig };
             remotePlayerSmoothPos[rId] = { x: rData.x || 740, y: rData.y || 520 };
           }
@@ -1637,23 +1689,35 @@
             roomData = incoming;
             if (myLocal && roomData.roles[currentRoleId]) {
               const cloudMe = roomData.roles[currentRoleId];
-              cloudMe.x = myLocal.x;
-              cloudMe.y = myLocal.y;
-              cloudMe.dir = myLocal.dir;
-              cloudMe.lastSeen = Date.now();
-              const incomingSeq = cloudMe._equipSeq || 0;
-              if ((myLocal._equipSeq || 0) >= incomingSeq && myLocal.equipped) {
-                cloudMe.equipped = { ...myLocal.equipped };
-                cloudMe._equipSeq = myLocal._equipSeq;
-              }
-              // Keep the highest accumulated progression if local hasn't finished pushing yet
-              if ((myLocal.gold || 0) > (cloudMe.gold || 0) && (myLocal._heartbeat || 0) > (cloudMe._heartbeat || 0)) {
-                cloudMe.gold = myLocal.gold;
-              }
-              if ((myLocal.jobCoins || 0) > (cloudMe.jobCoins || 0) && (myLocal._heartbeat || 0) > (cloudMe._heartbeat || 0)) {
-                cloudMe.jobCoins = myLocal.jobCoins;
+              // 若本地版本號 >= 雲端回傳版本號，保留本地最新購買、金幣、裝備與位置，避免舊快照覆蓋
+              if ((myLocal._rev || 0) >= (cloudMe._rev || 0)) {
+                const incomingAlerts = (Array.isArray(cloudMe.approvalNotifications) ? cloudMe.approvalNotifications : [])
+                  .filter(a => a && (!a.id || !dismissedApprovalIds.has(a.id)));
+                roomData.roles[currentRoleId] = {
+                  ...myLocal,
+                  x: myLocal.x,
+                  y: myLocal.y,
+                  dir: myLocal.dir,
+                  lastSeen: Date.now()
+                };
+                if (incomingAlerts.length > 0) {
+                  roomData.roles[currentRoleId].gold = cloudMe.gold;
+                  roomData.roles[currentRoleId].jobCoins = cloudMe.jobCoins;
+                  roomData.roles[currentRoleId].jobs = cloudMe.jobs;
+                  roomData.roles[currentRoleId].schedule = cloudMe.schedule;
+                  roomData.roles[currentRoleId].approvalNotifications = incomingAlerts;
+                }
+              } else {
+                // 雲端有更新的國王核准或異動，保留即時座標即可
+                cloudMe.x = myLocal.x;
+                cloudMe.y = myLocal.y;
+                cloudMe.dir = myLocal.dir;
+                cloudMe.lastSeen = Date.now();
               }
             }
+            try {
+              localStorage.setItem(`starlight_room_${rId}`, JSON.stringify(roomData));
+            } catch (e) {}
           }
         } else {
           const localFallback = loadLocalRoomFallback(rId);
@@ -1672,6 +1736,8 @@
           checkAndShowKingApprovalAlerts();
           updateHud();
         }
+      }, (snapErr) => {
+        reportCloudSyncError(snapErr);
       });
     }
 
@@ -1932,20 +1998,17 @@
         const lRole = localSavedRoom?.roles?.[rId];
         const cRole = cloudRoom?.roles?.[rId];
         if (lRole && cRole) {
+          const useLocalAsNewer = (lRole._rev || 0) > (cRole._rev || 0) || ((lRole._rev || 0) === (cRole._rev || 0) && (lRole.updatedAt || 0) > (cRole.updatedAt || 0));
+          const newer = useLocalAsNewer ? lRole : cRole;
+          const older = useLocalAsNewer ? cRole : lRole;
           mergedRoles[rId] = {
-            ...lRole,
-            ...cRole,
-            gold: Math.max(lRole.gold || 0, cRole.gold || 0),
-            jobCoins: Math.max(lRole.jobCoins || 0, cRole.jobCoins || 0),
-            copperKeys: Math.max(lRole.copperKeys || 0, cRole.copperKeys || 0),
-            goldKeys: Math.max(lRole.goldKeys || 0, cRole.goldKeys || 0),
-            ownedItems: Array.from(new Set([...(lRole.ownedItems || []), ...(cRole.ownedItems || [])])),
-            ownedGachas: Array.from(new Set([...(lRole.ownedGachas || []), ...(cRole.ownedGachas || [])])),
-            acceptedQuestIds: Array.from(new Set([...(lRole.acceptedQuestIds || []), ...(cRole.acceptedQuestIds || [])])),
-            schedule: (Array.isArray(cRole.schedule) && cRole.schedule.length >= (lRole.schedule?.length || 0)) ? cRole.schedule : (lRole.schedule || []),
-            deposits: (Array.isArray(cRole.deposits) && cRole.deposits.length >= (lRole.deposits?.length || 0)) ? cRole.deposits : (lRole.deposits || []),
-            jobs: { ...(lRole.jobs || {}), ...(cRole.jobs || {}) },
-            equipped: (cRole.equipped && Object.keys(cRole.equipped).length > 0) ? cRole.equipped : (lRole.equipped || {})
+            ...older,
+            ...newer,
+            ownedItems: Array.from(new Set([...(older.ownedItems || []), ...(newer.ownedItems || [])])),
+            ownedGachas: Array.from(new Set([...(older.ownedGachas || []), ...(newer.ownedGachas || [])])),
+            acceptedQuestIds: Array.from(new Set([...(older.acceptedQuestIds || []), ...(newer.acceptedQuestIds || [])])),
+            jobs: { ...(older.jobs || {}), ...(newer.jobs || {}) },
+            equipped: (newer.equipped && Object.keys(newer.equipped).length > 0) ? newer.equipped : (older.equipped || {})
           };
         }
       });
