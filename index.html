@@ -536,9 +536,6 @@
         <button id="tabGameStairs" onclick="switchArcadeTab('stairs')" class="rpg-btn px-2.5 py-1.5 rounded-xl font-black text-xs bg-amber-400 text-slate-950 cursor-pointer">
           🏃 下樓梯
         </button>
-        <button id="tabGameClimb" onclick="switchArcadeTab('climb')" class="rpg-btn px-2.5 py-1.5 rounded-xl font-black text-xs bg-slate-800 text-slate-200 border border-slate-600 cursor-pointer">
-          🪜 上樓梯
-        </button>
         <button id="tabGameMatch" onclick="switchArcadeTab('match')" class="rpg-btn px-2.5 py-1.5 rounded-xl font-black text-xs bg-slate-800 text-slate-200 border border-slate-600 cursor-pointer">
           🃏 對對碰
         </button>
@@ -612,48 +609,6 @@
         </div>
       </div>
 
-      <div id="arcadeClimbPanel" class="hidden p-2.5 sm:p-3 flex-col items-center gap-2 overflow-y-auto flex-1">
-        <div class="w-full flex flex-wrap items-center justify-between gap-2 bg-slate-950/90 border border-slate-700 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-black">
-          <div class="flex items-center gap-3">
-            <span class="text-amber-300">🪜 目前樓層：<span id="clFloorText" class="font-game text-base">1F</span></span>
-            <span class="text-emerald-300">🏆 最高樓層：<span id="clBestText" class="font-game">1F</span></span>
-            <span class="text-sky-300">純粹玩 · 無獎勵</span>
-          </div>
-          <div id="clActiveSkillBadge" class="text-xs px-2 py-0.5 rounded-lg bg-purple-700 text-amber-200">⚡ 疾行跑步</div>
-        </div>
-
-        <div class="relative rounded-2xl overflow-hidden border-2 border-emerald-400/70 bg-slate-950 shadow-inner">
-          <canvas id="climbCanvas" width="380" height="420" class="block max-w-full"></canvas>
-          <div id="clOverlayScreen" class="absolute inset-0 bg-slate-950/80 flex flex-col items-center justify-center p-4 text-center space-y-3">
-            <div class="text-4xl">🪜✨</div>
-            <div id="clOverlayTitle" class="font-black text-xl text-amber-300">小朋友上樓梯 · 往上跳越高！</div>
-            <div id="clOverlayDesc" class="text-xs sm:text-sm text-slate-200 max-w-sm leading-relaxed">
-              鍵盤 <span class="text-amber-300 font-black">← →</span> 左右移動，<span class="text-amber-300 font-black">空白鍵 / Ctrl</span> 跳躍或施展職業技能！踩著階梯一路往上爬（純粹玩無獎勵）。
-            </div>
-            <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-              <button onclick="startClimbGame()" class="rpg-btn px-5 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-300 text-slate-950 font-black text-sm sm:text-base border-b-4 border-emerald-700 cursor-pointer">
-                🚀 開始往上爬！
-              </button>
-              <button onclick="exitParkourGame()" class="rpg-btn px-4 py-2.5 rounded-2xl bg-slate-700 hover:bg-slate-600 text-white font-black text-xs sm:text-sm cursor-pointer">
-                🚪 返回小鎮
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div class="w-full max-w-[380px] grid grid-cols-3 gap-2">
-          <button type="button" onpointerdown="clSetInput('left', true)" onpointerup="clSetInput('left', false)" onpointerleave="clSetInput('left', false)" class="rpg-btn py-2 rounded-xl bg-slate-800 active:bg-emerald-600 border border-slate-600 font-black text-base cursor-pointer">
-            ◀ 向左
-          </button>
-          <button type="button" onpointerdown="clTriggerSkillInput(true)" onpointerup="clTriggerSkillInput(false)" class="rpg-btn py-2 rounded-xl bg-purple-700 active:bg-amber-500 border border-purple-400 font-black text-xs sm:text-sm text-amber-200 cursor-pointer">
-            🦘 跳躍/技能
-          </button>
-          <button type="button" onpointerdown="clSetInput('right', true)" onpointerup="clSetInput('right', false)" onpointerleave="clSetInput('right', false)" class="rpg-btn py-2 rounded-xl bg-slate-800 active:bg-emerald-600 border border-slate-600 font-black text-base cursor-pointer">
-            向右 ▶
-          </button>
-        </div>
-      </div>
-
       <div id="arcadeIcecreamPanel" class="hidden p-2.5 sm:p-3 flex-col items-center gap-2 overflow-y-auto flex-1">
         <div class="w-full flex flex-wrap items-center justify-between gap-2 bg-slate-950/90 border border-slate-700 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-black">
           <div class="flex items-center gap-3">
@@ -696,7 +651,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     class SoundAndMusicEngine {
       constructor() {
@@ -1354,9 +1309,13 @@
       });
     }
 
+    const remotePlayerLocalRx = {};
+    const remotePlayerSmoothPos = {};
+
     async function saveRoomState(syncFullRoom = false) {
       if (isLoggedIn && roomData.roles[currentRoleId]) {
         roomData.roles[currentRoleId].lastSeen = Date.now();
+        roomData.roles[currentRoleId]._heartbeat = (roomData.roles[currentRoleId]._heartbeat || 0) + 1;
       }
 
       if (isCloudConnected && db) {
@@ -1365,11 +1324,17 @@
           if (syncFullRoom || !isLoggedIn) {
             await setDoc(docRef, roomData, { merge: true });
           } else {
-            await setDoc(docRef, {
-              roles: {
-                [currentRoleId]: roomData.roles[currentRoleId]
-              }
-            }, { merge: true });
+            try {
+              await updateDoc(docRef, {
+                [`roles.${currentRoleId}`]: roomData.roles[currentRoleId]
+              });
+            } catch (updErr) {
+              await setDoc(docRef, {
+                roles: {
+                  [currentRoleId]: roomData.roles[currentRoleId]
+                }
+              }, { merge: true });
+            }
           }
         } catch (e) {
           console.warn('Cloud save fallback to local:', e);
@@ -1560,15 +1525,47 @@
         console.warn('Firebase init fallback:', e);
         roomData = loadLocalRoomFallback(currentRoomId);
       }
+      if (isCloudConnected && db) {
+        const initRoom = (document.getElementById('roomCodeInput')?.value.trim().toUpperCase()) || 'HAPPY888';
+        currentRoomId = initRoom;
+        subscribeToRoom(initRoom);
+      }
       refreshExistingKidsQuickList();
       syncLoginJobGridWithAccount();
     }
 
+    let subscribedRoomId = null;
+
+    function recordRemotePresenceFromIncoming(incomingRoles) {
+      const now = Date.now();
+      Object.entries(incomingRoles || {}).forEach(([rId, rData]) => {
+        if (rId === currentRoleId || !rData) return;
+        const prev = remotePlayerLocalRx[rId];
+        const sig = `${rData.x}_${rData.y}_${rData.dir}_${rData.lastSeen}_${rData._heartbeat || 0}`;
+        if (!prev) {
+          // 首次見到時，若對方剛上線或有活動，給予本地接收時間戳記
+          if ((rData.lastSeen || 0) > 0) {
+            remotePlayerLocalRx[rId] = { rxAt: now, sig };
+            remotePlayerSmoothPos[rId] = { x: rData.x || 740, y: rData.y || 520 };
+          }
+        } else if (prev.sig !== sig) {
+          remotePlayerLocalRx[rId] = { rxAt: now, sig };
+          if (!remotePlayerSmoothPos[rId]) {
+            remotePlayerSmoothPos[rId] = { x: rData.x || 740, y: rData.y || 520 };
+          }
+        }
+      });
+    }
+
     function subscribeToRoom(rId) {
+      if (unsubscribeRoom && subscribedRoomId === rId) {
+        return;
+      }
       if (unsubscribeRoom) {
         unsubscribeRoom();
         unsubscribeRoom = null;
       }
+      subscribedRoomId = rId;
       if (!isCloudConnected || !db) {
         roomData = loadLocalRoomFallback(rId);
         return;
@@ -1578,6 +1575,7 @@
         if (snap.exists()) {
           const incoming = snap.data();
           if (incoming && incoming.roles) {
+            recordRemotePresenceFromIncoming(incoming.roles);
             const myLocal = isLoggedIn && roomData.roles[currentRoleId] ? { ...roomData.roles[currentRoleId] } : null;
             roomData = incoming;
             if (myLocal && roomData.roles[currentRoleId]) {
@@ -1598,7 +1596,10 @@
         }
         refreshExistingKidsQuickList();
         syncLoginJobGridWithAccount();
-        if (isLoggedIn) updateHud();
+        if (isLoggedIn) {
+          checkAndShowKingApprovalAlerts();
+          updateHud();
+        }
       });
     }
 
@@ -1840,6 +1841,16 @@
       if (!isCloudConnected || !db) {
         roomData = loadLocalRoomFallback(currentRoomId);
       } else {
+        try {
+          const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId);
+          const snap = await getDoc(docRef);
+          if (snap.exists() && snap.data()?.roles) {
+            roomData = snap.data();
+            recordRemotePresenceFromIncoming(roomData.roles);
+          }
+        } catch (fetchErr) {
+          console.warn('Pre-login getDoc warning:', fetchErr);
+        }
         subscribeToRoom(currentRoomId);
       }
 
@@ -2308,8 +2319,7 @@
         keysDown[e.key] = true;
         if ((e.code === 'Space' || e.key === 'Control' || e.code === 'ControlLeft' || e.code === 'ControlRight') && !e.repeat) {
           e.preventDefault();
-          if (!document.getElementById('arcadeClimbPanel').classList.contains('hidden')) clTriggerSkillInput(true);
-          else if (!document.getElementById('arcadeIcecreamPanel').classList.contains('hidden')) { if (e.code === 'Space') dropIcecreamBall(); }
+          if (!document.getElementById('arcadeIcecreamPanel').classList.contains('hidden')) { if (e.code === 'Space') dropIcecreamBall(); }
           else pkTriggerSkillInput(true);
         }
         return;
@@ -2370,7 +2380,6 @@
       keysDown[e.key] = false;
       if (!document.getElementById('parkourModal').classList.contains('hidden')) {
         if (e.code === 'Space' || e.key === 'Control' || e.code === 'ControlLeft' || e.code === 'ControlRight') {
-          clTriggerSkillInput(false);
           pkTriggerSkillInput(false);
         }
       }
@@ -2507,7 +2516,8 @@
       }
 
       const now = Date.now();
-      if (now - lastSyncPush > 800) {
+      const pushInterval = isMovingNow ? 220 : 2500;
+      if (now - lastSyncPush > pushInterval) {
         lastSyncPush = now;
         saveRoomState(false);
       }
@@ -2576,17 +2586,31 @@
             jumpZ: player.jumpZ,
             isSelf: true
           });
-        } else if (now - (rData.lastSeen || 0) < 30000) {
-          renderList.push({
-            id: rId,
-            data: rData,
-            x: rData.x || 740,
-            y: rData.y || 520,
-            dir: rData.dir || 'down',
-            walkAnim: 0,
-            jumpZ: 0,
-            isSelf: false
-          });
+        } else {
+          const rxInfo = remotePlayerLocalRx[rId];
+          const isOnlineLocalRx = rxInfo && (now - rxInfo.rxAt < 90000);
+          const isOnlineWallClock = Math.abs(now - (rData.lastSeen || 0)) < 45000;
+          if (isOnlineLocalRx || isOnlineWallClock) {
+            const targetX = rData.x || 740;
+            const targetY = rData.y || 520;
+            if (!remotePlayerSmoothPos[rId]) {
+              remotePlayerSmoothPos[rId] = { x: targetX, y: targetY };
+            }
+            const sp = remotePlayerSmoothPos[rId];
+            const distMove = Math.hypot(targetX - sp.x, targetY - sp.y);
+            sp.x += (targetX - sp.x) * 0.25;
+            sp.y += (targetY - sp.y) * 0.25;
+            renderList.push({
+              id: rId,
+              data: rData,
+              x: sp.x,
+              y: sp.y,
+              dir: rData.dir || 'down',
+              walkAnim: distMove > 1.5 ? timestamp * 0.015 : 0,
+              jumpZ: 0,
+              isSelf: false
+            });
+          }
         }
       });
 
@@ -6170,7 +6194,11 @@
       const onlineEl = document.getElementById('onlinePlayersList');
       if (onlineEl) {
         const now = Date.now();
-        const activePlayers = Object.entries(roomData.roles || {}).filter(([id, r]) => id === currentRoleId || now - (r.lastSeen || 0) < 30000);
+        const activePlayers = Object.entries(roomData.roles || {}).filter(([id, r]) => {
+          if (id === currentRoleId) return true;
+          const rxInfo = remotePlayerLocalRx[id];
+          return (rxInfo && now - rxInfo.rxAt < 90000) || Math.abs(now - (r.lastSeen || 0)) < 45000;
+        });
         onlineEl.innerHTML = activePlayers.map(([id, r]) => {
           const j = JOBS_DATA.find(x => x.id === r.currentJobId) || JOBS_DATA[0];
           return `<span class="bg-slate-800 px-2 py-0.5 rounded-lg text-amber-200">${id === 'parent' ? '👑' : j.icon} ${r.customName}</span>`;
@@ -6350,8 +6378,6 @@
 
     window.exitParkourGame = function() {
       pkState.running = false;
-      clState.running = false;
-      if (clState.rafId) { cancelAnimationFrame(clState.rafId); clState.rafId = null; }
       if (pkState.rafId) {
         cancelAnimationFrame(pkState.rafId);
         pkState.rafId = null;
@@ -6421,8 +6447,6 @@
 
     function finishParkourRun(reasonText) {
       pkState.running = false;
-      clState.running = false;
-      if (clState.rafId) { cancelAnimationFrame(clState.rafId); clState.rafId = null; }
       if (pkState.rafId) {
         cancelAnimationFrame(pkState.rafId);
         pkState.rafId = null;
@@ -6671,260 +6695,18 @@
     let matchMoves = 0;
     let matchRewardClaimed = false;
 
-    const clState = {
-      running: false,
-      rafId: null,
-      lastTs: 0,
-      px: 190,
-      py: 350,
-      vx: 0,
-      vy: 0,
-      floor: 1,
-      bestFloor: 1,
-      maxHeightClimbed: 0,
-      platforms: [],
-      left: false,
-      right: false,
-      airJumpsLeft: 0,
-      dashTimer: 0,
-      dashCooldown: 0,
-      chargeVal: 0,
-      isCharging: false
-    };
-
-    window.clSetInput = function(dir, isDown) {
-      if (dir === 'left') clState.left = isDown;
-      if (dir === 'right') clState.right = isDown;
-    };
-
-    window.clTriggerSkillInput = function(isDown) {
-      if (!clState.running) return;
-      const mech = getCurrentPlayerMechanic().mech;
-      if (isDown) {
-        if (mech === 'charge_jump') {
-          clState.isCharging = true;
-        } else if (mech === 'double_jump') {
-          clState.vy = -390;
-          clState.airJumpsLeft = Math.max(0, clState.airJumpsLeft - 1);
-          sfx.playTone(620, 'sine', 0.1, 0, 0.08);
-        } else if (mech === 'dash_charge' || mech === 'blink_burst') {
-          if (clState.dashCooldown <= 0) {
-            const dirSign = clState.left ? -1 : (clState.right ? 1 : 0);
-            clState.vx = dirSign * 420;
-            clState.vy = -370;
-            clState.dashTimer = 0.16;
-            clState.dashCooldown = 0.65;
-            sfx.playInteract();
-          }
-        } else {
-          // 疾行跑步：靈活跳躍
-          clState.vy = -370;
-          sfx.playTone(540, 'sine', 0.09, 0, 0.07);
-        }
-      } else {
-        if (mech === 'charge_jump' && clState.isCharging) {
-          const boost = 360 + clState.chargeVal * 210;
-          clState.isCharging = false;
-          clState.chargeVal = 0;
-          clState.vy = -boost;
-          sfx.playTone(450, 'sine', 0.14, 0, 0.09);
-        }
-      }
-    };
-
-    function spawnClimbPlatform(yPos, forceNormal = false) {
-      const types = ['normal', 'normal', 'normal', 'spring', 'fragile'];
-      const type = forceNormal ? 'normal' : types[Math.floor(Math.random() * types.length)];
-      const w = 84;
-      const x = 14 + Math.random() * (380 - 28 - w);
-      return {
-        id: Math.random(),
-        x,
-        y: yPos,
-        w,
-        h: 12,
-        type,
-        broken: false
-      };
-    }
-
-    window.startClimbGame = function() {
-      sfx.playInteract();
-      const overlay = document.getElementById('clOverlayScreen');
-      if (overlay) overlay.classList.add('hidden');
-
-      clState.running = true;
-      clState.px = 190;
-      clState.py = 345;
-      clState.vx = 0;
-      clState.vy = -360;
-      clState.floor = 1;
-      clState.maxHeightClimbed = 0;
-      clState.airJumpsLeft = 1;
-      clState.dashTimer = 0;
-      clState.dashCooldown = 0;
-      clState.chargeVal = 0;
-      clState.isCharging = false;
-      clState.platforms = [
-        { id: 1, x: 145, y: 375, w: 92, h: 12, type: 'normal', broken: false }
-      ];
-      for (let i = 1; i < 8; i++) {
-        clState.platforms.push(spawnClimbPlatform(375 - i * 54, i < 2));
-      }
-
-      clState.lastTs = performance.now();
-      if (clState.rafId) cancelAnimationFrame(clState.rafId);
-      clState.rafId = requestAnimationFrame(climbLoop);
-    };
-
-    function finishClimbRun() {
-      clState.running = false;
-      if (clState.rafId) {
-        cancelAnimationFrame(clState.rafId);
-        clState.rafId = null;
-      }
-      if (clState.floor > clState.bestFloor) clState.bestFloor = clState.floor;
-      updateArcadeLeaderboardRecord('climb', clState.bestFloor, `${clState.bestFloor}F`, false);
-      sfx.playTone(220, 'sawtooth', 0.25, 0, 0.08);
-
-      const overlay = document.getElementById('clOverlayScreen');
-      if (overlay) overlay.classList.remove('hidden');
-      document.getElementById('clOverlayTitle').textContent = `🪜 挑戰結束（爬到 ${clState.floor}F）`;
-      document.getElementById('clOverlayDesc').innerHTML = `最高紀錄：<span class="text-emerald-300 font-black">${clState.bestFloor}F</span> · 純粹玩（無獎勵）`;
-    }
-
-    function climbLoop(ts) {
-      if (!clState.running) return;
-      const dt = Math.min(0.05, (ts - clState.lastTs) / 1000);
-      clState.lastTs = ts;
-
-      const mech = getCurrentPlayerMechanic().mech;
-      if (clState.dashCooldown > 0) clState.dashCooldown = Math.max(0, clState.dashCooldown - dt);
-      if (clState.isCharging) clState.chargeVal = Math.min(1, clState.chargeVal + dt * 1.4);
-
-      const moveSpd = mech === 'sprint_run' ? 285 : 215;
-      if (clState.dashTimer > 0) {
-        clState.dashTimer -= dt;
-      } else {
-        let dirX = 0;
-        if (clState.left || keysDown['ArrowLeft'] || keysDown['a'] || keysDown['A']) dirX -= 1;
-        if (clState.right || keysDown['ArrowRight'] || keysDown['d'] || keysDown['D']) dirX += 1;
-        clState.vx = dirX * moveSpd;
-      }
-
-      clState.px += clState.vx * dt;
-      if (clState.px < 16) clState.px = 16;
-      if (clState.px > 364) clState.px = 364;
-
-      const prevPy = clState.py;
-      clState.vy += 820 * dt;
-      clState.py += clState.vy * dt;
-
-      // 當角色往上爬超過中線（y < 185）時，畫面與樓梯往下捲動，樓層上升
-      if (clState.py < 185) {
-        const lift = 185 - clState.py;
-        clState.py = 185;
-        clState.maxHeightClimbed += lift;
-        clState.floor = Math.max(1, 1 + Math.floor(clState.maxHeightClimbed / 54));
-        clState.platforms.forEach(p => { p.y += lift; });
-      }
-
-      for (let i = clState.platforms.length - 1; i >= 0; i--) {
-        const p = clState.platforms[i];
-        if (p.y > 440) {
-          clState.platforms.splice(i, 1);
-          continue;
-        }
-        // 往下落時踩到階梯
-        if (!p.broken && clState.vy >= 0 && prevPy <= p.y + 4 && clState.py >= p.y && clState.px >= p.x - 10 && clState.px <= p.x + p.w + 10) {
-          clState.py = p.y;
-          if (p.type === 'spring') {
-            clState.vy = -520;
-            sfx.playTone(680, 'sine', 0.12, 0, 0.08);
-          } else {
-            clState.vy = -360;
-            sfx.playTone(480, 'sine', 0.08, 0, 0.06);
-          }
-          if (p.type === 'fragile') {
-            p.broken = true;
-          }
-          clState.airJumpsLeft = mech === 'double_jump' ? 1 : 0;
-        }
-      }
-
-      while (clState.platforms.length < 8) {
-        const minY = clState.platforms.reduce((m, p) => Math.min(m, p.y), 350);
-        clState.platforms.push(spawnClimbPlatform(minY - 54, false));
-      }
-
-      document.getElementById('clFloorText').textContent = `${clState.floor}F`;
-      document.getElementById('clBestText').textContent = `${Math.max(clState.bestFloor, clState.floor)}F`;
-
-      drawClimbFrame();
-
-      if (clState.py > 435) {
-        return finishClimbRun();
-      }
-
-      clState.rafId = requestAnimationFrame(climbLoop);
-    }
-
-    function drawClimbFrame() {
-      const c = document.getElementById('climbCanvas');
-      if (!c) return;
-      const pCtx = c.getContext('2d');
-      pCtx.clearRect(0, 0, c.width, c.height);
-
-      pCtx.fillStyle = '#091629';
-      pCtx.fillRect(0, 0, c.width, c.height);
-
-      clState.platforms.forEach(p => {
-        if (p.broken) return;
-        if (p.type === 'normal') {
-          pCtx.fillStyle = '#22c55e';
-          pCtx.fillRect(p.x, p.y, p.w, p.h);
-          pCtx.fillStyle = '#86efac';
-          pCtx.fillRect(p.x, p.y, p.w, 4);
-        } else if (p.type === 'spring') {
-          pCtx.fillStyle = '#38bdf8';
-          pCtx.fillRect(p.x, p.y, p.w, p.h);
-          pCtx.fillStyle = '#facc15';
-          pCtx.fillRect(p.x + 12, p.y - 4, p.w - 24, 4);
-        } else if (p.type === 'fragile') {
-          pCtx.fillStyle = '#fb923c';
-          pCtx.fillRect(p.x, p.y, p.w, p.h);
-        }
-      });
-
-      const me = roomData.roles?.[currentRoleId] || {};
-      const faceDir = clState.left ? 'left' : (clState.right ? 'right' : 'down');
-      drawPaperDollCharacter(pCtx, clState.px, clState.py - 10, 0.78, 'preview', me, clState.running ? performance.now() * 0.015 : 0, false, faceDir, 0);
-
-      if (clState.isCharging) {
-        pCtx.fillStyle = 'rgba(15,23,42,0.9)';
-        pCtx.fillRect(clState.px - 20, clState.py - 52, 40, 6);
-        pCtx.fillStyle = clState.chargeVal > 0.85 ? '#ef4444' : '#facc15';
-        pCtx.fillRect(clState.px - 19, clState.py - 51, 38 * clState.chargeVal, 4);
-      }
-    }
-
     window.switchArcadeTab = function(tabName) {
       sfx.playNav();
       renderLeaderboardHoverRows();
       const stairsPanel = document.getElementById('arcadeStairsPanel');
-      const climbPanel = document.getElementById('arcadeClimbPanel');
       const matchPanel = document.getElementById('arcadeMatchPanel');
       const icecreamPanel = document.getElementById('arcadeIcecreamPanel');
       const tabStairs = document.getElementById('tabGameStairs');
-      const tabClimb = document.getElementById('tabGameClimb');
       const tabMatch = document.getElementById('tabGameMatch');
       const tabIcecream = document.getElementById('tabGameIcecream');
 
       pkState.running = false;
-      clState.running = false;
       icState.running = false;
-      if (icState.rafId) { cancelAnimationFrame(icState.rafId); icState.rafId = null; }
-      if (clState.rafId) { cancelAnimationFrame(clState.rafId); clState.rafId = null; }
       if (pkState.rafId) { cancelAnimationFrame(pkState.rafId); pkState.rafId = null; }
       if (icState.rafId) { cancelAnimationFrame(icState.rafId); icState.rafId = null; }
 
@@ -6932,10 +6714,6 @@
       const activeCls = 'rpg-btn px-2.5 py-1.5 rounded-xl font-black text-xs bg-amber-400 text-slate-950 cursor-pointer';
 
       if (stairsPanel) stairsPanel.classList.toggle('hidden', tabName !== 'stairs');
-      if (climbPanel) {
-        climbPanel.classList.toggle('hidden', tabName !== 'climb');
-        climbPanel.classList.toggle('flex', tabName === 'climb');
-      }
       if (matchPanel) {
         matchPanel.classList.toggle('hidden', tabName !== 'match');
         matchPanel.classList.toggle('flex', tabName === 'match');
@@ -6946,17 +6724,11 @@
       }
 
       if (tabStairs) tabStairs.className = tabName === 'stairs' ? activeCls : inactiveCls;
-      if (tabClimb) tabClimb.className = tabName === 'climb' ? activeCls : inactiveCls;
       if (tabMatch) tabMatch.className = tabName === 'match' ? activeCls : inactiveCls;
       if (tabIcecream) tabIcecream.className = tabName === 'icecream' ? activeCls : inactiveCls;
 
       if (tabName === 'match') {
         if (matchCards.length === 0) initMatchGame();
-      } else if (tabName === 'climb') {
-        const mechInfo = getCurrentPlayerMechanic();
-        const clBadge = document.getElementById('clActiveSkillBadge');
-        if (clBadge) clBadge.textContent = mechInfo.tag;
-        drawClimbFrame();
       } else if (tabName === 'icecream') {
         drawIcecreamFrame();
       } else {
@@ -7062,7 +6834,6 @@
     // ==================== 遊玩場：排行榜 & 疊冰淇淋 ====================
     const arcadeRecords = {
       stairs: { name: '尚未紀錄', score: 0, label: 'B0' },
-      climb: { name: '尚未紀錄', score: 0, label: '0F' },
       match: { name: '尚未紀錄', score: 999, label: '尚未完成' },
       icecream: { name: '尚未紀錄', score: 0, label: '0 球' }
     };
@@ -7097,7 +6868,6 @@
       if (!box) return;
       box.innerHTML = `
         <div>🏃 下樓梯第一名：<span class="text-amber-300">${arcadeRecords.stairs.name}</span>（${arcadeRecords.stairs.label}）</div>
-        <div>🪜 上樓梯第一名：<span class="text-emerald-300">${arcadeRecords.climb.name}</span>（${arcadeRecords.climb.label}）</div>
         <div>🃏 對對碰第一名：<span class="text-sky-300">${arcadeRecords.match.name}</span>（${arcadeRecords.match.label}）</div>
         <div>🍨 疊冰淇淋第一名：<span class="text-pink-300">${arcadeRecords.icecream.name}</span>（${arcadeRecords.icecream.label}）</div>
       `;
@@ -7341,6 +7111,11 @@
     }, 1000);
 
     document.getElementById('roomCodeInput')?.addEventListener('input', () => {
+      const val = document.getElementById('roomCodeInput')?.value.trim().toUpperCase() || 'HAPPY888';
+      if (val && isCloudConnected && db) {
+        currentRoomId = val;
+        subscribeToRoom(val);
+      }
       refreshExistingKidsQuickList();
       syncLoginJobGridWithAccount();
     });
