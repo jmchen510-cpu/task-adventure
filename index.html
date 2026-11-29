@@ -1598,7 +1598,7 @@
       Object.entries(incomingRoles || {}).forEach(([rId, rData]) => {
         if (rId === currentRoleId || !rData) return;
         const prev = remotePlayerLocalRx[rId];
-        const sig = `${rData.x}_${rData.y}_${rData.dir}_${rData.lastSeen}_${rData._heartbeat || 0}`;
+        const sig = `${rData.x}_${rData.y}_${rData.dir}_${rData._heartbeat || 0}`;
         if (!prev) {
           // 首次見到時，若對方剛上線或有活動，給予本地接收時間戳記
           if ((rData.lastSeen || 0) > 0) {
@@ -1910,20 +1910,55 @@
       currentRoomId = rawRoom || 'HAPPY888';
       document.getElementById('roomCodeInput').value = currentRoomId;
 
-      if (!isCloudConnected || !db) {
-        roomData = loadLocalRoomFallback(currentRoomId);
-      } else {
+      const localSavedRoom = loadLocalRoomFallback(currentRoomId);
+      let cloudRoom = null;
+
+      if (isCloudConnected && db) {
         try {
           const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId);
           const snap = await getDoc(docRef);
           if (snap.exists() && snap.data()?.roles) {
-            roomData = snap.data();
-            ensureDailyQuestsReady();
-            recordRemotePresenceFromIncoming(roomData.roles);
+            cloudRoom = snap.data();
           }
         } catch (fetchErr) {
           console.warn('Pre-login getDoc warning:', fetchErr);
         }
+      }
+
+      // 合併雲端與本機房間資料（避免其中一方暫時缺漏或較舊時遺失既有角色與進度）
+      const baseRoom = cloudRoom || localSavedRoom || createDefaultRoomState();
+      const mergedRoles = { ...(localSavedRoom?.roles || {}), ...(cloudRoom?.roles || {}) };
+      Object.keys(mergedRoles).forEach(rId => {
+        const lRole = localSavedRoom?.roles?.[rId];
+        const cRole = cloudRoom?.roles?.[rId];
+        if (lRole && cRole) {
+          mergedRoles[rId] = {
+            ...lRole,
+            ...cRole,
+            gold: Math.max(lRole.gold || 0, cRole.gold || 0),
+            jobCoins: Math.max(lRole.jobCoins || 0, cRole.jobCoins || 0),
+            copperKeys: Math.max(lRole.copperKeys || 0, cRole.copperKeys || 0),
+            goldKeys: Math.max(lRole.goldKeys || 0, cRole.goldKeys || 0),
+            ownedItems: Array.from(new Set([...(lRole.ownedItems || []), ...(cRole.ownedItems || [])])),
+            ownedGachas: Array.from(new Set([...(lRole.ownedGachas || []), ...(cRole.ownedGachas || [])])),
+            acceptedQuestIds: Array.from(new Set([...(lRole.acceptedQuestIds || []), ...(cRole.acceptedQuestIds || [])])),
+            schedule: (Array.isArray(cRole.schedule) && cRole.schedule.length >= (lRole.schedule?.length || 0)) ? cRole.schedule : (lRole.schedule || []),
+            deposits: (Array.isArray(cRole.deposits) && cRole.deposits.length >= (lRole.deposits?.length || 0)) ? cRole.deposits : (lRole.deposits || []),
+            jobs: { ...(lRole.jobs || {}), ...(cRole.jobs || {}) },
+            equipped: (cRole.equipped && Object.keys(cRole.equipped).length > 0) ? cRole.equipped : (lRole.equipped || {})
+          };
+        }
+      });
+
+      roomData = {
+        ...createDefaultRoomState(),
+        ...baseRoom,
+        roles: mergedRoles
+      };
+      ensureDailyQuestsReady();
+      recordRemotePresenceFromIncoming(roomData.roles);
+
+      if (isCloudConnected && db) {
         subscribeToRoom(currentRoomId);
       }
 
@@ -1944,19 +1979,16 @@
           return showToast('✏️ 請先輸入你的冒險名字，或點選上方已有角色！');
         }
 
-        const previewJob = JOBS_DATA.find(j => j.id === previewedJobId) || JOBS_DATA[0];
-        // Directly search roomData (which was just fetched from Firestore via getDoc) first, then fallback to local
+        const cleanKidName = kidName.trim().toLowerCase();
         let existing = null;
         for (const [rId, rObj] of Object.entries(roomData.roles || {})) {
-          if (rId !== 'parent' && rObj && (rObj.customName || '').trim().toLowerCase() === kidName.toLowerCase()) {
+          if (rId !== 'parent' && rObj && (rObj.customName || '').trim().toLowerCase() === cleanKidName) {
             existing = { id: rId, data: rObj };
             break;
           }
         }
-        if (!existing) {
-          existing = findExistingKidByName(kidName);
-        }
 
+        const previewJob = JOBS_DATA.find(j => j.id === previewedJobId) || JOBS_DATA[0];
         const isPreviewUnlocked = existing
           ? Boolean(existing.data.jobs?.[previewJob.id]?.unlocked)
           : previewJob.tier === 'starter';
@@ -1967,11 +1999,12 @@
 
         if (existing) {
           currentRoleId = existing.id;
-          // Preserve all accumulated progress (gold, jobCoins, jobs, ownedItems, equipped, ownedGachas, schedule, deposits, keys)
+          // 保留既有完整進度，僅在未在登入畫面手動改選時維持原外觀/職業，或套用本次已解鎖選擇
+          const keepJobId = existing.data.jobs?.[previewJob.id]?.unlocked ? previewJob.id : (existing.data.currentJobId || 'M-01');
           roomData.roles[currentRoleId] = {
             ...existing.data,
             customName: existing.data.customName || kidName,
-            currentJobId: selectedStarterJobId || existing.data.currentJobId,
+            currentJobId: keepJobId,
             appearanceId: selectedAppearanceId || existing.data.appearanceId,
             lastSeen: Date.now()
           };
@@ -2588,6 +2621,7 @@
         me.x = Math.round(player.x);
         me.y = Math.round(player.y);
         me.dir = player.dir;
+        me.jumpZ = Math.round(player.jumpZ || 0);
         me.lastSeen = Date.now();
       }
 
@@ -2624,7 +2658,7 @@
       }
     }
 
-    function drawWorld(timestamp) {
+    function drawWorld(timestamp, dt = 0.016) {
       const timeState = getEffectiveTimeState();
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -2690,26 +2724,31 @@
           });
         } else {
           const rxInfo = remotePlayerLocalRx[rId];
-          const isOnlineLocalRx = rxInfo && (now - rxInfo.rxAt < 90000);
-          const isOnlineWallClock = Math.abs(now - (rData.lastSeen || 0)) < 45000;
+          const isOnlineLocalRx = rxInfo && (now - rxInfo.rxAt < 120000);
+          const isOnlineWallClock = Math.abs(now - (rData.lastSeen || 0)) < 60000;
           if (isOnlineLocalRx || isOnlineWallClock) {
-            const targetX = rData.x || 740;
-            const targetY = rData.y || 520;
+            const targetX = typeof rData.x === 'number' ? rData.x : 740;
+            const targetY = typeof rData.y === 'number' ? rData.y : 520;
             if (!remotePlayerSmoothPos[rId]) {
               remotePlayerSmoothPos[rId] = { x: targetX, y: targetY };
             }
             const sp = remotePlayerSmoothPos[rId];
             const distMove = Math.hypot(targetX - sp.x, targetY - sp.y);
-            sp.x += (targetX - sp.x) * 0.25;
-            sp.y += (targetY - sp.y) * 0.25;
+            const lerpFactor = Math.min(1, Math.max(0.25, dt * 16));
+            sp.x += (targetX - sp.x) * lerpFactor;
+            sp.y += (targetY - sp.y) * lerpFactor;
+            if (distMove > 180) {
+              sp.x = targetX;
+              sp.y = targetY;
+            }
             renderList.push({
               id: rId,
               data: rData,
               x: sp.x,
               y: sp.y,
               dir: rData.dir || 'down',
-              walkAnim: distMove > 1.5 ? timestamp * 0.015 : 0,
-              jumpZ: 0,
+              walkAnim: distMove > 0.5 ? timestamp * 0.016 : 0,
+              jumpZ: rData.jumpZ || 0,
               isSelf: false
             });
           }
@@ -4051,7 +4090,7 @@
         if (ft.life <= 0) floatingTexts.splice(i, 1);
       }
 
-      drawWorld(timestamp);
+      drawWorld(timestamp, dt);
       requestAnimationFrame(gameLoop);
     }
 
@@ -6675,7 +6714,7 @@
       let stillStandingOnPlat = null;
 
       if (pkState.standingPlatId !== null && pkState.vy >= 0) {
-        const curStand = pkState.platforms.find(item => item.id === pkState.standingPlatId && !item.broken);
+        const curStand = pkState.platforms.find(item => item.id === pkState.standingPlatId && (!item.broken || item.breakTimer < 1.0));
         if (curStand && pkState.px >= curStand.x - 10 && pkState.px <= curStand.x + curStand.w + 10) {
           stillStandingOnPlat = curStand;
         } else {
@@ -6714,7 +6753,7 @@
         }
         if (p.broken) {
           p.breakTimer += dt;
-          if (p.breakTimer > 2.0) {
+          if (p.breakTimer > 1.0) {
             if (pkState.standingPlatId === p.id) pkState.standingPlatId = null;
             pkState.platforms.splice(i, 1);
             continue;
@@ -6726,7 +6765,7 @@
           continue;
         }
 
-        if (!stillStandingOnPlat && !p.broken && pkState.vy >= 0 && prevPy <= p.y + 8 && pkState.py >= p.y - 2 && pkState.px >= p.x - 10 && pkState.px <= p.x + p.w + 10) {
+        if (!stillStandingOnPlat && (!p.broken || p.breakTimer < 1.0) && pkState.vy >= 0 && prevPy <= p.y + 8 && pkState.py >= p.y - 2 && pkState.px >= p.x - 10 && pkState.px <= p.x + p.w + 10) {
           pkState.py = p.y;
           pkState.vy = 0;
           pkState.onGround = true;
@@ -6829,7 +6868,7 @@
           pCtx.fillStyle = '#facc15';
           pCtx.fillRect(p.x + 12, p.y - 4, p.w - 24, 4);
         } else if (p.type === 'fragile') {
-          const remRatio = p.broken ? Math.max(0.15, 1 - (p.breakTimer / 2.0)) : 1;
+          const remRatio = p.broken ? Math.max(0.15, 1 - (p.breakTimer / 1.0)) : 1;
           pCtx.fillStyle = p.broken ? `rgba(251, 146, 60, ${0.25 + 0.75 * remRatio})` : '#fb923c';
           pCtx.fillRect(p.x, p.y, p.w, p.h);
           if (p.broken) {
