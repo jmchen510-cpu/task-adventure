@@ -651,7 +651,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteField, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     class SoundAndMusicEngine {
       constructor() {
@@ -1322,7 +1322,7 @@
         try {
           const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId);
           if (syncFullRoom) {
-            await setDoc(docRef, roomData, { merge: true });
+            await setDoc(docRef, roomData);
           } else if (isLoggedIn && roomData.roles[currentRoleId]) {
             try {
               await updateDoc(docRef, {
@@ -1348,11 +1348,13 @@
 
       try {
         const storageKey = `starlight_room_${currentRoomId}`;
-        const existingRaw = localStorage.getItem(storageKey);
-        if (existingRaw && !syncFullRoom && isLoggedIn) {
-          const parsed = JSON.parse(existingRaw);
-          if (parsed && parsed.roles) {
-            mergeIncomingRoles(parsed.roles);
+        if (!isCloudConnected) {
+          const existingRaw = localStorage.getItem(storageKey);
+          if (existingRaw && !syncFullRoom && isLoggedIn) {
+            const parsed = JSON.parse(existingRaw);
+            if (parsed && parsed.roles) {
+              mergeIncomingRoles(parsed.roles);
+            }
           }
         }
         localStorage.setItem(storageKey, JSON.stringify(roomData));
@@ -1870,9 +1872,9 @@
 
       if (selectedLoginRole === 'parent') {
         const pin = document.getElementById('loginPinInput')?.value.trim() || '';
-        const expectedPin = roomData.parentPin || '0000';
+        const expectedPin = String(roomData.parentPin || '0000').trim();
         if (pin !== expectedPin) {
-          return showToast('❌ 國王密碼錯誤，請重新確認！');
+          return showToast(`❌ 國王密碼錯誤（目前房間密碼不是 ${pin}），請重新確認！`);
         }
         currentRoleId = 'parent';
         if (!roomData.roles.parent) {
@@ -6012,6 +6014,16 @@
       if (!k) return;
       const name = k.customName;
       delete roomData.roles[kidId];
+      delete remotePlayerLocalRx[kidId];
+      delete remotePlayerSmoothPos[kidId];
+      if (isCloudConnected && db) {
+        try {
+          const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId);
+          await updateDoc(docRef, {
+            [`roles.${kidId}`]: deleteField()
+          });
+        } catch (e) {}
+      }
       sfx.playNav();
       await saveRoomState(true);
       renderReviewCenter();
@@ -6122,6 +6134,16 @@
       }
       roomData.parentPin = val;
       sfx.playInteract();
+      if (isCloudConnected && db) {
+        try {
+          const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId);
+          await setDoc(docRef, { parentPin: val }, { merge: true });
+        } catch (err) {
+          console.error('Failed to save parentPin to Firestore:', err);
+          showToast(`❌ 雲端儲存密碼失敗：${err.message || err}`);
+          return;
+        }
+      }
       await saveRoomState(true);
       renderReviewCenter();
       showToast(`🔐 國王管理員密碼已成功更新為【${val}】！`);
