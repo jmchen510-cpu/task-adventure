@@ -545,15 +545,18 @@
         <button id="tabGameMaze" onclick="switchArcadeTab('maze')" class="rpg-btn px-2.5 py-1.5 rounded-xl font-black text-xs bg-slate-800 text-slate-200 border border-slate-600 cursor-pointer">
           🌀 走迷宮
         </button>
+        <button id="tabGameDodge" onclick="switchArcadeTab('dodge')" class="rpg-btn px-2.5 py-1.5 rounded-xl font-black text-xs bg-slate-800 text-slate-200 border border-slate-600 cursor-pointer">
+          🟡 閃子彈
+        </button>
 
-        <!-- 遊戲排行榜：滑鼠移上去查看第一名創紀錄者 -->
+        <!-- 遊戲排行榜：滑鼠移上去查看第一名與第二名創紀錄者 -->
         <div class="relative group inline-block">
           <button type="button" class="px-2.5 py-1.5 rounded-xl font-black text-xs bg-indigo-900/90 text-amber-300 border border-amber-400/60 cursor-default">
-            🏆 排行榜
+            🏆 排行榜 (第1·2名)
           </button>
-          <div id="arcadeLeaderboardHoverCard" class="hidden group-hover:block absolute right-0 top-full mt-1.5 w-64 bg-slate-950/98 border-2 border-amber-400 rounded-2xl p-3 text-left shadow-2xl z-50 space-y-1.5 text-xs">
-            <div class="font-black text-amber-300 border-b border-slate-800 pb-1">👑 遊玩場第一名紀錄（滑鼠移入查看）</div>
-            <div id="leaderboardHoverRows" class="space-y-1 text-slate-200 font-bold"></div>
+          <div id="arcadeLeaderboardHoverCard" class="hidden group-hover:block absolute right-0 top-full mt-1.5 w-80 bg-slate-950/98 border-2 border-amber-400 rounded-2xl p-3 text-left shadow-2xl z-50 space-y-2 text-xs max-h-80 overflow-y-auto">
+            <div class="font-black text-amber-300 border-b border-slate-800 pb-1">👑 遊玩場排名榜（第 1 名 & 第 2 名）</div>
+            <div id="leaderboardHoverRows" class="space-y-2 text-slate-200 font-bold"></div>
           </div>
         </div>
       </div>
@@ -689,6 +692,50 @@
           <button type="button" onpointerdown="mzSetInput('right', true)" onpointerup="mzSetInput('right', false)" onpointerleave="mzSetInput('right', false)" onpointercancel="mzSetInput('right', false)" class="rpg-btn py-2 rounded-xl bg-slate-800 active:bg-cyan-600 border border-slate-600 font-black text-base cursor-pointer">▶</button>
           <div></div>
           <button type="button" onpointerdown="mzSetInput('down', true)" onpointerup="mzSetInput('down', false)" onpointerleave="mzSetInput('down', false)" onpointercancel="mzSetInput('down', false)" class="rpg-btn py-2 rounded-xl bg-slate-800 active:bg-cyan-600 border border-slate-600 font-black text-base cursor-pointer">▼</button>
+          <div></div>
+        </div>
+      </div>
+
+      <!-- 閃子彈生存挑戰面板 -->
+      <div id="arcadeDodgePanel" class="hidden p-2.5 sm:p-3 flex-col items-center gap-2 overflow-y-auto flex-1">
+        <div class="w-full flex flex-wrap items-center justify-between gap-2 bg-slate-950/90 border border-slate-700 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-black">
+          <div class="flex items-center gap-3">
+            <span class="text-yellow-300">⏱️ 存活秒數：<span id="dgTimeText" class="font-game text-base">0.0</span>s</span>
+            <span class="text-emerald-300">🏆 個人最佳：<span id="dgBestText" class="font-game">0.0</span>s</span>
+            <span class="text-rose-300">🟡 子彈數：<span id="dgCountText" class="font-game">0</span></span>
+          </div>
+          <span class="text-xs text-slate-300">黑點閃躲黃色子彈！</span>
+        </div>
+
+        <div class="relative rounded-2xl overflow-hidden border-2 border-yellow-400/80 bg-slate-100 shadow-inner">
+          <canvas id="dodgeCanvas" width="380" height="380" class="block max-w-full touch-none"></canvas>
+          <div id="dgOverlayScreen" class="absolute inset-0 bg-slate-950/85 flex flex-col items-center justify-center p-4 text-center space-y-3">
+            <div class="text-4xl">⚫💨🟡</div>
+            <div id="dgOverlayTitle" class="font-black text-xl text-yellow-300">閃子彈極限生存戰！</div>
+            <div id="dgOverlayDesc" class="text-xs sm:text-sm text-slate-200 max-w-sm leading-relaxed">
+              你是畫面中的<span class="text-white font-black bg-slate-800 px-1.5 py-0.5 rounded">小黑點 ⚫</span>，四面八方會射出<span class="text-yellow-300 font-black">小顆黃色子彈 🟡</span>！<br>
+              使用 <span class="text-amber-300 font-black">方向鍵 / WASD / 滑鼠或觸控拖曳</span> 閃躲，撐越久排名越高！
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              <button onclick="startDodgeGame()" class="rpg-btn px-5 py-2.5 rounded-2xl bg-gradient-to-r from-yellow-400 to-amber-400 text-slate-950 font-black text-sm sm:text-base border-b-4 border-amber-700 cursor-pointer">
+                🚀 開始閃子彈！
+              </button>
+              <button onclick="exitParkourGame()" class="rpg-btn px-4 py-2.5 rounded-2xl bg-slate-700 hover:bg-slate-600 text-white font-black text-xs sm:text-sm cursor-pointer">
+                🚪 返回小鎮
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-1.5 w-44">
+          <div></div>
+          <button type="button" onpointerdown="dgSetInput('up', true)" onpointerup="dgSetInput('up', false)" onpointerleave="dgSetInput('up', false)" onpointercancel="dgSetInput('up', false)" class="rpg-btn py-2 rounded-xl bg-slate-800 active:bg-yellow-500 border border-slate-600 font-black text-base cursor-pointer">▲</button>
+          <div></div>
+          <button type="button" onpointerdown="dgSetInput('left', true)" onpointerup="dgSetInput('left', false)" onpointerleave="dgSetInput('left', false)" onpointercancel="dgSetInput('left', false)" class="rpg-btn py-2 rounded-xl bg-slate-800 active:bg-yellow-500 border border-slate-600 font-black text-base cursor-pointer">◀</button>
+          <div class="py-2 rounded-xl bg-slate-800/80 border border-slate-700 font-black text-[11px] text-yellow-300 flex items-center justify-center">閃躲</div>
+          <button type="button" onpointerdown="dgSetInput('right', true)" onpointerup="dgSetInput('right', false)" onpointerleave="dgSetInput('right', false)" onpointercancel="dgSetInput('right', false)" class="rpg-btn py-2 rounded-xl bg-slate-800 active:bg-yellow-500 border border-slate-600 font-black text-base cursor-pointer">▶</button>
+          <div></div>
+          <button type="button" onpointerdown="dgSetInput('down', true)" onpointerup="dgSetInput('down', false)" onpointerleave="dgSetInput('down', false)" onpointercancel="dgSetInput('down', false)" class="rpg-btn py-2 rounded-xl bg-slate-800 active:bg-yellow-500 border border-slate-600 font-black text-base cursor-pointer">▼</button>
           <div></div>
         </div>
       </div>
@@ -1144,9 +1191,7 @@
     const WORLD_H = 1040;
 
     const ZONES = {
-      daily: { id: 'daily', name: '日常任務屋', style: 'cottage', npcEmoji: '🧸', x: 280, y: 260, w: 210, h: 150, doorX: 280, doorY: 345 },
-      skill: { id: 'skill', name: '專業任務工坊', style: 'workshop', npcEmoji: '⚒️', x: 610, y: 260, w: 220, h: 150, doorX: 610, doorY: 345 },
-      study: { id: 'study', name: '課業任務塔', style: 'tower', npcEmoji: '🦉', x: 930, y: 270, w: 170, h: 210, doorX: 930, doorY: 385 },
+      questHall: { id: 'questHall', name: '冒險任務總部', style: 'quest_hall', npcEmoji: '🏰', x: 590, y: 255, w: 460, h: 175, doorX: 590, doorY: 352 },
       weapon: { id: 'weapon', name: '武器裝備店', style: 'armory', npcEmoji: '⚔️', x: 1230, y: 260, w: 210, h: 150, doorX: 1230, doorY: 345 },
       costume: { id: 'costume', name: '娃娃服裝店', style: 'boutique', npcEmoji: '👗', x: 280, y: 740, w: 210, h: 150, doorX: 280, doorY: 825 },
       pc: { id: 'pc', name: '桌上型電腦', style: 'computer', npcEmoji: '🖥️', x: 610, y: 740, w: 220, h: 155, doorX: 610, doorY: 825 },
@@ -1297,15 +1342,71 @@
       const today = getTodayDateString();
       const defaultPools = createDefaultRoomState().questPools;
       if (!roomData.questPools) roomData.questPools = defaultPools;
+
+      const removedTasks = new Set([
+        '當天讓大人聽到說謝謝 5 次以上',
+        '放學回家後不拖延，在晚餐前完成所有學校作業'
+      ]);
+      const renamedTasks = {
+        '當天晚上 10:15 前上床睡覺': '當天或前一點晚上10:15 前上床睡覺',
+        '使用電腦、手機或平板超過 45 分鐘休息 30 秒(1次就可以)': '使用電腦、手機或平板超過 45 分鐘休息 1 分鐘(1次就可以)'
+      };
+
+      let migrated = false;
+
+      // 1. 同步更新 Firebase / localStorage 裡既有的 questPools 題庫
       ['daily', 'skill', 'study', 'pendingUnlock'].forEach(k => {
         if (!Array.isArray(roomData.questPools[k]) || roomData.questPools[k].length === 0) {
-          roomData.questPools[k] = defaultPools[k];
+          roomData.questPools[k] = [...defaultPools[k]];
+          migrated = true;
+          return;
         }
+        const updatedList = [];
+        roomData.questPools[k].forEach(t => {
+          if (removedTasks.has(t)) {
+            migrated = true;
+            return;
+          }
+          const nextTitle = renamedTasks[t] || t;
+          if (nextTitle !== t) migrated = true;
+          if (!updatedList.includes(nextTitle)) updatedList.push(nextTitle);
+        });
+        // 補入新版預設新增的任務（例如「吃晚餐飯前洗澡且在睡前刷牙」）
+        if (k !== 'pendingUnlock') {
+          defaultPools[k].forEach(defTitle => {
+            if (!updatedList.includes(defTitle) && !roomData.questPools.pendingUnlock?.includes(defTitle)) {
+              updatedList.push(defTitle);
+              migrated = true;
+            }
+          });
+        }
+        roomData.questPools[k] = updatedList;
       });
+
+      // 2. 同步清理今日已抽出的 quests（移除已刪除題目、替換改名題目）
+      if (Array.isArray(roomData.quests) && roomData.quests.length > 0) {
+        const cleanedQuests = [];
+        roomData.quests.forEach(q => {
+          if (!q || removedTasks.has(q.title)) {
+            migrated = true;
+            return;
+          }
+          const nextTitle = renamedTasks[q.title] || q.title;
+          if (nextTitle !== q.title) {
+            q.title = nextTitle;
+            migrated = true;
+          }
+          cleanedQuests.push(q);
+        });
+        roomData.quests = cleanedQuests;
+      }
+
       if (!Array.isArray(roomData.quests) || roomData.quests.length === 0 || roomData.questsDate !== today) {
         roomData.questsDate = today;
         roomData.quests = buildDailyRandomQuests(today, roomData.questPools);
+        migrated = true;
       }
+      return migrated;
     }
 
     function checkDailyResetIfNeeded() {
@@ -1336,6 +1437,92 @@
           me.dailyKeyPurchase = { date: today, copper: 0, gold: 0 };
         }
       }
+    }
+
+    function createDefaultArcadeLeaderboard() {
+      return {
+        stairs: {
+          first: { name: '老K大哥', score: 96, label: 'B96' },
+          second: { name: '尚未紀錄', score: 0, label: 'B0' }
+        },
+        match: {
+          first: { name: '機靈姐', score: 7, label: '7 步' },
+          second: { name: '尚未紀錄', score: 999, label: '尚未完成' }
+        },
+        icecream: {
+          first: { name: '老K大哥', score: 22, label: '22 球' },
+          second: { name: '尚未紀錄', score: 0, label: '0 球' }
+        },
+        maze: {
+          first: { name: '老K大哥', score: 16.6, label: '16.60 秒' },
+          second: { name: '尚未紀錄', score: 999999, label: '尚未通關' }
+        },
+        dodge: {
+          first: { name: '尚未紀錄', score: 0, label: '0.0 秒' },
+          second: { name: '尚未紀錄', score: 0, label: '0.0 秒' }
+        }
+      };
+    }
+
+    function normalizeBoardGameEntry(rawEntry, defaultPair, lowerIsBetter) {
+      if (!rawEntry) return JSON.parse(JSON.stringify(defaultPair));
+      // 向下相容舊格式 { name, score, label }
+      if (rawEntry.first) {
+        return {
+          first: { ...defaultPair.first, ...rawEntry.first },
+          second: { ...defaultPair.second, ...(rawEntry.second || {}) }
+        };
+      }
+      return {
+        first: { ...defaultPair.first, ...rawEntry },
+        second: { ...defaultPair.second }
+      };
+    }
+
+    function mergeTopTwoSlots(pairA, pairB, lowerIsBetter, sentinelScore) {
+      const candidates = [pairA.first, pairA.second, pairB.first, pairB.second].filter(
+        item => item && item.name && item.name !== '尚未紀錄' && item.score > 0 && item.score !== sentinelScore
+      );
+      candidates.sort((a, b) => (lowerIsBetter ? a.score - b.score : b.score - a.score));
+      const uniqueRanked = [];
+      for (const c of candidates) {
+        const dup = uniqueRanked.find(u => u.name === c.name && u.score === c.score);
+        if (!dup) uniqueRanked.push({ ...c });
+        if (uniqueRanked.length >= 2) break;
+      }
+      const def = lowerIsBetter
+        ? { name: '尚未紀錄', score: sentinelScore, label: sentinelScore === 999 ? '尚未完成' : '尚未通關' }
+        : { name: '尚未紀錄', score: 0, label: '尚未紀錄' };
+      return {
+        first: uniqueRanked[0] || { ...pairA.first },
+        second: uniqueRanked[1] || { ...def }
+      };
+    }
+
+    function mergeArcadeLeaderboard(incomingBoard) {
+      const defaults = createDefaultArcadeLeaderboard();
+      if (!roomData.arcadeLeaderboard) {
+        roomData.arcadeLeaderboard = JSON.parse(JSON.stringify(defaults));
+      }
+      const meta = {
+        stairs: { lower: false, sentinel: 0 },
+        match: { lower: true, sentinel: 999 },
+        icecream: { lower: false, sentinel: 0 },
+        maze: { lower: true, sentinel: 999999 },
+        dodge: { lower: false, sentinel: 0 }
+      };
+      Object.keys(meta).forEach(k => {
+        const defPair = defaults[k];
+        const curPair = normalizeBoardGameEntry(roomData.arcadeLeaderboard[k], defPair, meta[k].lower);
+        const incPair = incomingBoard ? normalizeBoardGameEntry(incomingBoard[k], defPair, meta[k].lower) : curPair;
+        let merged = mergeTopTwoSlots(curPair, incPair, meta[k].lower, meta[k].sentinel);
+        // 若合併後第一名仍為預設「尚未紀錄」且有找回的第一名紀錄，自動補回
+        if ((!merged.first || merged.first.name === '尚未紀錄' || !merged.first.score) && defPair.first && defPair.first.name !== '尚未紀錄') {
+          merged.first = { ...defPair.first };
+        }
+        roomData.arcadeLeaderboard[k] = merged;
+      });
+      Object.assign(arcadeRecords, roomData.arcadeLeaderboard);
     }
 
     function mergeIncomingRoles(latestRoles) {
@@ -1406,6 +1593,10 @@
         roomData.roles[currentRoleId]._heartbeat = (roomData.roles[currentRoleId]._heartbeat || 0) + 1;
         roomData.roles[currentRoleId]._rev = (roomData.roles[currentRoleId]._rev || 0) + 1;
       }
+      if (!roomData.arcadeLeaderboard) {
+        roomData.arcadeLeaderboard = createDefaultArcadeLeaderboard();
+      }
+      mergeArcadeLeaderboard(arcadeRecords);
 
       // 1. 先立即寫入本機 localStorage，確保任何重整或換帳號都能立刻讀到最新進度
       try {
@@ -1417,17 +1608,24 @@
             if (parsed && parsed.roles) {
               mergeIncomingRoles(parsed.roles);
             }
+            if (parsed && parsed.arcadeLeaderboard) {
+              mergeArcadeLeaderboard(parsed.arcadeLeaderboard);
+            }
           }
         }
         localStorage.setItem(storageKey, JSON.stringify(roomData));
       } catch (e) {}
 
-      if (isLoggedIn) updateHud();
+      if (isLoggedIn) {
+        updateHud();
+        renderLeaderboardHoverRows();
+      }
 
       // 2. 再同步寫入 Firestore 雲端資料庫
       if (isCloudConnected && db) {
         try {
           const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId);
+          const cleanBoard = sanitizeForFirestore(roomData.arcadeLeaderboard);
           if (syncFullRoom) {
             await setDoc(docRef, sanitizeForFirestore(roomData));
             markCloudSyncHealthy();
@@ -1435,6 +1633,7 @@
             const cleanMe = sanitizeForFirestore(roomData.roles[currentRoleId]);
             try {
               await updateDoc(docRef, {
+                arcadeLeaderboard: cleanBoard,
                 [`roles.${currentRoleId}`]: cleanMe
               });
               markCloudSyncHealthy();
@@ -1446,6 +1645,7 @@
                   questsDate: roomData.questsDate || getTodayDateString(),
                   questPools: roomData.questPools,
                   quests: roomData.quests,
+                  arcadeLeaderboard: cleanBoard,
                   roles: {
                     [currentRoleId]: cleanMe
                   }
@@ -1469,6 +1669,10 @@
           if (parsed && parsed.roles) {
             mergeIncomingRoles(parsed.roles);
             if (parsed.quests) roomData.quests = parsed.quests;
+            if (parsed.arcadeLeaderboard) {
+              mergeArcadeLeaderboard(parsed.arcadeLeaderboard);
+              renderLeaderboardHoverRows();
+            }
             if (isLoggedIn) updateHud();
           }
         } catch (err) {}
@@ -1483,6 +1687,10 @@
           const parsed = JSON.parse(raw);
           if (parsed && parsed.roles) {
             mergeIncomingRoles(parsed.roles);
+            if (parsed.arcadeLeaderboard) {
+              mergeArcadeLeaderboard(parsed.arcadeLeaderboard);
+              renderLeaderboardHoverRows();
+            }
             updateHud();
           }
         }
@@ -1494,7 +1702,13 @@
         const raw = localStorage.getItem(`starlight_room_${rId}`);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (parsed && parsed.roles) { roomData = parsed; ensureDailyQuestsReady(); return roomData; }
+          if (parsed && parsed.roles) {
+            roomData = parsed;
+            if (!roomData.arcadeLeaderboard) roomData.arcadeLeaderboard = createDefaultArcadeLeaderboard();
+            mergeArcadeLeaderboard(roomData.arcadeLeaderboard);
+            ensureDailyQuestsReady();
+            return roomData;
+          }
         }
       } catch (e) {}
       return createDefaultRoomState();
@@ -1504,6 +1718,7 @@
       return {
         parentPin: '0000',
         lastResetDate: getTodayDateString(),
+        arcadeLeaderboard: createDefaultArcadeLeaderboard(),
         questPools: {
           daily: [
             '起床後自己摺好棉被並拍平枕頭',
@@ -1517,10 +1732,10 @@
             '自己清洗當天使用的水壺及水杯並晾乾',
             '幫忙把客廳抱枕排整齊、桌子收拾乾淨',
             '摺衣服並放進自己的衣櫃',
-            '當天晚上 10:15 前上床睡覺',
-            '使用電腦、手機或平板超過 45 分鐘休息 30 秒(1次就可以)',
+            '當天或前一點晚上10:15 前上床睡覺',
+            '使用電腦、手機或平板超過 45 分鐘休息 1 分鐘(1次就可以)',
             '補習時間前 15 分鐘自動提醒家長並準備出門',
-            '當天讓大人聽到說謝謝 5 次以上'
+            '吃晚餐飯前洗澡且在睡前刷牙'
           ],
           skill: [
             '當天跳繩累計完成 200 下',
@@ -1553,7 +1768,6 @@
             '把今天學到的一個課業觀念講給家人聽',
             '展示一張考卷或作業上的所有錯誤，在課本上找到對應的地方',
             '自己列出上課聽不懂的 1個問題，並讓大人上課',
-            '放學回家後不拖延，在晚餐前完成所有學校作業',
             '寫作業時保持正確坐姿（眼睛離桌面 30 公分）且字跡工整不潦草',
             '寫完作業後自己從頭到尾檢查一遍再交給家長',
             '複習上課內容 20 分鐘'
@@ -1686,7 +1900,11 @@
           if (incoming && incoming.roles) {
             recordRemotePresenceFromIncoming(incoming.roles);
             const myLocal = isLoggedIn && roomData.roles[currentRoleId] ? { ...roomData.roles[currentRoleId] } : null;
+            const localBoard = roomData.arcadeLeaderboard ? JSON.parse(JSON.stringify(roomData.arcadeLeaderboard)) : createDefaultArcadeLeaderboard();
             roomData = incoming;
+            if (!roomData.arcadeLeaderboard) roomData.arcadeLeaderboard = localBoard;
+            mergeArcadeLeaderboard(localBoard);
+            mergeArcadeLeaderboard(roomData.arcadeLeaderboard);
             if (myLocal && roomData.roles[currentRoleId]) {
               const cloudMe = roomData.roles[currentRoleId];
               // 若本地版本號 >= 雲端回傳版本號，保留本地最新購買、金幣、裝備與位置，避免舊快照覆蓋
@@ -1726,12 +1944,13 @@
         }
         const prevQuestsDate = roomData.questsDate;
         const prevQuestsLen = Array.isArray(roomData.quests) ? roomData.quests.length : 0;
-        ensureDailyQuestsReady();
-        if (roomData.questsDate !== prevQuestsDate || roomData.quests.length !== prevQuestsLen) {
+        const didMigrateQuests = ensureDailyQuestsReady();
+        if (didMigrateQuests || roomData.questsDate !== prevQuestsDate || roomData.quests.length !== prevQuestsLen) {
           saveRoomState(true);
         }
         refreshExistingKidsQuickList();
         syncLoginJobGridWithAccount();
+        renderLeaderboardHoverRows();
         if (isLoggedIn) {
           checkAndShowKingApprovalAlerts();
           updateHud();
@@ -2013,12 +2232,17 @@
         }
       });
 
+      const mergedBoard = createDefaultArcadeLeaderboard();
       roomData = {
         ...createDefaultRoomState(),
         ...baseRoom,
+        arcadeLeaderboard: mergedBoard,
         roles: mergedRoles
       };
+      mergeArcadeLeaderboard(localSavedRoom?.arcadeLeaderboard);
+      mergeArcadeLeaderboard(cloudRoom?.arcadeLeaderboard);
       ensureDailyQuestsReady();
+      renderLeaderboardHoverRows();
       recordRemotePresenceFromIncoming(roomData.roles);
 
       if (isCloudConnected && db) {
@@ -2094,7 +2318,7 @@
 
       document.getElementById('loginOverlay').classList.add('hidden');
       updateHud();
-      await saveRoomState(false);
+      await saveRoomState(true);
       sfx.playInteract();
       showToast(`🎉 歡迎來到【${currentRoomId}】小鎮，${me.customName}！`);
       checkAndShowKingApprovalAlerts();
@@ -2505,6 +2729,12 @@
           } else if ((e.key === 'r' || e.key === 'R') && !e.repeat) {
             e.preventDefault();
             resetMazeToOrigin();
+          }
+          return;
+        }
+        if (!document.getElementById('arcadeDodgePanel').classList.contains('hidden')) {
+          if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'W', 'a', 'A', 's', 'S', 'd', 'D', ' '].includes(e.key)) {
+            e.preventDefault();
           }
           return;
         }
@@ -3130,7 +3360,71 @@
       ctx.ellipse(z.x, top + z.h - 2, z.w * 0.5, 18, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      if (z.style === 'david_statue') {
+      if (z.style === 'quest_hall') {
+        // 宏偉的「冒險任務總部」三合一大殿（日常 + 專業 + 課業）
+        ctx.fillStyle = '#fef3c7';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.roundRect(left + 16, top + 46, z.w - 32, z.h - 54, 12);
+        ctx.fill();
+        ctx.stroke();
+
+        // 左翼紅頂（日常）、中央金藍王冠頂（任務總部）、右翼紫頂（課業）
+        const wings = [
+          { wx: left + 10, ww: 135, peakX: left + 77, topY: top + 12, baseY: top + 50, color: '#ef4444', badge: '🧸 日常' },
+          { wx: left + z.w - 145, ww: 135, peakX: left + z.w - 77, topY: top + 12, baseY: top + 50, color: '#6366f1', badge: '🦉 課業' },
+          { wx: z.x - 105, ww: 210, peakX: z.x, topY: top - 4, baseY: top + 50, color: '#ea580c', badge: '⚒️ 專業' }
+        ];
+        wings.forEach(w => {
+          ctx.fillStyle = w.color;
+          ctx.beginPath();
+          ctx.moveTo(w.wx, w.baseY);
+          ctx.lineTo(w.peakX, w.topY);
+          ctx.lineTo(w.wx + w.ww, w.baseY);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        });
+
+        // 三大職業圖徽掛牌在建物正面
+        [
+          { bx: left + 78, label: '🧸 日常', bg: '#fee2e2', fg: '#991b1b' },
+          { bx: z.x, label: '⚒️ 專業', bg: '#ffedd5', fg: '#9a3412' },
+          { bx: left + z.w - 78, label: '🦉 課業', bg: '#e0e7ff', fg: '#3730a3' }
+        ].forEach(b => {
+          ctx.fillStyle = b.bg;
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(b.bx - 42, top + 62, 84, 24, 7);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = b.fg;
+          ctx.font = '900 12px "Noto Sans TC", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(b.label, b.bx, top + 74);
+        });
+
+        // 中央雙開大木門
+        ctx.fillStyle = '#78350f';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(z.x - 28, top + z.h - 62, 56, 54, [20, 20, 2, 2]);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(z.x, top + z.h - 62);
+        ctx.lineTo(z.x, top + z.h - 8);
+        ctx.stroke();
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(z.x - 7, top + z.h - 33, 3.8, 0, Math.PI * 2);
+        ctx.arc(z.x + 7, top + z.h - 33, 3.8, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (z.style === 'david_statue') {
         ctx.fillStyle = '#cbd5e1';
         ctx.strokeStyle = '#334155';
         ctx.lineWidth = 3;
@@ -4154,6 +4448,9 @@
       }
 
       drawWorld(timestamp, dt);
+      if (!mzState.running && mzState.grid && !document.getElementById('parkourModal').classList.contains('hidden') && !document.getElementById('arcadeMazePanel').classList.contains('hidden')) {
+        drawMazeFrame();
+      }
       requestAnimationFrame(gameLoop);
     }
 
@@ -4175,6 +4472,13 @@
       previewShopEquipped = null;
       openZoneModal(zone.id);
     }
+
+    let currentQuestHallTab = 'daily';
+    window.switchQuestHallTab = function(tabKey) {
+      sfx.playNav();
+      currentQuestHallTab = tabKey;
+      openZoneModal('questHall', false);
+    };
 
     window.openZoneModal = function(zoneId, preserveScroll = false) {
       if (currentOpenZoneId !== zoneId) {
@@ -4237,57 +4541,116 @@
             </div>
           </div>
         `;
-      } else if (zoneId === 'daily' || zoneId === 'skill' || zoneId === 'study') {
-        const rewardGold = zoneId === 'daily' ? 5 : (zoneId === 'study' ? 20 : 10);
-        const rewardExp = zoneId === 'daily' ? 1 : (zoneId === 'skill' ? 2 : 3);
-        document.getElementById('zoneModalSubtitle').textContent = `📜 接取任務 → 📅 排入日程 → 👑 核准領獎`;
+      } else if (zoneId === 'questHall' || zoneId === 'daily' || zoneId === 'skill' || zoneId === 'study') {
+        if (zoneId === 'daily' || zoneId === 'skill' || zoneId === 'study') {
+          currentQuestHallTab = zoneId;
+        }
+        const activeTab = currentQuestHallTab || 'daily';
+        const tabMeta = {
+          daily: { title: '日常任務', icon: '🧸', gold: 5, exp: 1, activeRing: 'border-amber-500 bg-amber-100 ring-2 ring-amber-400', badge: 'bg-amber-500 text-slate-950' },
+          skill: { title: '專業任務', icon: '⚒️', gold: 10, exp: 2, activeRing: 'border-orange-500 bg-orange-100 ring-2 ring-orange-400', badge: 'bg-orange-500 text-white' },
+          study: { title: '課業任務', icon: '🦉', gold: 20, exp: 3, activeRing: 'border-indigo-500 bg-indigo-100 ring-2 ring-indigo-400', badge: 'bg-indigo-600 text-white' }
+        }[activeTab];
 
-        const zoneQuests = (roomData.quests || []).filter(q => q.zone === zoneId && q.enabled);
+        document.getElementById('zoneModalSubtitle').textContent = '三大任務分類一站切換 · 隨時查看今日與累計已完成任務！';
+
+        const zoneQuests = (roomData.quests || []).filter(q => q.zone === activeTab && q.enabled);
         const acceptedIds = Array.isArray(me.acceptedQuestIds) ? me.acceptedQuestIds : [];
+        const completedTodayList = (me.schedule || []).filter(s => s.status === 'completed');
 
         body.innerHTML = `
-          <div class="bg-amber-100 border-2 border-amber-300 rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2 text-xs sm:text-sm font-black text-amber-950">
-              <span class="bg-white px-2.5 py-1 rounded-xl border border-amber-300">1️⃣ 📜 接取</span>
-              <span>➔</span>
-              <span class="bg-white px-2.5 py-1 rounded-xl border border-amber-300">2️⃣ 📅 排日程</span>
-              <span>➔</span>
-              <span class="bg-amber-400 px-2.5 py-1 rounded-xl text-slate-950">🎁 +${rewardGold}🪙 +${rewardExp}⭐</span>
+          <!-- 三大任務巨型圖示切換按鈕 -->
+          <div class="grid grid-cols-3 gap-2.5">
+            ${[
+              { key: 'daily', icon: '🧸', name: '日常任務', reward: '+5🪙 · +1EXP', cls: 'from-amber-400 to-yellow-300 text-slate-950 border-amber-600' },
+              { key: 'skill', icon: '⚒️', name: '專業任務', reward: '+10🪙 · +2EXP', cls: 'from-orange-500 to-amber-500 text-white border-orange-700' },
+              { key: 'study', icon: '🦉', name: '課業任務', reward: '+20🪙 · +3EXP', cls: 'from-indigo-600 to-purple-600 text-white border-indigo-800' }
+            ].map(t => {
+              const isSel = activeTab === t.key;
+              const openCount = (roomData.quests || []).filter(q => q.zone === t.key && q.enabled).length;
+              return `
+                <button type="button" onclick="switchQuestHallTab('${t.key}')" class="rpg-btn rounded-2xl p-2.5 sm:p-3 border-b-4 transition cursor-pointer flex flex-col items-center justify-center text-center ${
+                  isSel
+                    ? `bg-gradient-to-br ${t.cls} scale-[1.03] shadow-xl ring-4 ring-amber-300`
+                    : 'bg-white hover:bg-amber-100/70 text-slate-800 border-slate-300 opacity-85 hover:opacity-100'
+                }">
+                  <span class="text-3xl sm:text-4xl leading-none mb-1">${t.icon}</span>
+                  <span class="font-black text-sm sm:text-base">${t.name}</span>
+                  <span class="text-[11px] font-bold opacity-90 mt-0.5">${t.reward} (${openCount}題)</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- 流程提示列 -->
+          <div class="bg-amber-100 border-2 border-amber-300 rounded-2xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 text-xs sm:text-sm font-black text-amber-950">
+              <span>${tabMeta.icon} 目前檢視：<strong>${tabMeta.title}</strong></span>
+              <span class="bg-amber-400 px-2 py-0.5 rounded-lg text-slate-950">+${tabMeta.gold}🪙 +${tabMeta.exp}EXP</span>
             </div>
             <button onclick="closeModal('zoneModal'); openScheduleModal();" class="rpg-btn bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs px-3 py-1.5 rounded-xl cursor-pointer">
-              📅 日程表
+              📅 打開日程表
             </button>
           </div>
-          ${
-            zoneQuests.length === 0
-              ? `<div class="bg-white rounded-2xl p-6 text-center text-slate-500 font-bold">📭 目前尚未開放任務</div>`
-              : zoneQuests.map(q => {
-                  const isAccepted = acceptedIds.includes(q.id);
-                  return `
-                    <div class="bg-white border-2 ${isAccepted ? 'border-emerald-400 bg-emerald-50/50' : 'border-amber-200'} rounded-2xl p-3 flex items-center justify-between gap-3">
-                      <div>
-                        <div class="font-black text-sm sm:text-base text-slate-900">${q.title}</div>
-                        <div class="flex items-center gap-1.5 mt-1">
-                          <span class="text-xs font-black bg-amber-100 text-amber-900 px-2 py-0.5 rounded-lg">+${rewardGold} 🪙</span>
-                          <span class="text-xs font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-lg">+${rewardExp} EXP</span>
-                          <span class="text-[11px] font-bold text-slate-500">+2🪙(日程)</span>
+
+          <!-- 該分類可接取任務清單 -->
+          <div class="space-y-2">
+            ${
+              zoneQuests.length === 0
+                ? `<div class="bg-white rounded-2xl p-6 text-center text-slate-500 font-bold">📭 目前尚未開放此類任務</div>`
+                : zoneQuests.map(q => {
+                    const isAccepted = acceptedIds.includes(q.id);
+                    const isDone = completedTodayList.some(c => c.questId === q.id || c.title === q.title);
+                    return `
+                      <div class="bg-white border-2 ${isDone ? 'border-emerald-500 bg-emerald-50' : isAccepted ? 'border-sky-400 bg-sky-50/50' : 'border-amber-200'} rounded-2xl p-3 flex items-center justify-between gap-3">
+                        <div>
+                          <div class="font-black text-sm sm:text-base text-slate-900">${isDone ? '✅ ' : ''}${q.title}</div>
+                          <div class="flex items-center gap-1.5 mt-1">
+                            <span class="text-xs font-black bg-amber-100 text-amber-900 px-2 py-0.5 rounded-lg">+${tabMeta.gold} 🪙</span>
+                            <span class="text-xs font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-lg">+${tabMeta.exp} EXP</span>
+                            <span class="text-[11px] font-bold text-slate-500">+2🪙(日程)</span>
+                          </div>
                         </div>
+                        ${
+                          currentRoleId === 'parent'
+                            ? `<span class="text-xs font-black bg-amber-100 text-amber-900 px-3 py-1.5 rounded-xl">👑 檢視中</span>`
+                            : isDone
+                              ? `<span class="text-xs font-black bg-emerald-600 text-white px-3 py-1.5 rounded-xl shrink-0">🎉 已完成</span>`
+                              : isAccepted
+                                ? `<button onclick="closeModal('zoneModal'); openScheduleModal();" class="rpg-btn bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm px-3.5 py-2 rounded-xl cursor-pointer shrink-0">
+                                    ✓ 去排日程
+                                  </button>`
+                                : `<button onclick="acceptQuestAtBuilding('${q.id}')" class="rpg-btn bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm px-3.5 py-2 rounded-xl border-b-4 border-amber-700 cursor-pointer shrink-0">
+                                    📜 接取
+                                  </button>`
+                        }
                       </div>
-                      ${
-                        currentRoleId === 'parent'
-                          ? `<span class="text-xs font-black bg-amber-100 text-amber-900 px-3 py-1.5 rounded-xl">👑 檢視中</span>`
-                          : isAccepted
-                            ? `<button onclick="closeModal('zoneModal'); openScheduleModal();" class="rpg-btn bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm px-3.5 py-2 rounded-xl cursor-pointer shrink-0">
-                                ✓ 去排日程
-                              </button>`
-                            : `<button onclick="acceptQuestAtBuilding('${q.id}')" class="rpg-btn bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm px-3.5 py-2 rounded-xl border-b-4 border-amber-700 cursor-pointer shrink-0">
-                                📜 接取
-                              </button>`
-                      }
-                    </div>
-                  `;
-                }).join('')
-          }
+                    `;
+                  }).join('')
+            }
+          </div>
+
+          <!-- 3. 顯示自己已經完成了哪些任務 -->
+          <div class="bg-emerald-950 text-white border-2 border-emerald-400 rounded-2xl p-3.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <div class="font-black text-sm sm:text-base text-emerald-300">🏅 我已經完成的任務紀錄（今日 ${completedTodayList.length} 項 · 累計 ${me.totalCompletedTasks || completedTodayList.length} 項）</div>
+            </div>
+            ${
+              completedTodayList.length === 0
+                ? `<div class="text-xs text-emerald-200/80 font-bold">目前尚未有已核准完成的任務，完成任務並請國王核准後會自動列在這裡喔！</div>`
+                : `<div class="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                    ${completedTodayList.map(item => {
+                      const zTag = item.zone === 'daily' ? '🧸 日常' : item.zone === 'skill' ? '⚒️ 專業' : '🦉 課業';
+                      return `
+                        <div class="bg-emerald-900/75 border border-emerald-500/40 rounded-xl px-3 py-1.5 flex items-center justify-between gap-2 text-xs">
+                          <div class="font-black text-white truncate">✅ <span class="text-amber-300">[${item.timeSlot}]</span> ${zTag} · ${item.title}</div>
+                          <span class="text-emerald-300 font-black shrink-0">已核准</span>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>`
+            }
+          </div>
         `;
       } else if (zoneId === 'bank') {
         document.getElementById('zoneModalSubtitle').textContent = '🏦 存金幣 ➔ ⏳ 到期領利息（提前領回 -20%）';
@@ -4492,27 +4855,31 @@
           </div>
         `;
       } else if (zoneId === 'pc') {
-        document.getElementById('zoneModalSubtitle').textContent = '🪙 購買鑰匙 ➔ 🔑 啟動電腦倒數';
-        const sess = me.pcSession || { active: false, remainingSeconds: 0, isExtendedPhase: false };
+        document.getElementById('zoneModalSubtitle').textContent = '完成專業／課業任務解鎖電腦時間，發亮點擊再領 +10 金幣！';
+        const pcProg = ensurePcStageState(me);
+        const sess = me.pcSession || { active: false, remainingSeconds: 0 };
         const mins = Math.floor((sess.remainingSeconds || 0) / 60);
         const secs = (sess.remainingSeconds || 0) % 60;
-        const today = getTodayDateString();
-        const dailyBuy = (me.dailyKeyPurchase && me.dailyKeyPurchase.date === today)
-          ? me.dailyKeyPurchase
-          : { copper: 0, gold: 0 };
+
+        const stageNum = pcProg.stage; // 1, 2, 3...
+        const reqCount = stageNum === 1 ? 2 : 1;
+        const rewardHours = stageNum === 1 ? 2 : 1;
+        const doneInStage = Math.min(reqCount, pcProg.completedInStage || 0);
+        const isStageReady = doneInStage >= reqCount;
+        const taskTitlesInStage = Array.isArray(pcProg.stageTaskTitles) ? pcProg.stageTaskTitles : [];
 
         body.innerHTML = `
-          <div class="bg-slate-900 text-white rounded-3xl p-4 border-4 border-cyan-400 text-center space-y-3">
+          <div class="bg-slate-900 text-white rounded-3xl p-4 border-4 border-cyan-400 text-center space-y-3.5">
             <div class="flex items-center justify-center gap-3">
               <span class="text-4xl">🖥️</span>
               <div class="text-left">
-                <div class="font-black text-base text-cyan-300">桌上型電腦 · 鑰匙販賣與啟動</div>
-                <div class="text-xs font-bold text-amber-300">💰 持有金幣：${currentRoleId === 'parent' ? '∞' : (me.gold || 0)} 🪙</div>
+                <div class="font-black text-base sm:text-lg text-cyan-300">桌上型電腦 · 任務解鎖階段系統</div>
+                <div class="text-xs font-bold text-amber-300">目前進度：第 ${stageNum} 階段（完成專業或課業任務自動點亮）</div>
               </div>
             </div>
 
             ${
-              sess.active
+              sess.active && sess.remainingSeconds > 0
                 ? `<div class="bg-cyan-950 border-2 border-cyan-400 rounded-2xl p-3">
                     <div class="text-xs font-bold text-cyan-200">⏱️ 電腦使用倒數中</div>
                     <div class="font-game text-4xl font-black text-amber-300">${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}</div>
@@ -4520,32 +4887,52 @@
                 : ''
             }
 
-            <!-- 1. 直接在電腦購買鑰匙 -->
-            <div class="bg-slate-800/90 border border-amber-400/50 rounded-2xl p-2.5 space-y-2">
-              <div class="text-xs font-black text-amber-300">🛒 購買電腦鑰匙</div>
-              <div class="grid grid-cols-2 gap-2">
-                <button onclick="buyKeyItem('copper')" class="rpg-btn bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs py-2 px-2.5 rounded-xl flex items-center justify-between cursor-pointer">
-                  <span>🗝️ 買銅鑰匙 (${dailyBuy.copper || 0}/3)</span>
-                  <span>20 🪙</span>
-                </button>
-                <button onclick="buyKeyItem('gold')" class="rpg-btn bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-black text-xs py-2 px-2.5 rounded-xl flex items-center justify-between cursor-pointer">
-                  <span>🔑 買金鑰匙 (${dailyBuy.gold || 0}/1)</span>
-                  <span>35 🪙</span>
-                </button>
+            <!-- 階段任務點亮燈號區 -->
+            <div class="bg-slate-950/90 border-2 border-slate-700 rounded-2xl p-3.5 space-y-3">
+              <div class="flex items-center justify-between text-xs sm:text-sm font-black">
+                <span class="text-amber-300">🔥 第 ${stageNum} 階段目標：完成 ${reqCount} 個「專業任務」或「課業任務」</span>
+                <span class="px-2.5 py-0.5 rounded-lg ${isStageReady ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-400'}">
+                  進度 ${doneInStage} / ${reqCount}
+                </span>
               </div>
+
+              <div class="grid ${reqCount === 2 ? 'grid-cols-2' : 'grid-cols-1'} gap-2.5">
+                ${Array.from({ length: reqCount }).map((_, idx) => {
+                  const lit = idx < doneInStage;
+                  const tName = taskTitlesInStage[idx] || '';
+                  return `
+                    <div class="rounded-2xl p-3 border-2 transition ${
+                      lit
+                        ? 'bg-gradient-to-br from-amber-400/30 via-yellow-300/20 to-emerald-400/25 border-amber-300 text-amber-200 shadow-lg shadow-amber-500/20'
+                        : 'bg-slate-900/95 border-slate-800 text-slate-600 opacity-50'
+                    }">
+                      <div class="text-2xl mb-1">${lit ? '🌟' : '🌑'}</div>
+                      <div class="font-black text-xs sm:text-sm">${lit ? `任務 ${idx + 1} 已完成點亮！` : `任務 ${idx + 1}（尚未完成 · 黑暗中）`}</div>
+                      ${lit && tName ? `<div class="text-[11px] text-emerald-300 font-bold mt-0.5 truncate">✅ ${tName}</div>` : `<div class="text-[11px] mt-0.5">需完成專業或課業任務</div>`}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+
+              <!-- 電腦時間領取發亮大按鈕 -->
+              <button type="button" ${isStageReady ? '' : 'disabled'} onclick="claimPcStageReward()" class="w-full py-3.5 px-4 rounded-2xl font-black text-base sm:text-lg transition ${
+                isStageReady
+                  ? 'rpg-btn bg-gradient-to-r from-amber-400 via-yellow-300 to-emerald-400 text-slate-950 border-b-4 border-amber-600 shadow-xl shadow-amber-400/40 animate-pulse cursor-pointer'
+                  : 'bg-slate-900 text-slate-600 border-2 border-slate-800 opacity-45 cursor-not-allowed'
+              }">
+                ${
+                  isStageReady
+                    ? `✨ 🖥️ 電腦時間 ${rewardHours} 小時（已發亮！點一下領取 +10 金幣）`
+                    : `🔒 🖥️ 電腦時間 ${rewardHours} 小時（完成 ${reqCount} 個任務後發亮）`
+                }
+              </button>
             </div>
 
-            <!-- 2. 使用已持有鑰匙開啟電腦 -->
-            <div class="bg-slate-800/90 border border-cyan-400/50 rounded-2xl p-2.5 space-y-2">
-              <div class="text-xs font-black text-cyan-300">⚡ 使用鑰匙啟動電腦</div>
-              <div class="grid grid-cols-2 gap-2.5">
-                <button onclick="useKeyForPc('copper')" class="rpg-btn py-2.5 px-3 rounded-2xl bg-cyan-600 hover:bg-cyan-500 text-white font-black text-xs sm:text-sm border-b-4 border-cyan-900 cursor-pointer">
-                  🗝️ 用銅鑰匙 (剩 ${currentRoleId === 'parent' ? '∞' : (me.copperKeys || 0)})<br><span class="text-[11px] text-amber-200">開啟 1 小時</span>
-                </button>
-                <button onclick="useKeyForPc('gold')" class="rpg-btn py-2.5 px-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs sm:text-sm border-b-4 border-indigo-900 cursor-pointer">
-                  🔑 用金鑰匙 (剩 ${currentRoleId === 'parent' ? '∞' : (me.goldKeys || 0)})<br><span class="text-[11px] text-yellow-200">開啟 2 小時</span>
-                </button>
-              </div>
+            <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-2.5 text-left text-[11px] sm:text-xs text-slate-300 space-y-1">
+              <div class="font-black text-cyan-300">📋 電腦階段規則說明：</div>
+              <div>• <strong>第 1 階段：</strong>完成 2 個專業或課業任務 ➔ 點亮「電腦時間 2 小時」，按下開啟電腦並獲得 <strong>+10 金幣</strong>。</div>
+              <div>• <strong>第 2 階段：</strong>完成 1 個專業或課業任務 ➔ 點亮「電腦時間 1 小時」，按下開啟電腦並獲得 <strong>+10 金幣</strong>。</div>
+              <div>• <strong>第 3 階段起：</strong>與第 2 階段相同，每完成 1 個專業或課業任務即可點亮「電腦時間 1 小時」＋<strong>+10 金幣</strong>！</div>
             </div>
           </div>
         `;
@@ -4700,61 +5087,45 @@
       saveRoomState(false);
     };
 
-    window.buyKeyItem = async function(keyType) {
-      const me = roomData.roles[currentRoleId];
-      if (!me) return;
+    function ensurePcStageState(roleObj) {
       const today = getTodayDateString();
-      if (!me.dailyKeyPurchase || me.dailyKeyPurchase.date !== today) {
-        me.dailyKeyPurchase = { date: today, copper: 0, gold: 0 };
+      if (!roleObj.pcStageProgress || roleObj.pcStageProgress.date !== today) {
+        roleObj.pcStageProgress = {
+          date: today,
+          stage: 1,
+          completedInStage: 0,
+          stageTaskTitles: []
+        };
       }
+      return roleObj.pcStageProgress;
+    }
 
-      if (keyType === 'copper') {
-        if (currentRoleId !== 'parent' && me.dailyKeyPurchase.copper >= 3) {
-          return showToast('⚠️ 今日銅鑰匙已達購買上限（每天最多 3 隻）！');
-        }
-        if (currentRoleId !== 'parent') {
-          if (me.gold < 20) return showToast('🪙 金幣不足 20 枚，無法購買銅鑰匙！');
-          me.gold -= 20;
-        }
-        me.copperKeys = (me.copperKeys || 0) + 1;
-        me.dailyKeyPurchase.copper = (me.dailyKeyPurchase.copper || 0) + 1;
-        sfx.playCoin();
-        await saveRoomState(false);
-        openZoneModal('pc', true);
-        showToast(`🗝️ 成功購買 1 隻銅鑰匙！（今日已買 ${me.dailyKeyPurchase.copper}/3 隻）`);
-      } else {
-        if (currentRoleId !== 'parent' && me.dailyKeyPurchase.gold >= 1) {
-          return showToast('⚠️ 今日金鑰匙已達購買上限（每天最多 1 隻）！');
-        }
-        if (currentRoleId !== 'parent') {
-          if (me.gold < 35) return showToast('🪙 金幣不足 35 枚，無法購買金鑰匙！');
-          me.gold -= 35;
-        }
-        me.goldKeys = (me.goldKeys || 0) + 1;
-        me.dailyKeyPurchase.gold = (me.dailyKeyPurchase.gold || 0) + 1;
-        sfx.playCoin();
-        await saveRoomState(false);
-        openZoneModal('pc', true);
-        showToast(`🔑 成功購買 1 隻金鑰匙！（今日已買 ${me.dailyKeyPurchase.gold}/1 隻）`);
-      }
-    };
-
-    window.useKeyForPc = async function(keyType) {
+    window.claimPcStageReward = async function() {
       const me = roomData.roles[currentRoleId];
       if (!me) return;
-      if (keyType === 'copper') {
-        if (currentRoleId !== 'parent') {
-          if ((me.copperKeys || 0) <= 0) return showToast('🗝️ 你還沒有銅鑰匙，請先在上方購買鑰匙！');
-          me.copperKeys -= 1;
-        }
-        me.pcSession = { active: true, remainingSeconds: 3600, isExtendedPhase: false };
-      } else {
-        if (currentRoleId !== 'parent') {
-          if ((me.goldKeys || 0) <= 0) return showToast('🔑 你還沒有金鑰匙，請先在上方購買鑰匙！');
-          me.goldKeys -= 1;
-        }
-        me.pcSession = { active: true, remainingSeconds: 7200, isExtendedPhase: false };
+      const pcProg = ensurePcStageState(me);
+      const reqCount = pcProg.stage === 1 ? 2 : 1;
+      const rewardHours = pcProg.stage === 1 ? 2 : 1;
+      if ((pcProg.completedInStage || 0) < reqCount) {
+        return showToast(`🔒 還差 ${reqCount - (pcProg.completedInStage || 0)} 個專業或課業任務才能點亮喔！`);
       }
+
+      const addSeconds = rewardHours * 3600;
+      const curRem = (me.pcSession && me.pcSession.active && me.pcSession.remainingSeconds > 0) ? me.pcSession.remainingSeconds : 0;
+      me.pcSession = {
+        active: true,
+        remainingSeconds: curRem + addSeconds,
+        isExtendedPhase: false
+      };
+
+      if (currentRoleId !== 'parent') {
+        me.gold = (me.gold || 0) + 10;
+      }
+
+      // 推進到下一階段（第1階段->第2階段，第2階段->第3階段...）
+      pcProg.stage += 1;
+      pcProg.completedInStage = 0;
+      pcProg.stageTaskTitles = [];
 
       sfx.playBigFlash();
       const flashEl = document.getElementById('pcFlashOverlay');
@@ -4768,7 +5139,7 @@
       }
       await saveRoomState(false);
       openZoneModal('pc');
-      showToast(`🖥️ 鑰匙啟動成功！電腦時間開始倒數（${keyType === 'copper' ? '60' : '120'} 分鐘）！`);
+      showToast(`🎉 啟動電腦 ${rewardHours} 小時並獲得 +10 金幣！已進入第 ${pcProg.stage} 階段！`);
     };
 
     window.selectDiceBet = function(amt) {
@@ -5583,7 +5954,11 @@
 
       const schedule = Array.isArray(me.schedule) ? me.schedule : [];
       const acceptedIds = Array.isArray(me.acceptedQuestIds) ? me.acceptedQuestIds : [];
-      const acceptedQuests = roomData.quests.filter(q => q.enabled && acceptedIds.includes(q.id));
+      const scheduledQuestIds = new Set(schedule.map(s => s.questId).filter(Boolean));
+      const scheduledTitles = new Set(schedule.map(s => s.title).filter(Boolean));
+      const acceptedQuests = roomData.quests.filter(
+        q => q.enabled && acceptedIds.includes(q.id) && !scheduledQuestIds.has(q.id) && !scheduledTitles.has(q.title)
+      );
 
       body.innerHTML = `
         <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-bold text-emerald-950">
@@ -5618,10 +5993,10 @@
                       `
                       : acceptedQuests.length > 0
                         ? `<select onchange="assignQuestToSlot('${slot}', this.value)" class="bg-white border-2 border-emerald-400 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-black text-slate-800 outline-none cursor-pointer">
-                            <option value="">＋ 選擇已接取任務...</option>
+                            <option value="">＋ 選擇尚未排程的任務...</option>
                             ${acceptedQuests.map(q => `<option value="${q.id}">[${q.zone === 'daily' ? '日常+5🪙' : q.zone === 'skill' ? '專業+10🪙' : '課業+20🪙'}] ${q.title}</option>`).join('')}
                           </select>`
-                        : `<span class="text-[11px] font-bold text-slate-400 px-2">先至建築物接取</span>`
+                        : `<span class="text-[11px] font-bold text-slate-400 px-2">${schedule.length > 0 ? '已接取任務皆已排入時段' : '先至任務總部接取'}</span>`
                   }
                 </div>
               </div>
@@ -5973,11 +6348,17 @@
       openModal('reviewModal');
     };
 
+    function escJsAttr(str) {
+      return String(str)
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, "\\'")
+        .replace(/"/g, '&quot;');
+    }
+
     function getQuestCompletionCount(zone, title) {
       const stats = roomData.questStats || {};
       const key = `${zone}::${title}`;
       if (stats[key]) return stats[key];
-      // 向下相容：若舊資料未寫入 questStats，從各角色目前 schedule 統計
       let count = 0;
       const byKid = {};
       Object.entries(roomData.roles || {}).forEach(([id, r]) => {
@@ -6018,7 +6399,6 @@
       });
 
       body.innerHTML = `
-        <!-- 1. 全體任務總完成統計儀表板 -->
         <div class="bg-gradient-to-r from-indigo-950 via-slate-900 to-amber-950 border-2 border-amber-400 rounded-2xl p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -6046,7 +6426,6 @@
           </div>
         </div>
 
-        <!-- 2. 冒險者角色管理與個別累計次數 -->
         <div class="bg-slate-800 border border-amber-400/50 rounded-2xl p-4 space-y-3">
           <div class="font-black text-amber-300 text-base">👧👦 冒險者角色管理 · 個人累計次數 · 任務審核</div>
           ${
@@ -6097,7 +6476,6 @@
           }
         </div>
 
-        <!-- 3. 完整任務總庫：查看各題被做次數、調整難易度(分類升降級)、編輯內容與刪除 -->
         <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -6143,6 +6521,60 @@
           </div>
         </div>
 
+        <!-- 3.5 遊戲排行榜一鍵補登 / 修改 / 還原（第 1 名 & 第 2 名） -->
+        <div class="bg-slate-800 border border-cyan-400/60 rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="font-black text-amber-300 text-base">🏆 遊戲排行榜一鍵補登與還原（第 1 名 & 第 2 名）</div>
+              <div class="text-xs text-slate-300">若先前紀錄遺失或需補登名次，可直接在這裡填入玩家名字、分數與顯示文字，按「💾 儲存補登」立即同步！</div>
+            </div>
+          </div>
+
+          <div class="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+            ${[
+              { key: 'stairs', icon: '🏃', name: '下樓梯', hintScore: '層數數字(例: 25)', hintLabel: '顯示文字(例: B25)' },
+              { key: 'match', icon: '🃏', name: '對對碰', hintScore: '步數數字(例: 14)', hintLabel: '顯示文字(例: 14 步)' },
+              { key: 'icecream', icon: '🍨', name: '疊冰淇淋', hintScore: '球數數字(例: 18)', hintLabel: '顯示文字(例: 18 球)' },
+              { key: 'maze', icon: '🌀', name: '走迷宮', hintScore: '秒數數字(例: 12.5)', hintLabel: '顯示文字(例: 12.50 秒)' },
+              { key: 'dodge', icon: '🟡', name: '閃子彈', hintScore: '存活秒數(例: 28.4)', hintLabel: '顯示文字(例: 28.40 秒)' }
+            ].map(g => {
+              const pair = arcadeRecords[g.key] || {
+                first: { name: '尚未紀錄', score: 0, label: '尚未紀錄' },
+                second: { name: '尚未紀錄', score: 0, label: '尚未紀錄' }
+              };
+              const f1 = pair.first || { name: '尚未紀錄', score: 0, label: '' };
+              const f2 = pair.second || { name: '尚未紀錄', score: 0, label: '' };
+              return `
+                <div class="bg-slate-900/95 border border-slate-700 rounded-2xl p-3 space-y-2">
+                  <div class="font-black text-sm text-amber-300">${g.icon} ${g.name}</div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-12 gap-1.5 items-center text-xs">
+                    <span class="sm:col-span-2 font-black text-amber-300">🥇 第 1 名</span>
+                    <input id="lb_${g.key}_first_name" type="text" value="${escJsAttr(f1.name === '尚未紀錄' ? '' : f1.name)}" placeholder="玩家名字" class="sm:col-span-3 bg-slate-950 border border-slate-600 rounded-lg px-2 py-1.5 text-white font-bold outline-none" />
+                    <input id="lb_${g.key}_first_score" type="number" step="any" value="${f1.score || ''}" placeholder="${g.hintScore}" class="sm:col-span-2 bg-slate-950 border border-slate-600 rounded-lg px-2 py-1.5 text-amber-300 font-game outline-none" />
+                    <input id="lb_${g.key}_first_label" type="text" value="${escJsAttr(f1.label || '')}" placeholder="${g.hintLabel}" class="sm:col-span-2 bg-slate-950 border border-slate-600 rounded-lg px-2 py-1.5 text-emerald-300 font-bold outline-none" />
+                    <div class="sm:col-span-3 flex gap-1">
+                      <button type="button" onclick="kingSaveLeaderboardSlot('${g.key}', 'first')" class="rpg-btn flex-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-1.5 px-2 rounded-lg cursor-pointer">💾 補登</button>
+                      <button type="button" onclick="kingClearLeaderboardSlot('${g.key}', 'first')" class="bg-slate-700 hover:bg-rose-600 text-white font-bold py-1.5 px-2 rounded-lg cursor-pointer">清除</button>
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-12 gap-1.5 items-center text-xs">
+                    <span class="sm:col-span-2 font-black text-slate-300">🥈 第 2 名</span>
+                    <input id="lb_${g.key}_second_name" type="text" value="${escJsAttr(f2.name === '尚未紀錄' ? '' : f2.name)}" placeholder="玩家名字" class="sm:col-span-3 bg-slate-950 border border-slate-600 rounded-lg px-2 py-1.5 text-white font-bold outline-none" />
+                    <input id="lb_${g.key}_second_score" type="number" step="any" value="${f2.score || ''}" placeholder="${g.hintScore}" class="sm:col-span-2 bg-slate-950 border border-slate-600 rounded-lg px-2 py-1.5 text-sky-300 font-game outline-none" />
+                    <input id="lb_${g.key}_second_label" type="text" value="${escJsAttr(f2.label || '')}" placeholder="${g.hintLabel}" class="sm:col-span-2 bg-slate-950 border border-slate-600 rounded-lg px-2 py-1.5 text-emerald-300 font-bold outline-none" />
+                    <div class="sm:col-span-3 flex gap-1">
+                      <button type="button" onclick="kingSaveLeaderboardSlot('${g.key}', 'second')" class="rpg-btn flex-1 bg-sky-500 hover:bg-sky-400 text-slate-950 font-black py-1.5 px-2 rounded-lg cursor-pointer">💾 補登</button>
+                      <button type="button" onclick="kingClearLeaderboardSlot('${g.key}', 'second')" class="bg-slate-700 hover:bg-rose-600 text-white font-bold py-1.5 px-2 rounded-lg cursor-pointer">清除</button>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
         <div class="bg-slate-800 border border-rose-500/50 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <div class="font-black text-amber-300 text-sm sm:text-base">🔐 修改國王管理員密碼（4位數字）</div>
@@ -6157,7 +6589,7 @@
     }
 
     let currentKingQuestTab = 'all';
-    let kingQuestSortMode = 'default'; // 'default' | 'most' | 'least'
+    let kingQuestSortMode = 'default';
 
     window.kingToggleQuestSortMode = function() {
       sfx.playNav();
@@ -6202,7 +6634,7 @@
       const rows = entries.map(({ zKey, title, idx, count, byKid }) => {
         const activeQuest = (roomData.quests || []).find(q => q.zone === zKey && q.title === title);
         const isTodayActive = Boolean(activeQuest && activeQuest.enabled);
-        const safeTitle = title.replace(/\/g, '\\').replace(/'/g, "\'").replace(/"/g, '&quot;');
+        const safeTitle = escJsAttr(title);
         const meta = zoneMeta[zKey];
 
         if (zKey === 'pendingUnlock') {
@@ -6274,7 +6706,6 @@
       const scrollEl = document.getElementById('kingQuestPoolScrollList');
       const prevScroll = scrollEl ? scrollEl.scrollTop : 0;
 
-      // 從舊分類移至新難易度分類
       const oldList = roomData.questPools[oldZone] || [];
       const idx = oldList.indexOf(title);
       if (idx >= 0) oldList.splice(idx, 1);
@@ -6282,14 +6713,12 @@
         roomData.questPools[newZone].push(title);
       }
 
-      // 同步更新今日已開放任務的分類與獎勵
       (roomData.quests || []).forEach(q => {
         if (q.zone === oldZone && q.title === title) {
           q.zone = newZone;
         }
       });
 
-      // 轉移該任務累計統計鍵值
       if (roomData.questStats && roomData.questStats[`${oldZone}::${title}`]) {
         const oldStat = roomData.questStats[`${oldZone}::${title}`];
         const targetStat = roomData.questStats[`${newZone}::${title}`] || { count: 0, byKid: {} };
@@ -6481,7 +6910,6 @@
       if (!k || !item) return;
       item.status = 'completed';
 
-      // 累計每人完成任務次數與每個任務被完成的總次數
       k.totalCompletedTasks = (k.totalCompletedTasks || 0) + 1;
       if (!k.completedByZone) k.completedByZone = { daily: 0, skill: 0, study: 0 };
       if (k.completedByZone[item.zone] !== undefined) {
@@ -6530,6 +6958,17 @@
 
       const totalEarnedGold = baseGold + scheduleBonus + skillBonusGold;
       k.gold = (k.gold || 0) + totalEarnedGold;
+
+      // 若為專業任務(skill)或課業任務(study)，自動點亮桌上型電腦階段進度
+      if (item.zone === 'skill' || item.zone === 'study') {
+        const pcProg = ensurePcStageState(k);
+        const reqCount = pcProg.stage === 1 ? 2 : 1;
+        if ((pcProg.completedInStage || 0) < reqCount) {
+          pcProg.completedInStage = (pcProg.completedInStage || 0) + 1;
+          if (!Array.isArray(pcProg.stageTaskTitles)) pcProg.stageTaskTitles = [];
+          pcProg.stageTaskTitles.push(item.title);
+        }
+      }
       k.jobCoins = (k.jobCoins || 0) + 1;
 
       jState.exp = (jState.exp || 0) + baseExp;
@@ -6581,6 +7020,71 @@
       q.enabled = !q.enabled;
       await saveRoomState(true);
       renderReviewCenter();
+    };
+
+    window.kingSaveLeaderboardSlot = async function(gameKey, rankSlot) {
+      const nameInput = document.getElementById(`lb_${gameKey}_${rankSlot}_name`);
+      const scoreInput = document.getElementById(`lb_${gameKey}_${rankSlot}_score`);
+      const labelInput = document.getElementById(`lb_${gameKey}_${rankSlot}_label`);
+
+      const pName = (nameInput?.value || '').trim();
+      const rawScore = Number(scoreInput?.value);
+      const customLabel = (labelInput?.value || '').trim();
+
+      if (!pName) {
+        return showToast('⚠️ 請先輸入要補登的玩家名字！');
+      }
+      if (!Number.isFinite(rawScore) || rawScore <= 0) {
+        return showToast('⚠️ 請輸入大於 0 的有效成績數字！');
+      }
+
+      const defaultLabels = {
+        stairs: `B${Math.round(rawScore)}`,
+        match: `${Math.round(rawScore)} 步`,
+        icecream: `${Math.round(rawScore)} 球`,
+        maze: `${rawScore.toFixed(2)} 秒`,
+        dodge: `${rawScore.toFixed(2)} 秒`
+      };
+      const finalLabel = customLabel || defaultLabels[gameKey] || String(rawScore);
+
+      if (!roomData.arcadeLeaderboard) {
+        roomData.arcadeLeaderboard = createDefaultArcadeLeaderboard();
+      }
+      mergeArcadeLeaderboard(roomData.arcadeLeaderboard);
+
+      if (!arcadeRecords[gameKey]) {
+        arcadeRecords[gameKey] = createDefaultArcadeLeaderboard()[gameKey];
+      }
+      arcadeRecords[gameKey][rankSlot] = {
+        name: pName,
+        score: rawScore,
+        label: finalLabel
+      };
+      roomData.arcadeLeaderboard[gameKey] = JSON.parse(JSON.stringify(arcadeRecords[gameKey]));
+
+      sfx.playCoin();
+      renderLeaderboardHoverRows();
+      await saveRoomState(true);
+      renderReviewCenter();
+      const rankTitle = rankSlot === 'first' ? '第 1 名' : '第 2 名';
+      showToast(`🏆 已一鍵補登【${rankTitle}】${pName}（${finalLabel}）！`);
+    };
+
+    window.kingClearLeaderboardSlot = async function(gameKey, rankSlot) {
+      const defaults = createDefaultArcadeLeaderboard()[gameKey];
+      if (!defaults) return;
+      if (!roomData.arcadeLeaderboard) {
+        roomData.arcadeLeaderboard = createDefaultArcadeLeaderboard();
+      }
+      mergeArcadeLeaderboard(roomData.arcadeLeaderboard);
+      arcadeRecords[gameKey][rankSlot] = { ...defaults[rankSlot] };
+      roomData.arcadeLeaderboard[gameKey] = JSON.parse(JSON.stringify(arcadeRecords[gameKey]));
+
+      sfx.playNav();
+      renderLeaderboardHoverRows();
+      await saveRoomState(true);
+      renderReviewCenter();
+      showToast('🗑️ 已清除該名次紀錄！');
     };
 
     window.kingUpdatePin = async function() {
@@ -6894,8 +7398,10 @@
     window.exitParkourGame = function() {
       pkState.running = false;
       mzState.running = false;
+      dgState.running = false;
       if (mzState.rafId) { cancelAnimationFrame(mzState.rafId); mzState.rafId = null; }
       if (mzState.timerId) { clearInterval(mzState.timerId); mzState.timerId = null; }
+      if (dgState.rafId) { cancelAnimationFrame(dgState.rafId); dgState.rafId = null; }
       if (pkState.rafId) {
         cancelAnimationFrame(pkState.rafId);
         pkState.rafId = null;
@@ -7229,18 +7735,22 @@
       const matchPanel = document.getElementById('arcadeMatchPanel');
       const icecreamPanel = document.getElementById('arcadeIcecreamPanel');
       const mazePanel = document.getElementById('arcadeMazePanel');
+      const dodgePanel = document.getElementById('arcadeDodgePanel');
       const tabStairs = document.getElementById('tabGameStairs');
       const tabMatch = document.getElementById('tabGameMatch');
       const tabIcecream = document.getElementById('tabGameIcecream');
       const tabMaze = document.getElementById('tabGameMaze');
+      const tabDodge = document.getElementById('tabGameDodge');
 
       pkState.running = false;
       icState.running = false;
       mzState.running = false;
+      dgState.running = false;
       if (pkState.rafId) { cancelAnimationFrame(pkState.rafId); pkState.rafId = null; }
       if (icState.rafId) { cancelAnimationFrame(icState.rafId); icState.rafId = null; }
       if (mzState.rafId) { cancelAnimationFrame(mzState.rafId); mzState.rafId = null; }
       if (mzState.timerId) { clearInterval(mzState.timerId); mzState.timerId = null; }
+      if (dgState.rafId) { cancelAnimationFrame(dgState.rafId); dgState.rafId = null; }
 
       const inactiveCls = 'rpg-btn px-2.5 py-1.5 rounded-xl font-black text-xs bg-slate-800 text-slate-200 border border-slate-600 cursor-pointer';
       const activeCls = 'rpg-btn px-2.5 py-1.5 rounded-xl font-black text-xs bg-amber-400 text-slate-950 cursor-pointer';
@@ -7258,11 +7768,16 @@
         mazePanel.classList.toggle('hidden', tabName !== 'maze');
         mazePanel.classList.toggle('flex', tabName === 'maze');
       }
+      if (dodgePanel) {
+        dodgePanel.classList.toggle('hidden', tabName !== 'dodge');
+        dodgePanel.classList.toggle('flex', tabName === 'dodge');
+      }
 
       if (tabStairs) tabStairs.className = tabName === 'stairs' ? activeCls : inactiveCls;
       if (tabMatch) tabMatch.className = tabName === 'match' ? activeCls : inactiveCls;
       if (tabIcecream) tabIcecream.className = tabName === 'icecream' ? activeCls : inactiveCls;
       if (tabMaze) tabMaze.className = tabName === 'maze' ? activeCls : inactiveCls;
+      if (tabDodge) tabDodge.className = tabName === 'dodge' ? activeCls : inactiveCls;
 
       if (tabName === 'match') {
         if (matchCards.length === 0) initMatchGame();
@@ -7276,6 +7791,8 @@
           loadMazeById(1 + Math.floor(Math.random() * 500));
         }
         drawMazeFrame();
+      } else if (tabName === 'dodge') {
+        drawDodgeFrame();
       } else {
         drawParkourFrame();
       }
@@ -7377,12 +7894,7 @@
 
 
     // ==================== 遊玩場：排行榜 & 疊冰淇淋 ====================
-    const arcadeRecords = {
-      stairs: { name: '尚未紀錄', score: 0, label: 'B0' },
-      match: { name: '尚未紀錄', score: 999, label: '尚未完成' },
-      icecream: { name: '尚未紀錄', score: 0, label: '0 球' },
-      maze: { name: '尚未紀錄', score: 999999, label: '尚未通關' }
-    };
+    const arcadeRecords = createDefaultArcadeLeaderboard();
 
     function getCurrentPlayerDisplayName() {
       const me = roomData.roles?.[currentRoleId];
@@ -7397,45 +7909,85 @@
       }
       sfx.playCoin();
       saveRoomState(false);
-      showToast(`🏆 追平或打破【${gameTitle}】最高紀錄（${labelText}），獲得 +10 金幣！`);
+      showToast(`🏆 追平或打破【${gameTitle}】第一名紀錄（${labelText}），獲得 +10 金幣！`);
     }
 
     function updateArcadeLeaderboardRecord(gameKey, scoreVal, labelText, lowerIsBetter = false, grantBonusOnTieOrBreak = true) {
-      const rec = arcadeRecords[gameKey];
-      if (!rec) return;
-      const gameTitles = { stairs: '下樓梯', match: '對對碰', icecream: '疊冰淇淋', maze: '走迷宮' };
-      const pName = getCurrentPlayerDisplayName();
-      let tiedOrBroke = false;
-      if (lowerIsBetter) {
-        if (scoreVal > 0 && scoreVal <= rec.score) {
-          tiedOrBroke = true;
-          rec.name = pName;
-          rec.score = scoreVal;
-          rec.label = labelText;
-        }
-      } else {
-        if (scoreVal > 0 && scoreVal >= rec.score) {
-          tiedOrBroke = true;
-          rec.name = pName;
-          rec.score = scoreVal;
-          rec.label = labelText;
-        }
+      if (!roomData.arcadeLeaderboard) {
+        roomData.arcadeLeaderboard = createDefaultArcadeLeaderboard();
       }
+      mergeArcadeLeaderboard(roomData.arcadeLeaderboard);
+      const pair = arcadeRecords[gameKey];
+      if (!pair || scoreVal <= 0) return;
+
+      const gameTitles = { stairs: '下樓梯', match: '對對碰', icecream: '疊冰淇淋', maze: '走迷宮', dodge: '閃子彈' };
+      const pName = getCurrentPlayerDisplayName();
+      const first = pair.first;
+      const second = pair.second;
+
+      let tiedOrBrokeFirst = false;
+      let boardChanged = false;
+
+      const beatsOrTiesFirst = lowerIsBetter ? (scoreVal <= first.score) : (scoreVal >= first.score);
+      const strictlyBeatsFirst = lowerIsBetter ? (scoreVal < first.score) : (scoreVal > first.score);
+      const beatsSecond = lowerIsBetter ? (scoreVal < second.score) : (scoreVal > second.score);
+
+      if (beatsOrTiesFirst) {
+        tiedOrBrokeFirst = true;
+        if (strictlyBeatsFirst || first.name === '尚未紀錄') {
+          // 原第一名若不是同一位玩家且有有效紀錄，順延成為第二名
+          if (first.name !== '尚未紀錄' && first.name !== pName) {
+            pair.second = { ...first };
+          }
+          pair.first = { name: pName, score: scoreVal, label: labelText };
+          boardChanged = true;
+        } else if (first.name !== pName && beatsSecond) {
+          // 追平第一名且非同一人時，補入第二名榜單
+          pair.second = { name: pName, score: scoreVal, label: labelText };
+          boardChanged = true;
+        }
+      } else if (beatsSecond && first.name !== pName) {
+        pair.second = { name: pName, score: scoreVal, label: labelText };
+        boardChanged = true;
+      }
+
+      roomData.arcadeLeaderboard[gameKey] = JSON.parse(JSON.stringify(pair));
       renderLeaderboardHoverRows();
-      if (tiedOrBroke && grantBonusOnTieOrBreak) {
+      if (tiedOrBrokeFirst && grantBonusOnTieOrBreak) {
         awardRecordTieOrBreakBonus(gameTitles[gameKey] || gameKey, labelText);
+      }
+      if (boardChanged) {
+        saveRoomState(true);
       }
     }
 
     function renderLeaderboardHoverRows() {
+      if (roomData && roomData.arcadeLeaderboard) {
+        mergeArcadeLeaderboard(roomData.arcadeLeaderboard);
+      }
       const box = document.getElementById('leaderboardHoverRows');
       if (!box) return;
-      box.innerHTML = `
-        <div>🏃 下樓梯第一名：<span class="text-amber-300">${arcadeRecords.stairs.name}</span>（${arcadeRecords.stairs.label}）</div>
-        <div>🃏 對對碰第一名：<span class="text-sky-300">${arcadeRecords.match.name}</span>（${arcadeRecords.match.label}）</div>
-        <div>🍨 疊冰淇淋第一名：<span class="text-pink-300">${arcadeRecords.icecream.name}</span>（${arcadeRecords.icecream.label}）</div>
-        <div>🌀 走迷宮第一名：<span class="text-cyan-300">${arcadeRecords.maze.name}</span>（${arcadeRecords.maze.label}）</div>
-      `;
+      const games = [
+        { key: 'stairs', icon: '🏃', name: '下樓梯', accent: 'text-amber-300' },
+        { key: 'match', icon: '🃏', name: '對對碰', accent: 'text-sky-300' },
+        { key: 'icecream', icon: '🍨', name: '疊冰淇淋', accent: 'text-pink-300' },
+        { key: 'maze', icon: '🌀', name: '走迷宮', accent: 'text-cyan-300' },
+        { key: 'dodge', icon: '🟡', name: '閃子彈', accent: 'text-yellow-300' }
+      ];
+      box.innerHTML = games.map(g => {
+        const pair = arcadeRecords[g.key] || { first: { name: '尚未紀錄', label: '-' }, second: { name: '尚未紀錄', label: '-' } };
+        return `
+          <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2 space-y-0.5">
+            <div class="${g.accent} font-black">${g.icon} ${g.name}</div>
+            <div class="pl-2 text-slate-100">🥇 第1名：<span class="text-amber-300">${pair.first.name}</span>（${pair.first.label}）</div>
+            <div class="pl-2 text-slate-300">🥈 第2名：<span class="text-slate-200">${pair.second.name}</span>（${pair.second.label}）</div>
+          </div>
+        `;
+      }).join('');
+      const mzBest = document.getElementById('mzBestText');
+      if (mzBest && arcadeRecords.maze?.first) {
+        mzBest.textContent = arcadeRecords.maze.first.label;
+      }
     }
 
     const icState = {
@@ -7746,7 +8298,7 @@
       const timeEl = document.getElementById('mzTimeText');
       if (timeEl) timeEl.textContent = '0.0';
       const bestEl = document.getElementById('mzBestText');
-      if (bestEl) bestEl.textContent = arcadeRecords.maze.label;
+      if (bestEl) bestEl.textContent = arcadeRecords.maze.first.label;
     }
 
     function mazeCanOccupy(cx, cy, radius = 0.30) {
@@ -7848,7 +8400,7 @@
         const label = `${finalSec.toFixed(2)} 秒`;
         updateArcadeLeaderboardRecord('maze', finalSec, label, true, true);
         const bestEl = document.getElementById('mzBestText');
-        if (bestEl) bestEl.textContent = arcadeRecords.maze.label;
+        if (bestEl) bestEl.textContent = arcadeRecords.maze.first.label;
         sfx.playLevelUp();
 
         const clearedId = mzState.mazeId;
@@ -7859,7 +8411,7 @@
         const overlay = document.getElementById('mzOverlayScreen');
         if (overlay) overlay.classList.remove('hidden');
         document.getElementById('mzOverlayTitle').textContent = `🎉 迷宮 #${clearedId} 通關！耗時 ${finalSec.toFixed(2)} 秒`;
-        document.getElementById('mzOverlayDesc').innerHTML = `最快共用紀錄：<span class="text-emerald-300 font-black">${arcadeRecords.maze.label}</span>（${arcadeRecords.maze.name}）<br>已為你隨機切換到新迷宮 <span class="text-cyan-300 font-black">#${nextId}</span>！`;
+        document.getElementById('mzOverlayDesc').innerHTML = `最快共用紀錄：<span class="text-emerald-300 font-black">${arcadeRecords.maze.first.label}</span>（${arcadeRecords.maze.first.name}）<br>已為你隨機切換到新迷宮 <span class="text-cyan-300 font-black">#${nextId}</span>！`;
         return;
       }
 
@@ -7999,6 +8551,232 @@
       mCtx.arc(mzState.px * cell, mzState.py * cell, cell * 0.34, 0, Math.PI * 2);
       mCtx.fill();
       mCtx.stroke();
+    }
+
+    // ==================== 遊玩場：閃子彈生存挑戰（黑點閃黃色子彈） ====================
+    const dgState = {
+      running: false,
+      rafId: null,
+      lastTs: 0,
+      startTime: 0,
+      elapsedSec: 0,
+      bestSec: 0,
+      px: 190,
+      py: 190,
+      playerRadius: 6,
+      bullets: [],
+      spawnAcc: 0,
+      pointerActive: false,
+      input: { up: false, down: false, left: false, right: false }
+    };
+
+    window.dgSetInput = function(dir, isDown) {
+      dgState.input[dir] = isDown;
+    };
+
+    (function bindDodgePointerControls() {
+      const attach = () => {
+        const c = document.getElementById('dodgeCanvas');
+        if (!c || c._dgBound) return;
+        c._dgBound = true;
+        const moveToPointer = (clientX, clientY) => {
+          if (!dgState.running) return;
+          const rect = c.getBoundingClientRect();
+          const scaleX = c.width / rect.width;
+          const scaleY = c.height / rect.height;
+          const tx = (clientX - rect.left) * scaleX;
+          const ty = (clientY - rect.top) * scaleY;
+          dgState.px = Math.max(dgState.playerRadius + 2, Math.min(c.width - dgState.playerRadius - 2, tx));
+          dgState.py = Math.max(dgState.playerRadius + 2, Math.min(c.height - dgState.playerRadius - 2, ty));
+        };
+        c.addEventListener('pointerdown', (e) => {
+          dgState.pointerActive = true;
+          moveToPointer(e.clientX, e.clientY);
+        });
+        c.addEventListener('pointermove', (e) => {
+          if (dgState.pointerActive) moveToPointer(e.clientX, e.clientY);
+        });
+        window.addEventListener('pointerup', () => {
+          dgState.pointerActive = false;
+        });
+      };
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', attach);
+      } else {
+        attach();
+      }
+    })();
+
+    function spawnDodgeBullet() {
+      const W = 380;
+      const H = 380;
+      // 從四面八方邊緣隨機生成黃色子彈，朝向黑點目前位置（加上微幅隨機偏移）發射
+      const side = Math.floor(Math.random() * 4);
+      let sx = 0;
+      let sy = 0;
+      if (side === 0) { sx = Math.random() * W; sy = -6; }
+      else if (side === 1) { sx = W + 6; sy = Math.random() * H; }
+      else if (side === 2) { sx = Math.random() * W; sy = H + 6; }
+      else { sx = -6; sy = Math.random() * H; }
+
+      const spread = (Math.random() - 0.5) * 0.45;
+      const baseAngle = Math.atan2(dgState.py - sy, dgState.px - sx) + spread;
+      const speed = 105 + Math.min(180, dgState.elapsedSec * 4.2) + Math.random() * 45;
+
+      dgState.bullets.push({
+        x: sx,
+        y: sy,
+        vx: Math.cos(baseAngle) * speed,
+        vy: Math.sin(baseAngle) * speed,
+        r: 4.5
+      });
+    }
+
+    window.startDodgeGame = function() {
+      sfx.playInteract();
+      const overlay = document.getElementById('dgOverlayScreen');
+      if (overlay) overlay.classList.add('hidden');
+
+      dgState.running = true;
+      dgState.px = 190;
+      dgState.py = 190;
+      dgState.bullets = [];
+      dgState.spawnAcc = 0;
+      dgState.elapsedSec = 0;
+      dgState.startTime = performance.now();
+      dgState.lastTs = performance.now();
+      dgState.input = { up: false, down: false, left: false, right: false };
+
+      for (let i = 0; i < 6; i++) {
+        spawnDodgeBullet();
+      }
+
+      if (dgState.rafId) cancelAnimationFrame(dgState.rafId);
+      dgState.rafId = requestAnimationFrame(dodgeLoop);
+    };
+
+    function finishDodgeRun() {
+      dgState.running = false;
+      if (dgState.rafId) {
+        cancelAnimationFrame(dgState.rafId);
+        dgState.rafId = null;
+      }
+      const survived = Number(dgState.elapsedSec.toFixed(2));
+      if (survived > dgState.bestSec) dgState.bestSec = survived;
+      const bestEl = document.getElementById('dgBestText');
+      if (bestEl) bestEl.textContent = dgState.bestSec.toFixed(1);
+
+      updateArcadeLeaderboardRecord('dodge', survived, `${survived.toFixed(2)} 秒`, false, true);
+      sfx.playTone(190, 'sawtooth', 0.25, 0, 0.09);
+
+      const overlay = document.getElementById('dgOverlayScreen');
+      if (overlay) overlay.classList.remove('hidden');
+      document.getElementById('dgOverlayTitle').textContent = `💥 碰到子彈了！存活 ${survived.toFixed(2)} 秒`;
+      const p1 = arcadeRecords.dodge?.first;
+      const p2 = arcadeRecords.dodge?.second;
+      document.getElementById('dgOverlayDesc').innerHTML = `
+        個人最佳：<span class="text-emerald-300 font-black">${dgState.bestSec.toFixed(2)} 秒</span><br>
+        🥇 第1名：${p1?.name || '尚未紀錄'}（${p1?.label || '0.0 秒'}） · 🥈 第2名：${p2?.name || '尚未紀錄'}（${p2?.label || '0.0 秒'}）
+      `;
+    }
+
+    function dodgeLoop(ts) {
+      if (!dgState.running) return;
+      const dt = Math.min(0.05, (ts - dgState.lastTs) / 1000);
+      dgState.lastTs = ts;
+      dgState.elapsedSec = (ts - dgState.startTime) / 1000;
+
+      // 移動黑點
+      let vx = 0;
+      let vy = 0;
+      if (dgState.input.up || keysDown['ArrowUp'] || keysDown['w'] || keysDown['W']) vy -= 1;
+      if (dgState.input.down || keysDown['ArrowDown'] || keysDown['s'] || keysDown['S']) vy += 1;
+      if (dgState.input.left || keysDown['ArrowLeft'] || keysDown['a'] || keysDown['A']) vx -= 1;
+      if (dgState.input.right || keysDown['ArrowRight'] || keysDown['d'] || keysDown['D']) vx += 1;
+
+      if (vx !== 0 || vy !== 0) {
+        const len = Math.hypot(vx, vy);
+        vx /= len;
+        vy /= len;
+        const moveSpd = 225;
+        dgState.px = Math.max(dgState.playerRadius + 2, Math.min(380 - dgState.playerRadius - 2, dgState.px + vx * moveSpd * dt));
+        dgState.py = Math.max(dgState.playerRadius + 2, Math.min(380 - dgState.playerRadius - 2, dgState.py + vy * moveSpd * dt));
+      }
+
+      // 隨時間加快四面八方生成黃色子彈頻率
+      const spawnInterval = Math.max(0.11, 0.42 - dgState.elapsedSec * 0.012);
+      dgState.spawnAcc += dt;
+      while (dgState.spawnAcc >= spawnInterval) {
+        dgState.spawnAcc -= spawnInterval;
+        spawnDodgeBullet();
+      }
+
+      // 更新子彈位置與碰撞判定
+      let hit = false;
+      for (let i = dgState.bullets.length - 1; i >= 0; i--) {
+        const b = dgState.bullets[i];
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        if (b.x < -30 || b.x > 410 || b.y < -30 || b.y > 410) {
+          dgState.bullets.splice(i, 1);
+          continue;
+        }
+        if (Math.hypot(b.x - dgState.px, b.y - dgState.py) < (b.r + dgState.playerRadius - 1.2)) {
+          hit = true;
+          break;
+        }
+      }
+
+      const timeEl = document.getElementById('dgTimeText');
+      if (timeEl) timeEl.textContent = dgState.elapsedSec.toFixed(1);
+      const cntEl = document.getElementById('dgCountText');
+      if (cntEl) cntEl.textContent = String(dgState.bullets.length);
+
+      drawDodgeFrame();
+
+      if (hit) {
+        return finishDodgeRun();
+      }
+      dgState.rafId = requestAnimationFrame(dodgeLoop);
+    }
+
+    function drawDodgeFrame() {
+      const c = document.getElementById('dodgeCanvas');
+      if (!c) return;
+      const dCtx = c.getContext('2d');
+      dCtx.clearRect(0, 0, c.width, c.height);
+
+      // 淺灰白乾淨背景讓「黑點」與「黃色子彈」對比超清楚
+      dCtx.fillStyle = '#f8fafc';
+      dCtx.fillRect(0, 0, c.width, c.height);
+      dCtx.strokeStyle = '#e2e8f0';
+      dCtx.lineWidth = 1;
+      for (let g = 38; g < c.width; g += 38) {
+        dCtx.beginPath();
+        dCtx.moveTo(g, 0); dCtx.lineTo(g, c.height);
+        dCtx.moveTo(0, g); dCtx.lineTo(c.width, g);
+        dCtx.stroke();
+      }
+
+      // 繪製四面八方飛來的小顆黃色子彈
+      dgState.bullets.forEach(b => {
+        dCtx.fillStyle = '#facc15';
+        dCtx.strokeStyle = '#b45309';
+        dCtx.lineWidth = 1.5;
+        dCtx.beginPath();
+        dCtx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        dCtx.fill();
+        dCtx.stroke();
+      });
+
+      // 繪製玩家「黑點」
+      dCtx.fillStyle = '#090d16';
+      dCtx.strokeStyle = '#38bdf8';
+      dCtx.lineWidth = 2;
+      dCtx.beginPath();
+      dCtx.arc(dgState.px, dgState.py, dgState.playerRadius, 0, Math.PI * 2);
+      dCtx.fill();
+      dCtx.stroke();
     }
 
     function openModal(id) {
