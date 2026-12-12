@@ -1338,44 +1338,6 @@
       }
     }
 
-    function createDefaultArcadeLeaderboard() {
-      return {
-        stairs: { name: '尚未紀錄', score: 0, label: 'B0' },
-        match: { name: '尚未紀錄', score: 999, label: '尚未完成' },
-        icecream: { name: '尚未紀錄', score: 0, label: '0 球' },
-        maze: { name: '尚未紀錄', score: 999999, label: '尚未通關' }
-      };
-    }
-
-    function mergeArcadeLeaderboard(incomingBoard) {
-      if (!incomingBoard) return;
-      if (!roomData.arcadeLeaderboard) {
-        roomData.arcadeLeaderboard = createDefaultArcadeLeaderboard();
-      }
-      ['stairs', 'icecream'].forEach(k => {
-        const inc = incomingBoard[k];
-        const cur = roomData.arcadeLeaderboard[k];
-        if (inc && (!cur || (inc.score || 0) > (cur.score || 0))) {
-          roomData.arcadeLeaderboard[k] = { ...inc };
-        }
-      });
-      if (incomingBoard.match) {
-        const incM = incomingBoard.match;
-        const curM = roomData.arcadeLeaderboard.match;
-        if (incM.score > 0 && incM.score < 999 && (!curM || incM.score < curM.score)) {
-          roomData.arcadeLeaderboard.match = { ...incM };
-        }
-      }
-      if (incomingBoard.maze) {
-        const incZ = incomingBoard.maze;
-        const curZ = roomData.arcadeLeaderboard.maze;
-        if (incZ.score > 0 && incZ.score < 999999 && (!curZ || incZ.score < curZ.score)) {
-          roomData.arcadeLeaderboard.maze = { ...incZ };
-        }
-      }
-      Object.assign(arcadeRecords, roomData.arcadeLeaderboard);
-    }
-
     function mergeIncomingRoles(latestRoles) {
       if (!latestRoles) return;
       if (!roomData.roles) roomData.roles = {};
@@ -1444,10 +1406,6 @@
         roomData.roles[currentRoleId]._heartbeat = (roomData.roles[currentRoleId]._heartbeat || 0) + 1;
         roomData.roles[currentRoleId]._rev = (roomData.roles[currentRoleId]._rev || 0) + 1;
       }
-      if (!roomData.arcadeLeaderboard) {
-        roomData.arcadeLeaderboard = createDefaultArcadeLeaderboard();
-      }
-      mergeArcadeLeaderboard(arcadeRecords);
 
       // 1. 先立即寫入本機 localStorage，確保任何重整或換帳號都能立刻讀到最新進度
       try {
@@ -1459,24 +1417,17 @@
             if (parsed && parsed.roles) {
               mergeIncomingRoles(parsed.roles);
             }
-            if (parsed && parsed.arcadeLeaderboard) {
-              mergeArcadeLeaderboard(parsed.arcadeLeaderboard);
-            }
           }
         }
         localStorage.setItem(storageKey, JSON.stringify(roomData));
       } catch (e) {}
 
-      if (isLoggedIn) {
-        updateHud();
-        renderLeaderboardHoverRows();
-      }
+      if (isLoggedIn) updateHud();
 
       // 2. 再同步寫入 Firestore 雲端資料庫
       if (isCloudConnected && db) {
         try {
           const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId);
-          const cleanBoard = sanitizeForFirestore(roomData.arcadeLeaderboard);
           if (syncFullRoom) {
             await setDoc(docRef, sanitizeForFirestore(roomData));
             markCloudSyncHealthy();
@@ -1484,7 +1435,6 @@
             const cleanMe = sanitizeForFirestore(roomData.roles[currentRoleId]);
             try {
               await updateDoc(docRef, {
-                arcadeLeaderboard: cleanBoard,
                 [`roles.${currentRoleId}`]: cleanMe
               });
               markCloudSyncHealthy();
@@ -1496,7 +1446,6 @@
                   questsDate: roomData.questsDate || getTodayDateString(),
                   questPools: roomData.questPools,
                   quests: roomData.quests,
-                  arcadeLeaderboard: cleanBoard,
                   roles: {
                     [currentRoleId]: cleanMe
                   }
@@ -1520,10 +1469,6 @@
           if (parsed && parsed.roles) {
             mergeIncomingRoles(parsed.roles);
             if (parsed.quests) roomData.quests = parsed.quests;
-            if (parsed.arcadeLeaderboard) {
-              mergeArcadeLeaderboard(parsed.arcadeLeaderboard);
-              renderLeaderboardHoverRows();
-            }
             if (isLoggedIn) updateHud();
           }
         } catch (err) {}
@@ -1538,10 +1483,6 @@
           const parsed = JSON.parse(raw);
           if (parsed && parsed.roles) {
             mergeIncomingRoles(parsed.roles);
-            if (parsed.arcadeLeaderboard) {
-              mergeArcadeLeaderboard(parsed.arcadeLeaderboard);
-              renderLeaderboardHoverRows();
-            }
             updateHud();
           }
         }
@@ -1553,13 +1494,7 @@
         const raw = localStorage.getItem(`starlight_room_${rId}`);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (parsed && parsed.roles) {
-            roomData = parsed;
-            if (!roomData.arcadeLeaderboard) roomData.arcadeLeaderboard = createDefaultArcadeLeaderboard();
-            mergeArcadeLeaderboard(roomData.arcadeLeaderboard);
-            ensureDailyQuestsReady();
-            return roomData;
-          }
+          if (parsed && parsed.roles) { roomData = parsed; ensureDailyQuestsReady(); return roomData; }
         }
       } catch (e) {}
       return createDefaultRoomState();
@@ -1569,7 +1504,6 @@
       return {
         parentPin: '0000',
         lastResetDate: getTodayDateString(),
-        arcadeLeaderboard: createDefaultArcadeLeaderboard(),
         questPools: {
           daily: [
             '起床後自己摺好棉被並拍平枕頭',
@@ -1752,11 +1686,7 @@
           if (incoming && incoming.roles) {
             recordRemotePresenceFromIncoming(incoming.roles);
             const myLocal = isLoggedIn && roomData.roles[currentRoleId] ? { ...roomData.roles[currentRoleId] } : null;
-            const localBoard = roomData.arcadeLeaderboard ? JSON.parse(JSON.stringify(roomData.arcadeLeaderboard)) : createDefaultArcadeLeaderboard();
             roomData = incoming;
-            if (!roomData.arcadeLeaderboard) roomData.arcadeLeaderboard = localBoard;
-            mergeArcadeLeaderboard(localBoard);
-            mergeArcadeLeaderboard(roomData.arcadeLeaderboard);
             if (myLocal && roomData.roles[currentRoleId]) {
               const cloudMe = roomData.roles[currentRoleId];
               // 若本地版本號 >= 雲端回傳版本號，保留本地最新購買、金幣、裝備與位置，避免舊快照覆蓋
@@ -1802,7 +1732,6 @@
         }
         refreshExistingKidsQuickList();
         syncLoginJobGridWithAccount();
-        renderLeaderboardHoverRows();
         if (isLoggedIn) {
           checkAndShowKingApprovalAlerts();
           updateHud();
@@ -2084,17 +2013,12 @@
         }
       });
 
-      const mergedBoard = createDefaultArcadeLeaderboard();
       roomData = {
         ...createDefaultRoomState(),
         ...baseRoom,
-        arcadeLeaderboard: mergedBoard,
         roles: mergedRoles
       };
-      mergeArcadeLeaderboard(localSavedRoom?.arcadeLeaderboard);
-      mergeArcadeLeaderboard(cloudRoom?.arcadeLeaderboard);
       ensureDailyQuestsReady();
-      renderLeaderboardHoverRows();
       recordRemotePresenceFromIncoming(roomData.roles);
 
       if (isCloudConnected && db) {
@@ -6049,25 +5973,102 @@
       openModal('reviewModal');
     };
 
+    function getQuestCompletionCount(zone, title) {
+      const stats = roomData.questStats || {};
+      const key = `${zone}::${title}`;
+      if (stats[key]) return stats[key];
+      // 向下相容：若舊資料未寫入 questStats，從各角色目前 schedule 統計
+      let count = 0;
+      const byKid = {};
+      Object.entries(roomData.roles || {}).forEach(([id, r]) => {
+        if (id === 'parent') return;
+        const done = (r.schedule || []).filter(s => s.status === 'completed' && s.zone === zone && s.title === title).length;
+        if (done > 0) {
+          count += done;
+          byKid[r.customName || id] = done;
+        }
+      });
+      return { count, byKid };
+    }
+
+    function getKidTotalStats(k) {
+      const schedDone = (k.schedule || []).filter(s => s.status === 'completed');
+      const total = Math.max(k.totalCompletedTasks || 0, schedDone.length);
+      const daily = Math.max(k.completedByZone?.daily || 0, schedDone.filter(s => s.zone === 'daily').length);
+      const skill = Math.max(k.completedByZone?.skill || 0, schedDone.filter(s => s.zone === 'skill').length);
+      const study = Math.max(k.completedByZone?.study || 0, schedDone.filter(s => s.zone === 'study').length);
+      return { total, daily, skill, study };
+    }
+
     function renderReviewCenter() {
       const body = document.getElementById('reviewModalBody');
       if (!body) return;
       const kidEntries = Object.entries(roomData.roles || {}).filter(([id]) => id !== 'parent');
 
+      let familyTotalDone = 0;
+      let familyDailyDone = 0;
+      let familySkillDone = 0;
+      let familyStudyDone = 0;
+      kidEntries.forEach(([, k]) => {
+        const st = getKidTotalStats(k);
+        familyTotalDone += st.total;
+        familyDailyDone += st.daily;
+        familySkillDone += st.skill;
+        familyStudyDone += st.study;
+      });
+
       body.innerHTML = `
+        <!-- 1. 全體任務總完成統計儀表板 -->
+        <div class="bg-gradient-to-r from-indigo-950 via-slate-900 to-amber-950 border-2 border-amber-400 rounded-2xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="font-black text-amber-300 text-base sm:text-lg">📊 大家總共完成任務統計 & 難易度平衡總覽</div>
+              <div class="text-xs text-slate-300">透過各分類與單題完成次數，隨時調整題目難易度（🧸簡單+5🪙 / ⚒️中等+10🪙 / 🦉困難+20🪙）以平衡冷熱門任務！</div>
+            </div>
+            <div class="bg-amber-400 text-slate-950 font-black px-3.5 py-1.5 rounded-xl text-sm sm:text-base shadow">
+              🏆 全體累計完成：<span class="font-game text-lg">${familyTotalDone}</span> 次
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="bg-slate-900/90 border border-amber-400/40 rounded-xl p-2">
+              <div class="text-xs font-bold text-amber-300">🧸 簡單（日常 +5🪙）</div>
+              <div class="font-game font-black text-xl text-white">${familyDailyDone} <span class="text-xs font-normal text-slate-400">次</span></div>
+            </div>
+            <div class="bg-slate-900/90 border border-orange-400/40 rounded-xl p-2">
+              <div class="text-xs font-bold text-orange-300">⚒️ 中等（技術 +10🪙）</div>
+              <div class="font-game font-black text-xl text-white">${familySkillDone} <span class="text-xs font-normal text-slate-400">次</span></div>
+            </div>
+            <div class="bg-slate-900/90 border border-indigo-400/40 rounded-xl p-2">
+              <div class="text-xs font-bold text-indigo-300">🦉 困難（課業 +20🪙）</div>
+              <div class="font-game font-black text-xl text-white">${familyStudyDone} <span class="text-xs font-normal text-slate-400">次</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. 冒險者角色管理與個別累計次數 -->
         <div class="bg-slate-800 border border-amber-400/50 rounded-2xl p-4 space-y-3">
-          <div class="font-black text-amber-300 text-base">👧👦 冒險者角色管理 · 任務審核 · 彈性發放獎勵</div>
+          <div class="font-black text-amber-300 text-base">👧👦 冒險者角色管理 · 個人累計次數 · 任務審核</div>
           ${
             kidEntries.length === 0
               ? `<div class="text-xs sm:text-sm text-slate-400">目前還沒有小朋友角色加入此房間喔！</div>`
               : kidEntries.map(([kId, k]) => {
                   const pending = (k.schedule || []).filter(s => s.status === 'pending_review');
+                  const kStats = getKidTotalStats(k);
                   return `
                     <div class="bg-slate-900 border border-slate-700 rounded-2xl p-3.5 space-y-2.5">
                       <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <span class="font-black text-base text-white">${k.customName}</span>
-                          <span class="ml-2 text-xs text-amber-300 font-bold">🪙 ${k.gold} 金幣 · 🎖️ ${k.jobCoins} 職業硬幣</span>
+                        <div class="space-y-1">
+                          <div>
+                            <span class="font-black text-base text-white">${k.customName}</span>
+                            <span class="ml-2 text-xs text-amber-300 font-bold">🪙 ${k.gold} 金幣 · 🎖️ ${k.jobCoins} 職業硬幣</span>
+                          </div>
+                          <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-black">
+                            <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-lg">✅ 總完成 ${kStats.total} 次</span>
+                            <span class="bg-amber-500/15 text-amber-200 px-2 py-0.5 rounded-lg">🧸 日常 ${kStats.daily}</span>
+                            <span class="bg-orange-500/15 text-orange-200 px-2 py-0.5 rounded-lg">⚒️ 技術 ${kStats.skill}</span>
+                            <span class="bg-indigo-500/15 text-indigo-200 px-2 py-0.5 rounded-lg">🦉 課業 ${kStats.study}</span>
+                          </div>
                         </div>
                         <div class="flex flex-wrap items-center gap-1.5">
                           <button onclick="kingGrantReward('${kId}', 10, 0)" class="rpg-btn bg-amber-400 text-slate-950 font-black text-xs px-2.5 py-1 rounded-lg cursor-pointer">+10 🪙</button>
@@ -6096,34 +6097,39 @@
           }
         </div>
 
+        <!-- 3. 完整任務總庫：查看各題被做次數、調整難易度(分類升降級)、編輯內容與刪除 -->
         <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div class="font-black text-amber-300 text-base">📜 完整任務總庫 & 今日隨機抽選調整</div>
-              <div class="text-xs text-slate-300">下方列出全部任務；標示 <span class="text-emerald-300 font-black">【今日開放】</span> 為今天抽選出的任務，國王可隨時勾選加入或移除！</div>
+              <div class="font-black text-amber-300 text-base">⚖️ 任務難易度平衡與次數管理總庫</div>
+              <div class="text-xs text-slate-300">每題皆顯示<span class="text-cyan-300 font-black">被完成次數</span>！可直接切換難易度（調整金幣獎勵）、修改題目文字或刪除太冷門/過難任務。</div>
             </div>
-            <button onclick="kingRerollTodayQuests()" class="rpg-btn bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs px-3 py-2 rounded-xl cursor-pointer">
-              🎲 重新隨機抽今日各10題
-            </button>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button onclick="kingToggleQuestSortMode()" class="rpg-btn bg-slate-700 hover:bg-slate-600 text-amber-200 font-black text-xs px-3 py-2 rounded-xl cursor-pointer">
+                ${kingQuestSortMode === 'default' ? '↕️ 排序：預設編號' : kingQuestSortMode === 'most' ? '🔥 排序：完成次數最多' : '❄️ 排序：完成次數最少'}
+              </button>
+              <button onclick="kingRerollTodayQuests()" class="rpg-btn bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs px-3 py-2 rounded-xl cursor-pointer">
+                🎲 重抽今日各10題
+              </button>
+            </div>
           </div>
 
           <div class="flex flex-wrap gap-2">
             <select id="newQuestZoneSelect" class="bg-slate-950 border border-slate-600 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold text-white">
-              <option value="daily">🧸 日常任務屋 (+5🪙 / +1EXP)</option>
-              <option value="skill">⚒️ 專業任務工坊 (+10🪙 / +2EXP)</option>
-              <option value="study">🦉 課業任務塔 (+20🪙 / +3EXP)</option>
+              <option value="daily">🧸 簡單 · 日常任務屋 (+5🪙 / +1EXP)</option>
+              <option value="skill">⚒️ 中等 · 專業任務工坊 (+10🪙 / +2EXP)</option>
+              <option value="study">🦉 困難 · 課業任務塔 (+20🪙 / +3EXP)</option>
             </select>
             <input id="newQuestTitleInput" type="text" placeholder="輸入新任務名稱..." class="flex-1 bg-slate-950 border border-slate-600 rounded-xl px-3 py-2 text-xs sm:text-sm text-white outline-none" />
             <button onclick="kingAddNewQuest()" class="rpg-btn bg-emerald-500 text-slate-950 font-black text-xs sm:text-sm px-4 py-2 rounded-xl cursor-pointer">＋ 新增</button>
           </div>
 
-          <!-- 分類篩選頁籤 -->
           <div class="flex flex-wrap gap-1.5 text-xs font-black">
             ${[
               { key: 'all', label: `全部總庫 (${(roomData.questPools?.daily?.length || 0) + (roomData.questPools?.skill?.length || 0) + (roomData.questPools?.study?.length || 0)})` },
-              { key: 'daily', label: `🧸 日常 (今日 ${(roomData.quests || []).filter(q => q.zone === 'daily' && q.enabled).length}/${roomData.questPools?.daily?.length || 0})` },
-              { key: 'skill', label: `⚒️ 技術 (今日 ${(roomData.quests || []).filter(q => q.zone === 'skill' && q.enabled).length}/${roomData.questPools?.skill?.length || 0})` },
-              { key: 'study', label: `🦉 課業 (今日 ${(roomData.quests || []).filter(q => q.zone === 'study' && q.enabled).length}/${roomData.questPools?.study?.length || 0})` },
+              { key: 'daily', label: `🧸 簡單/日常 (今日 ${(roomData.quests || []).filter(q => q.zone === 'daily' && q.enabled).length}/${roomData.questPools?.daily?.length || 0})` },
+              { key: 'skill', label: `⚒️ 中等/技術 (今日 ${(roomData.quests || []).filter(q => q.zone === 'skill' && q.enabled).length}/${roomData.questPools?.skill?.length || 0})` },
+              { key: 'study', label: `🦉 困難/課業 (今日 ${(roomData.quests || []).filter(q => q.zone === 'study' && q.enabled).length}/${roomData.questPools?.study?.length || 0})` },
               { key: 'pendingUnlock', label: `🔒 待開放題庫 (${roomData.questPools?.pendingUnlock?.length || 0})` }
             ].map(tab => `
               <button type="button" onclick="setKingQuestPoolTab('${tab.key}')" class="px-2.5 py-1 rounded-xl cursor-pointer ${currentKingQuestTab === tab.key ? 'bg-amber-400 text-slate-950' : 'bg-slate-900 text-slate-300 border border-slate-700'}">
@@ -6132,7 +6138,7 @@
             `).join('')}
           </div>
 
-          <div id="kingQuestPoolScrollList" class="space-y-1.5 max-h-64 overflow-y-auto pr-1">
+          <div id="kingQuestPoolScrollList" class="space-y-2 max-h-80 overflow-y-auto pr-1">
             ${renderKingAllPoolRows()}
           </div>
         </div>
@@ -6151,6 +6157,14 @@
     }
 
     let currentKingQuestTab = 'all';
+    let kingQuestSortMode = 'default'; // 'default' | 'most' | 'least'
+
+    window.kingToggleQuestSortMode = function() {
+      sfx.playNav();
+      const order = ['default', 'most', 'least'];
+      kingQuestSortMode = order[(order.indexOf(kingQuestSortMode) + 1) % order.length];
+      renderReviewCenter();
+    };
 
     window.setKingQuestPoolTab = function(tabKey) {
       sfx.playNav();
@@ -6162,56 +6176,192 @@
       ensureDailyQuestsReady();
       const pools = roomData.questPools || { daily: [], skill: [], study: [], pendingUnlock: [] };
       const zoneMeta = {
-        daily: { label: '🧸 日常', badgeCls: 'bg-amber-500/20 text-amber-300 border-amber-400/40' },
-        skill: { label: '⚒️ 技術', badgeCls: 'bg-orange-500/20 text-orange-300 border-orange-400/40' },
-        study: { label: '🦉 課業', badgeCls: 'bg-indigo-500/20 text-indigo-300 border-indigo-400/40' },
+        daily: { label: '🧸 簡單·日常 (+5🪙)', badgeCls: 'bg-amber-500/20 text-amber-300 border-amber-400/40' },
+        skill: { label: '⚒️ 中等·技術 (+10🪙)', badgeCls: 'bg-orange-500/20 text-orange-300 border-orange-400/40' },
+        study: { label: '🦉 困難·課業 (+20🪙)', badgeCls: 'bg-indigo-500/20 text-indigo-300 border-indigo-400/40' },
         pendingUnlock: { label: '🔒 待開放', badgeCls: 'bg-slate-700 text-slate-300 border-slate-500' }
       };
 
-      const rows = [];
+      const entries = [];
       const zonesToShow = currentKingQuestTab === 'all' ? ['daily', 'skill', 'study'] : [currentKingQuestTab];
 
       zonesToShow.forEach(zKey => {
         const list = pools[zKey] || [];
         list.forEach((title, idx) => {
-          const activeQuest = (roomData.quests || []).find(q => q.zone === zKey && q.title === title);
-          const isTodayActive = Boolean(activeQuest && activeQuest.enabled);
-          const safeTitle = title.replace(/'/g, "\'").replace(/"/g, '&quot;');
-          const meta = zoneMeta[zKey];
+          const st = zKey === 'pendingUnlock' ? { count: 0, byKid: {} } : getQuestCompletionCount(zKey, title);
+          entries.push({ zKey, title, idx, count: st.count, byKid: st.byKid });
+        });
+      });
 
-          if (zKey === 'pendingUnlock') {
-            rows.push(`
-              <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 px-3 py-2 rounded-xl border border-slate-700">
-                <div class="flex items-center gap-2 min-w-0 flex-1">
-                  <span class="text-[11px] font-black px-2 py-0.5 rounded-lg border ${meta.badgeCls} shrink-0">${meta.label}</span>
-                  <span class="text-xs sm:text-sm font-bold text-slate-300">${idx + 1}. ${title}</span>
-                </div>
-                <div class="flex items-center gap-1 shrink-0">
-                  <button type="button" onclick="kingPromotePendingQuest('${safeTitle}', 'daily')" class="bg-amber-500/20 hover:bg-amber-400 hover:text-slate-950 text-amber-300 font-black text-[11px] px-2 py-1 rounded-lg cursor-pointer">＋日常</button>
-                  <button type="button" onclick="kingPromotePendingQuest('${safeTitle}', 'skill')" class="bg-orange-500/20 hover:bg-orange-400 hover:text-slate-950 text-orange-300 font-black text-[11px] px-2 py-1 rounded-lg cursor-pointer">＋技術</button>
-                  <button type="button" onclick="kingPromotePendingQuest('${safeTitle}', 'study')" class="bg-indigo-500/20 hover:bg-indigo-400 hover:text-slate-950 text-indigo-300 font-black text-[11px] px-2 py-1 rounded-lg cursor-pointer">＋課業</button>
-                </div>
+      if (kingQuestSortMode === 'most') {
+        entries.sort((a, b) => b.count - a.count);
+      } else if (kingQuestSortMode === 'least') {
+        entries.sort((a, b) => a.count - b.count);
+      }
+
+      const rows = entries.map(({ zKey, title, idx, count, byKid }) => {
+        const activeQuest = (roomData.quests || []).find(q => q.zone === zKey && q.title === title);
+        const isTodayActive = Boolean(activeQuest && activeQuest.enabled);
+        const safeTitle = title.replace(/\/g, '\\').replace(/'/g, "\'").replace(/"/g, '&quot;');
+        const meta = zoneMeta[zKey];
+
+        if (zKey === 'pendingUnlock') {
+          return `
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 px-3 py-2 rounded-xl border border-slate-700">
+              <div class="flex items-center gap-2 min-w-0 flex-1">
+                <span class="text-[11px] font-black px-2 py-0.5 rounded-lg border ${meta.badgeCls} shrink-0">${meta.label}</span>
+                <span class="text-xs sm:text-sm font-bold text-slate-300">${idx + 1}. ${title}</span>
               </div>
-            `);
-          } else {
-            rows.push(`
-              <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border cursor-pointer transition ${isTodayActive ? 'bg-emerald-950/50 border-emerald-500/70' : 'bg-slate-900/80 border-slate-700/80 hover:border-slate-500'}">
-                <div class="flex items-center gap-2 min-w-0 flex-1">
-                  <input type="checkbox" ${isTodayActive ? 'checked' : ''} onchange="kingTogglePoolQuestToday('${zKey}', '${safeTitle}')" class="w-4 h-4 accent-emerald-400 shrink-0" />
-                  <span class="text-[11px] font-black px-2 py-0.5 rounded-lg border ${meta.badgeCls} shrink-0">${meta.label}</span>
-                  <span class="text-xs sm:text-sm font-bold ${isTodayActive ? 'text-white' : 'text-slate-400'}">${idx + 1}. ${title}</span>
-                </div>
-                <span class="text-[11px] font-black px-2 py-0.5 rounded-lg shrink-0 ${isTodayActive ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-400'}">
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="kingPromotePendingQuest('${safeTitle}', 'daily')" class="bg-amber-500/20 hover:bg-amber-400 hover:text-slate-950 text-amber-300 font-black text-[11px] px-2 py-1 rounded-lg cursor-pointer">＋日常</button>
+                <button type="button" onclick="kingPromotePendingQuest('${safeTitle}', 'skill')" class="bg-orange-500/20 hover:bg-orange-400 hover:text-slate-950 text-orange-300 font-black text-[11px] px-2 py-1 rounded-lg cursor-pointer">＋技術</button>
+                <button type="button" onclick="kingPromotePendingQuest('${safeTitle}', 'study')" class="bg-indigo-500/20 hover:bg-indigo-400 hover:text-slate-950 text-indigo-300 font-black text-[11px] px-2 py-1 rounded-lg cursor-pointer">＋課業</button>
+              </div>
+            </div>
+          `;
+        }
+
+        const kidDetail = Object.entries(byKid || {}).map(([n, c]) => `${n}:${c}次`).join('、');
+        const countBadgeCls = count === 0
+          ? 'bg-slate-800 text-slate-400 border-slate-600'
+          : count >= 5
+            ? 'bg-rose-500/25 text-rose-300 border-rose-400/50'
+            : 'bg-cyan-500/20 text-cyan-300 border-cyan-400/50';
+
+        return `
+          <div class="px-3 py-2 rounded-xl border transition ${isTodayActive ? 'bg-emerald-950/45 border-emerald-500/70' : 'bg-slate-900/85 border-slate-700/80'} space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="flex items-center gap-2 min-w-0 flex-1 cursor-pointer">
+                <input type="checkbox" ${isTodayActive ? 'checked' : ''} onchange="kingTogglePoolQuestToday('${zKey}', '${safeTitle}')" class="w-4 h-4 accent-emerald-400 shrink-0" />
+                <span class="text-[11px] font-black px-2 py-0.5 rounded-lg border ${meta.badgeCls} shrink-0">${meta.label}</span>
+                <span class="text-xs sm:text-sm font-bold ${isTodayActive ? 'text-white' : 'text-slate-300'}">${title}</span>
+              </label>
+
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span title="${kidDetail || '尚無人完成'}" class="text-[11px] font-black px-2 py-0.5 rounded-lg border ${countBadgeCls}">
+                  📊 已做 ${count} 次${kidDetail ? ` (${kidDetail})` : ''}
+                </span>
+                <span class="text-[11px] font-black px-2 py-0.5 rounded-lg ${isTodayActive ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-400'}">
                   ${isTodayActive ? '✨ 今日開放' : '未抽選'}
                 </span>
-              </label>
-            `);
-          }
-        });
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-end gap-1.5 pt-1 border-t border-slate-800/80 text-[11px]">
+              <span class="text-slate-400 font-bold mr-auto">調整難易度平衡：</span>
+              <select onchange="kingChangeQuestDifficulty('${zKey}', '${safeTitle}', this.value)" class="bg-slate-950 border border-slate-600 rounded-lg px-2 py-0.5 font-black text-amber-200 cursor-pointer outline-none">
+                <option value="daily" ${zKey === 'daily' ? 'selected' : ''}>🧸 簡單（日常 +5🪙）</option>
+                <option value="skill" ${zKey === 'skill' ? 'selected' : ''}>⚒️ 中等（技術 +10🪙）</option>
+                <option value="study" ${zKey === 'study' ? 'selected' : ''}>🦉 困難（課業 +20🪙）</option>
+              </select>
+              <button type="button" onclick="kingEditQuestTitle('${zKey}', '${safeTitle}')" class="bg-sky-600/30 hover:bg-sky-500 hover:text-white text-sky-300 font-black px-2 py-0.5 rounded-lg cursor-pointer">
+                ✏️ 改題目
+              </button>
+              <button type="button" onclick="kingDeletePoolQuest('${zKey}', '${safeTitle}')" class="bg-rose-600/30 hover:bg-rose-600 hover:text-white text-rose-300 font-black px-2 py-0.5 rounded-lg cursor-pointer">
+                🗑️ 刪除
+              </button>
+            </div>
+          </div>
+        `;
       });
 
       return rows.length > 0 ? rows.join('') : `<div class="text-xs text-slate-400 text-center py-4">此分類目前沒有任務</div>`;
     }
+
+    window.kingChangeQuestDifficulty = async function(oldZone, title, newZone) {
+      if (!newZone || oldZone === newZone) return;
+      ensureDailyQuestsReady();
+      const scrollEl = document.getElementById('kingQuestPoolScrollList');
+      const prevScroll = scrollEl ? scrollEl.scrollTop : 0;
+
+      // 從舊分類移至新難易度分類
+      const oldList = roomData.questPools[oldZone] || [];
+      const idx = oldList.indexOf(title);
+      if (idx >= 0) oldList.splice(idx, 1);
+      if (!roomData.questPools[newZone].includes(title)) {
+        roomData.questPools[newZone].push(title);
+      }
+
+      // 同步更新今日已開放任務的分類與獎勵
+      (roomData.quests || []).forEach(q => {
+        if (q.zone === oldZone && q.title === title) {
+          q.zone = newZone;
+        }
+      });
+
+      // 轉移該任務累計統計鍵值
+      if (roomData.questStats && roomData.questStats[`${oldZone}::${title}`]) {
+        const oldStat = roomData.questStats[`${oldZone}::${title}`];
+        const targetStat = roomData.questStats[`${newZone}::${title}`] || { count: 0, byKid: {} };
+        targetStat.count += oldStat.count;
+        Object.entries(oldStat.byKid || {}).forEach(([kName, c]) => {
+          targetStat.byKid[kName] = (targetStat.byKid[kName] || 0) + c;
+        });
+        roomData.questStats[`${newZone}::${title}`] = targetStat;
+        delete roomData.questStats[`${oldZone}::${title}`];
+      }
+
+      const labelMap = { daily: '🧸 簡單（日常 +5🪙）', skill: '⚒️ 中等（技術 +10🪙）', study: '🦉 困難（課業 +20🪙）' };
+      sfx.playInteract();
+      await saveRoomState(true);
+      renderReviewCenter();
+      const newScrollEl = document.getElementById('kingQuestPoolScrollList');
+      if (newScrollEl) newScrollEl.scrollTop = prevScroll;
+      showToast(`⚖️ 已將【${title}】調整為 ${labelMap[newZone]}！`);
+    };
+
+    window.kingEditQuestTitle = async function(zone, oldTitle) {
+      const updated = window.prompt('請輸入修改後的任務內容（可調整數量或難度描述）：', oldTitle);
+      if (updated === null) return;
+      const newTitle = updated.trim();
+      if (!newTitle || newTitle === oldTitle) return;
+
+      ensureDailyQuestsReady();
+      const scrollEl = document.getElementById('kingQuestPoolScrollList');
+      const prevScroll = scrollEl ? scrollEl.scrollTop : 0;
+
+      const list = roomData.questPools[zone] || [];
+      const idx = list.indexOf(oldTitle);
+      if (idx >= 0) list[idx] = newTitle;
+
+      (roomData.quests || []).forEach(q => {
+        if (q.zone === zone && q.title === oldTitle) {
+          q.title = newTitle;
+        }
+      });
+
+      if (roomData.questStats && roomData.questStats[`${zone}::${oldTitle}`]) {
+        roomData.questStats[`${zone}::${newTitle}`] = roomData.questStats[`${zone}::${oldTitle}`];
+        delete roomData.questStats[`${zone}::${oldTitle}`];
+      }
+
+      sfx.playInteract();
+      await saveRoomState(true);
+      renderReviewCenter();
+      const newScrollEl = document.getElementById('kingQuestPoolScrollList');
+      if (newScrollEl) newScrollEl.scrollTop = prevScroll;
+      showToast(`✏️ 已更新任務為【${newTitle}】！`);
+    };
+
+    window.kingDeletePoolQuest = async function(zone, title) {
+      if (!window.confirm(`確定要從任務總庫永久刪除【${title}】嗎？`)) return;
+      ensureDailyQuestsReady();
+      const scrollEl = document.getElementById('kingQuestPoolScrollList');
+      const prevScroll = scrollEl ? scrollEl.scrollTop : 0;
+
+      const list = roomData.questPools[zone] || [];
+      const idx = list.indexOf(title);
+      if (idx >= 0) list.splice(idx, 1);
+
+      roomData.quests = (roomData.quests || []).filter(q => !(q.zone === zone && q.title === title));
+
+      sfx.playNav();
+      await saveRoomState(true);
+      renderReviewCenter();
+      const newScrollEl = document.getElementById('kingQuestPoolScrollList');
+      if (newScrollEl) newScrollEl.scrollTop = prevScroll;
+      showToast(`🗑️ 已刪除任務【${title}】！`);
+    };
 
     window.kingTogglePoolQuestToday = async function(zone, title) {
       ensureDailyQuestsReady();
@@ -6331,6 +6481,21 @@
       if (!k || !item) return;
       item.status = 'completed';
 
+      // 累計每人完成任務次數與每個任務被完成的總次數
+      k.totalCompletedTasks = (k.totalCompletedTasks || 0) + 1;
+      if (!k.completedByZone) k.completedByZone = { daily: 0, skill: 0, study: 0 };
+      if (k.completedByZone[item.zone] !== undefined) {
+        k.completedByZone[item.zone] += 1;
+      }
+      if (!roomData.questStats) roomData.questStats = {};
+      const statKey = `${item.zone}::${item.title}`;
+      if (!roomData.questStats[statKey]) {
+        roomData.questStats[statKey] = { count: 0, byKid: {} };
+      }
+      roomData.questStats[statKey].count += 1;
+      const kidDisplay = k.customName || kidId;
+      roomData.questStats[statKey].byKid[kidDisplay] = (roomData.questStats[statKey].byKid[kidDisplay] || 0) + 1;
+
       const baseGold = item.zone === 'daily' ? 5 : (item.zone === 'study' ? 20 : 10);
       const scheduleBonus = 2;
       const baseExp = item.zone === 'daily' ? 1 : (item.zone === 'skill' ? 2 : 3);
@@ -6342,7 +6507,6 @@
       const activeJob = JOBS_DATA.find(j => j.id === jId);
       const lv = jState.level || 1;
 
-      // 檢查並套用職業特殊技能加碼（Lv.10 開啟、Lv.50 加倍）
       let skillBonusGold = 0;
       let skillBonusLabel = '';
       const slotHour = parseInt((item.timeSlot || '12:00').split(':')[0], 10);
@@ -6366,8 +6530,6 @@
 
       const totalEarnedGold = baseGold + scheduleBonus + skillBonusGold;
       k.gold = (k.gold || 0) + totalEarnedGold;
-
-      // 不管做什麼任務，每完成一個任務就獲得 1 個職業硬幣
       k.jobCoins = (k.jobCoins || 0) + 1;
 
       jState.exp = (jState.exp || 0) + baseExp;
@@ -6377,7 +6539,6 @@
         jState.level += 1;
       }
 
-      // 寫入國王核准通知紀錄，讓小朋友進遊戲時跳出專屬提醒
       if (!Array.isArray(k.approvalNotifications)) k.approvalNotifications = [];
       k.approvalNotifications.push({
         id: 'apr_' + Date.now().toString(36),
@@ -7240,20 +7401,14 @@
     }
 
     function updateArcadeLeaderboardRecord(gameKey, scoreVal, labelText, lowerIsBetter = false, grantBonusOnTieOrBreak = true) {
-      if (!roomData.arcadeLeaderboard) {
-        roomData.arcadeLeaderboard = createDefaultArcadeLeaderboard();
-      }
-      mergeArcadeLeaderboard(roomData.arcadeLeaderboard);
       const rec = arcadeRecords[gameKey];
       if (!rec) return;
       const gameTitles = { stairs: '下樓梯', match: '對對碰', icecream: '疊冰淇淋', maze: '走迷宮' };
       const pName = getCurrentPlayerDisplayName();
       let tiedOrBroke = false;
-      let newHighSet = false;
       if (lowerIsBetter) {
         if (scoreVal > 0 && scoreVal <= rec.score) {
           tiedOrBroke = true;
-          newHighSet = scoreVal < rec.score || rec.name === '尚未紀錄';
           rec.name = pName;
           rec.score = scoreVal;
           rec.label = labelText;
@@ -7261,26 +7416,18 @@
       } else {
         if (scoreVal > 0 && scoreVal >= rec.score) {
           tiedOrBroke = true;
-          newHighSet = scoreVal > rec.score || rec.name === '尚未紀錄';
           rec.name = pName;
           rec.score = scoreVal;
           rec.label = labelText;
         }
       }
-      roomData.arcadeLeaderboard[gameKey] = { ...rec };
       renderLeaderboardHoverRows();
       if (tiedOrBroke && grantBonusOnTieOrBreak) {
         awardRecordTieOrBreakBonus(gameTitles[gameKey] || gameKey, labelText);
       }
-      if (newHighSet || (tiedOrBroke && grantBonusOnTieOrBreak)) {
-        saveRoomState(true);
-      }
     }
 
     function renderLeaderboardHoverRows() {
-      if (roomData && roomData.arcadeLeaderboard) {
-        Object.assign(arcadeRecords, roomData.arcadeLeaderboard);
-      }
       const box = document.getElementById('leaderboardHoverRows');
       if (!box) return;
       box.innerHTML = `
@@ -7289,10 +7436,6 @@
         <div>🍨 疊冰淇淋第一名：<span class="text-pink-300">${arcadeRecords.icecream.name}</span>（${arcadeRecords.icecream.label}）</div>
         <div>🌀 走迷宮第一名：<span class="text-cyan-300">${arcadeRecords.maze.name}</span>（${arcadeRecords.maze.label}）</div>
       `;
-      const mzBest = document.getElementById('mzBestText');
-      if (mzBest && arcadeRecords.maze) {
-        mzBest.textContent = arcadeRecords.maze.label;
-      }
     }
 
     const icState = {
@@ -7512,7 +7655,6 @@
       const grid = Array.from({ length: rows }, () => Array(cols).fill(1));
       const rand = seededRandom(`town_complex_maze_v2_${clampedId}`);
 
-      // Growing-Tree 混合演算法（70% 最新分支深挖長死路 + 30% 隨機岔路分支），大幅提升迷宮岔路與欺敵死胡同複雜度
       const active = [[1, 1]];
       grid[1][1] = 0;
 
@@ -7542,7 +7684,6 @@
         }
       }
 
-      // 額外打通少量高迷惑性循環岔路（增加多路徑混淆感，而非單一死板樹狀）
       let extraLoops = 6;
       let guard = 0;
       while (extraLoops > 0 && guard < 200) {
@@ -7559,13 +7700,44 @@
         }
       }
 
+      const gx = cols - 2;
+      const gy = rows - 2;
       grid[1][1] = 0;
-      grid[rows - 2][cols - 2] = 0;
+      grid[gy][gx] = 0;
+      if (grid[gy][gx - 1] === 1 && grid[gy - 1][gx] === 1) {
+        grid[gy][gx - 1] = 0;
+      }
+
+      const visited = Array.from({ length: rows }, () => Array(cols).fill(false));
+      const queue = [[1, 1]];
+      visited[1][1] = true;
+      while (queue.length > 0) {
+        const [x, y] = queue.shift();
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (nx > 0 && nx < cols - 1 && ny > 0 && ny < rows - 1 && !visited[ny][nx] && grid[ny][nx] === 0) {
+            visited[ny][nx] = true;
+            queue.push([nx, ny]);
+          }
+        }
+      }
+      if (!visited[gy][gx]) {
+        let cx = gx;
+        let cy = gy;
+        while (cx > 1 || cy > 1) {
+          grid[cy][cx] = 0;
+          if (visited[cy][cx]) break;
+          if (cx > 1 && (cy === 1 || rand() < 0.5)) cx--;
+          else if (cy > 1) cy--;
+        }
+      }
+
       mzState.grid = grid;
       mzState.px = 1.5;
       mzState.py = 1.5;
-      mzState.goalX = cols - 2;
-      mzState.goalY = rows - 2;
+      mzState.goalX = gx;
+      mzState.goalY = gy;
       mzState.elapsedSec = 0;
       mzState.trail = [{ x: 1.5, y: 1.5 }];
 
@@ -7754,11 +7926,14 @@
         }
       }
 
-      // 起點標記
-      mCtx.fillStyle = 'rgba(56, 189, 248, 0.35)';
-      mCtx.fillRect(1 * cell + 1.5, 1 * cell + 1.5, cell - 3, cell - 3);
+      mCtx.fillStyle = 'rgba(56, 189, 248, 0.45)';
+      mCtx.fillRect(1 * cell + 1, 1 * cell + 1, cell - 2, cell - 2);
+      mCtx.fillStyle = '#bae6fd';
+      mCtx.font = '900 9px "Noto Sans TC", sans-serif';
+      mCtx.textAlign = 'center';
+      mCtx.textBaseline = 'middle';
+      mCtx.fillText('起點', 1.5 * cell, 1.5 * cell);
 
-      // 流暢移動光軌跡
       if (mzState.trail.length > 1) {
         mCtx.save();
         mCtx.strokeStyle = 'rgba(250, 204, 21, 0.32)';
@@ -7774,17 +7949,49 @@
         mCtx.restore();
       }
 
-      // 終點旗幟
-      mCtx.fillStyle = '#10b981';
+      const gxCenter = (mzState.goalX + 0.5) * cell;
+      const gyCenter = (mzState.goalY + 0.5) * cell;
+      const pulse = (Math.sin(performance.now() * 0.008) + 1) * 0.5;
+
+      mCtx.save();
+      const glowRadius = cell * (1.2 + pulse * 0.7);
+      const grad = mCtx.createRadialGradient(gxCenter, gyCenter, cell * 0.2, gxCenter, gyCenter, glowRadius);
+      grad.addColorStop(0, 'rgba(52, 211, 153, 0.98)');
+      grad.addColorStop(0.55, 'rgba(250, 204, 21, 0.6)');
+      grad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+      mCtx.fillStyle = grad;
       mCtx.beginPath();
-      mCtx.arc((mzState.goalX + 0.5) * cell, (mzState.goalY + 0.5) * cell, cell * 0.42, 0, Math.PI * 2);
+      mCtx.arc(gxCenter, gyCenter, glowRadius, 0, Math.PI * 2);
       mCtx.fill();
-      mCtx.font = `${Math.floor(cell * 0.8)}px sans-serif`;
+
+      mCtx.fillStyle = '#10b981';
+      mCtx.fillRect(mzState.goalX * cell, mzState.goalY * cell, cell, cell);
+      mCtx.strokeStyle = pulse > 0.5 ? '#fef08a' : '#ffffff';
+      mCtx.lineWidth = 2.4;
+      mCtx.strokeRect(mzState.goalX * cell - 1, mzState.goalY * cell - 1, cell + 2, cell + 2);
+
+      const flagBounce = Math.sin(performance.now() * 0.01) * 2.5;
+      mCtx.font = `${Math.floor(cell * 1.15)}px sans-serif`;
       mCtx.textAlign = 'center';
       mCtx.textBaseline = 'middle';
-      mCtx.fillText('🚩', (mzState.goalX + 0.5) * cell, (mzState.goalY + 0.5) * cell);
+      mCtx.fillText('🚩', gxCenter, gyCenter - 2 + flagBounce);
 
-      // 平滑連續移動的玩家光球
+      const badgeW = 36;
+      const badgeH = 16;
+      const bx = Math.min(c.width - badgeW - 2, gxCenter - badgeW / 2);
+      const by = Math.max(2, mzState.goalY * cell - 19);
+      mCtx.fillStyle = 'rgba(15, 23, 42, 0.96)';
+      mCtx.beginPath();
+      mCtx.roundRect(bx, by, badgeW, badgeH, 5);
+      mCtx.fill();
+      mCtx.strokeStyle = '#facc15';
+      mCtx.lineWidth = 1.6;
+      mCtx.stroke();
+      mCtx.fillStyle = '#fde047';
+      mCtx.font = '900 10px "Noto Sans TC", sans-serif';
+      mCtx.fillText('出口', bx + badgeW / 2, by + badgeH / 2 + 0.5);
+      mCtx.restore();
+
       mCtx.fillStyle = '#facc15';
       mCtx.strokeStyle = '#ffffff';
       mCtx.lineWidth = 1.8;
