@@ -134,10 +134,14 @@
             </div>
           </div>
 
-          <div id="kidNameStepBox" class="bg-slate-800/90 border border-slate-700 rounded-xl sm:rounded-2xl p-2 sm:p-2.5 space-y-1 flex-1 flex flex-col justify-center">
-            <label class="text-[11px] sm:text-xs font-black text-amber-300 block">STEP 3 · 點選已有角色或輸入名字</label>
-            <div id="existingKidsQuickList" class="hidden flex flex-wrap gap-1 max-h-12 overflow-hidden"></div>
-            <input id="playerNameInput" type="text" maxlength="10" placeholder="輸入你的名字 (例: 小明、小美)" class="w-full bg-slate-950 border border-slate-600 focus:border-amber-400 rounded-lg sm:rounded-xl px-2.5 py-1.5 font-black text-sm sm:text-base text-white outline-none" />
+          <div id="kidNameStepBox" class="bg-slate-800/90 border border-slate-700 rounded-xl sm:rounded-2xl p-2 sm:p-2.5 space-y-1.5 flex-1 flex flex-col justify-center">
+            <label class="text-[11px] sm:text-xs font-black text-amber-300 block">STEP 3 · 選擇/輸入名字與 4 位數專屬密碼</label>
+            <div id="existingKidsQuickList" class="hidden flex flex-wrap gap-1 max-h-12 overflow-y-auto"></div>
+            <div class="flex gap-1.5">
+              <input id="playerNameInput" type="text" maxlength="10" placeholder="輸入名字 (例: 小明)" class="flex-1 min-w-0 bg-slate-950 border border-slate-600 focus:border-amber-400 rounded-lg sm:rounded-xl px-2.5 py-1.5 font-black text-sm sm:text-base text-white outline-none" />
+              <input id="kidLoginPinInput" type="password" maxlength="4" inputmode="numeric" placeholder="4位密碼" class="w-24 text-center font-game text-base tracking-widest bg-slate-950 border border-amber-400/80 focus:border-amber-400 rounded-lg sm:rounded-xl px-2 py-1.5 text-amber-300 outline-none shrink-0" />
+            </div>
+            <div id="kidPinStatusHint" class="text-[10px] sm:text-[11px] font-bold text-sky-300">🔐 請設定或輸入你的 4 位數字專屬密碼，保護帳號不被誤用</div>
           </div>
 
           <div id="loginParentPinBox" class="hidden bg-amber-500/15 border border-amber-400/50 rounded-xl sm:rounded-2xl p-2.5 flex items-center justify-between gap-2 flex-1">
@@ -318,6 +322,10 @@
           <span id="hudTotalPendingBadge" class="font-game bg-amber-300 text-slate-950 px-1.5 py-0.5 rounded-full text-[11px] font-black">0</span>
         </button>
 
+        <button id="btnAccountPassword" onclick="openAccountPasswordModal()" class="rpg-btn bg-slate-800/95 hover:bg-slate-700 text-cyan-300 font-black text-xs px-2.5 py-2 rounded-xl border-b-4 border-slate-950 shadow-lg cursor-pointer">
+          🔐 改密碼
+        </button>
+
         <button id="btnToggleBgm" onclick="toggleBgm()" class="rpg-btn bg-slate-800/95 hover:bg-slate-700 text-amber-300 font-black text-xs px-2.5 py-2 rounded-xl border-b-4 border-slate-950 shadow-lg cursor-pointer">
           🎵 音樂開
         </button>
@@ -377,6 +385,17 @@
     </button>
   </div>
 
+  <!-- 帳號專屬密碼管理彈窗（所有登入帳號皆可修改自己的 4 位數密碼） -->
+  <div id="accountPasswordModal" class="absolute inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-3">
+    <div class="bg-slate-900 border-4 border-cyan-400 rounded-3xl max-w-md w-full overflow-hidden shadow-2xl text-white flex flex-col">
+      <div class="px-4 py-3 bg-gradient-to-r from-cyan-700 via-indigo-800 to-slate-900 flex items-center justify-between">
+        <div class="font-black text-base sm:text-lg text-amber-300">🔐 帳號專屬密碼管理</div>
+        <button onclick="closeModal('accountPasswordModal')" class="w-8 h-8 rounded-xl bg-black/25 hover:bg-black/40 font-black text-base flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+      <div id="accountPasswordModalBody" class="p-4 space-y-3"></div>
+    </div>
+  </div>
+
   <!-- 國王核准任務通知彈窗 -->
   <div id="kingApprovalAlertModal" class="absolute inset-0 z-50 bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-3">
     <div class="bg-slate-900 border-4 border-amber-400 rounded-3xl max-w-md w-full p-5 text-white shadow-2xl text-center space-y-3">
@@ -427,7 +446,7 @@
         <div class="flex items-center gap-2">
           <span class="text-xl sm:text-2xl">📅</span>
           <div>
-            <h2 class="font-black text-base sm:text-lg">冒險者今日任務日程表（每半小時為單位）</h2>
+            <h2 class="font-black text-base sm:text-lg">冒險者今日任務日程表（<span id="scheduleHeaderDateTag">今日</span> · 每半小時）</h2>
             <p class="text-[11px] sm:text-xs text-emerald-100">點選任意半小時空格排入任務；完成任何任務皆享額外 +2 金幣！</p>
           </div>
         </div>
@@ -549,14 +568,17 @@
           🟡 閃子彈
         </button>
 
-        <!-- 遊戲排行榜：滑鼠移上去查看第一名與第二名創紀錄者 -->
-        <div class="relative group inline-block">
-          <button type="button" class="px-2.5 py-1.5 rounded-xl font-black text-xs bg-indigo-900/90 text-amber-300 border border-amber-400/60 cursor-default">
+        <!-- 遊戲排行榜：直接顯示在畫面右下角，純黑不透明底色不透字、不擋住中央遊戲畫面 -->
+        <div id="arcadeLeaderboardWrapper" class="relative inline-block" onmouseenter="openArcadeLeaderboard()" onmouseleave="scheduleCloseArcadeLeaderboard()">
+          <button type="button" onclick="toggleArcadeLeaderboardPin()" class="px-2.5 py-1.5 rounded-xl font-black text-xs bg-indigo-900 hover:bg-indigo-800 text-amber-300 border border-amber-400/70 cursor-pointer">
             🏆 排行榜 (第1·2名)
           </button>
-          <div id="arcadeLeaderboardHoverCard" class="hidden group-hover:block absolute right-0 top-full mt-1.5 w-80 bg-slate-950/98 border-2 border-amber-400 rounded-2xl p-3 text-left shadow-2xl z-50 space-y-2 text-xs max-h-80 overflow-y-auto">
-            <div class="font-black text-amber-300 border-b border-slate-800 pb-1">👑 遊玩場排名榜（第 1 名 & 第 2 名）</div>
-            <div id="leaderboardHoverRows" class="space-y-2 text-slate-200 font-bold"></div>
+          <div id="arcadeLeaderboardHoverCard" onmouseenter="openArcadeLeaderboard()" onmouseleave="scheduleCloseArcadeLeaderboard()" style="background-color: #020617;" class="hidden fixed right-3 bottom-3 sm:right-5 sm:bottom-5 w-[88vw] max-w-[330px] bg-slate-950 border-2 border-amber-400 rounded-2xl p-3 text-left shadow-[0_20px_50px_rgba(0,0,0,0.95)] z-[70] text-xs max-h-[68vh] overflow-y-auto overscroll-contain">
+            <div style="background-color: #020617;" class="flex items-center justify-between border-b border-slate-700 pb-2 mb-2 sticky top-0 bg-slate-950 z-10">
+              <span class="font-black text-sm text-amber-300">👑 遊玩場排名榜（第1·2名）</span>
+              <button type="button" onclick="closeArcadeLeaderboardNow()" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-200 hover:text-white font-black text-xs cursor-pointer">✕ 關閉</button>
+            </div>
+            <div id="leaderboardHoverRows" class="grid grid-cols-1 gap-2 text-slate-100 font-bold"></div>
           </div>
         </div>
       </div>
@@ -1265,7 +1287,7 @@
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
 
-    function createChildProfile(defaultName, defaultJobId, spawnX, spawnY, appearanceId = 'APP-M01') {
+    function createChildProfile(defaultName, defaultJobId, spawnX, spawnY, appearanceId = 'APP-M01', pin = '') {
       const jobs = {};
       JOBS_DATA.forEach(j => {
         jobs[j.id] = { unlocked: j.tier === 'starter', level: 1, exp: 0 };
@@ -1274,6 +1296,7 @@
       const isGirl = defaultJobId.startsWith('F-') || appearanceId.startsWith('APP-F');
       return {
         customName: defaultName,
+        pin: pin || '',
         appearanceId,
         currentJobId: defaultJobId,
         gold: 50,
@@ -1293,6 +1316,7 @@
           : { head: null, outfit: null, cape: null, mainHand: 'W-01', offHand: null, shoes: null },
         ownedGachas: [],
         equippedGacha: null,
+        scheduleDate: today,
         acceptedQuestIds: [],
         schedule: [],
         deposits: [],
@@ -1409,34 +1433,57 @@
       return migrated;
     }
 
-    function checkDailyResetIfNeeded() {
+    function checkDailyResetIfNeeded(autoSave = false) {
       const today = getTodayDateString();
-      ensureDailyQuestsReady();
+      let didReset = ensureDailyQuestsReady();
       if (roomData.lastResetDate !== today) {
         roomData.lastResetDate = today;
         roomData.questsDate = today;
         roomData.quests = buildDailyRandomQuests(today, roomData.questPools);
         Object.keys(roomData.roles || {}).forEach(rId => {
           const r = roomData.roles[rId];
+          r.scheduleDate = today;
           r.exploreDate = today;
           r.exploreCollectedSlots = [];
           r.dailyKeyPurchase = { date: today, copper: 0, gold: 0 };
           r.acceptedQuestIds = [];
+          // 換日自動清空前一日的舊日程（若為昨天以前的日程全部重置為今日新日程）
           if (Array.isArray(r.schedule)) {
-            r.schedule = r.schedule.filter(s => s.status !== 'completed');
+            r.schedule = [];
           }
         });
+        didReset = true;
       }
-      const me = roomData.roles[currentRoleId];
+      const me = roomData.roles?.[currentRoleId];
       if (me) {
+        if (me.scheduleDate && me.scheduleDate !== today) {
+          me.scheduleDate = today;
+          me.schedule = [];
+          me.acceptedQuestIds = [];
+          didReset = true;
+        } else if (!me.scheduleDate) {
+          me.scheduleDate = today;
+        }
         if (me.exploreDate !== today) {
           me.exploreDate = today;
           me.exploreCollectedSlots = [];
+          didReset = true;
         }
         if (!me.dailyKeyPurchase || me.dailyKeyPurchase.date !== today) {
           me.dailyKeyPurchase = { date: today, copper: 0, gold: 0 };
+          didReset = true;
         }
       }
+      if (didReset && autoSave && isLoggedIn) {
+        saveRoomState(true);
+        if (!document.getElementById('scheduleModal')?.classList.contains('hidden')) {
+          renderScheduleModal();
+        }
+        if (currentOpenZoneId === 'questHall' || currentOpenZoneId === 'daily' || currentOpenZoneId === 'skill' || currentOpenZoneId === 'study') {
+          openZoneModal(currentOpenZoneId, false);
+        }
+      }
+      return didReset;
     }
 
     function createDefaultArcadeLeaderboard() {
@@ -2109,12 +2156,33 @@
       sfx.playNav();
       const inp = document.getElementById('playerNameInput');
       if (inp) inp.value = name;
+      const pinInp = document.getElementById('kidLoginPinInput');
+      if (pinInp) {
+        pinInp.value = '';
+        pinInp.focus();
+      }
       syncLoginJobGridWithAccount();
     };
 
     function syncLoginJobGridWithAccount() {
       const nameVal = document.getElementById('playerNameInput')?.value.trim() || '';
       const existing = findExistingKidByName(nameVal);
+      const pinHintEl = document.getElementById('kidPinStatusHint');
+      if (pinHintEl) {
+        if (!nameVal) {
+          pinHintEl.className = 'text-[10px] sm:text-[11px] font-bold text-sky-300';
+          pinHintEl.textContent = '🔐 請設定或輸入你的 4 位數字專屬密碼，保護帳號不被誤用';
+        } else if (existing && existing.data?.pin) {
+          pinHintEl.className = 'text-[10px] sm:text-[11px] font-bold text-amber-300';
+          pinHintEl.textContent = `🔒 【${existing.data.customName}】已啟用密碼保護，請輸入 4 位數專屬密碼登入！`;
+        } else if (existing && !existing.data?.pin) {
+          pinHintEl.className = 'text-[10px] sm:text-[11px] font-bold text-emerald-300';
+          pinHintEl.textContent = `🆕 【${existing.data.customName}】尚未設定密碼，請直接輸入 4 位數字設定新密碼！`;
+        } else {
+          pinHintEl.className = 'text-[10px] sm:text-[11px] font-bold text-emerald-300';
+          pinHintEl.textContent = `✨ 建立新角色【${nameVal}】，請設定一組 4 位數字專屬密碼！`;
+        }
+      }
 
       if (existing && existing.data) {
         if (existing.data.appearanceId) {
@@ -2275,6 +2343,12 @@
           }
         }
 
+        const kidPin = document.getElementById('kidLoginPinInput')?.value.trim() || '';
+        if (!/^\d{4}$/.test(kidPin)) {
+          document.getElementById('kidLoginPinInput')?.focus();
+          return showToast('🔐 請輸入 4 位數字專屬密碼（0000～9999）才能進入小鎮！');
+        }
+
         const previewJob = JOBS_DATA.find(j => j.id === previewedJobId) || JOBS_DATA[0];
         const isPreviewUnlocked = existing
           ? Boolean(existing.data.jobs?.[previewJob.id]?.unlocked)
@@ -2285,16 +2359,25 @@
         }
 
         if (existing) {
+          const savedPin = String(existing.data.pin || '').trim();
+          if (savedPin && savedPin !== kidPin) {
+            document.getElementById('kidLoginPinInput').value = '';
+            document.getElementById('kidLoginPinInput')?.focus();
+            return showToast(`❌ 【${existing.data.customName}】的專屬密碼錯誤！不能使用別人的帳號喔！`);
+          }
           currentRoleId = existing.id;
-          // 保留既有完整進度，僅在未在登入畫面手動改選時維持原外觀/職業，或套用本次已解鎖選擇
           const keepJobId = existing.data.jobs?.[previewJob.id]?.unlocked ? previewJob.id : (existing.data.currentJobId || 'M-01');
           roomData.roles[currentRoleId] = {
             ...existing.data,
             customName: existing.data.customName || kidName,
+            pin: savedPin || kidPin,
             currentJobId: keepJobId,
             appearanceId: selectedAppearanceId || existing.data.appearanceId,
             lastSeen: Date.now()
           };
+          if (!savedPin) {
+            setTimeout(() => showToast(`🔐 已為【${existing.data.customName}】綁定專屬登入密碼！`), 600);
+          }
         } else {
           const newId = 'kid_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
           currentRoleId = newId;
@@ -2303,7 +2386,8 @@
             selectedStarterJobId,
             720 + Math.floor(Math.random() * 60),
             500 + Math.floor(Math.random() * 40),
-            selectedAppearanceId
+            selectedAppearanceId,
+            kidPin
           );
         }
       }
@@ -2328,6 +2412,8 @@
       sfx.playNav();
       isLoggedIn = false;
       closeAllModals();
+      const kidPinInp = document.getElementById('kidLoginPinInput');
+      if (kidPinInp) kidPinInp.value = '';
       document.getElementById('loginOverlay').classList.remove('hidden');
       refreshExistingKidsQuickList();
       syncLoginJobGridWithAccount();
@@ -2753,7 +2839,7 @@
       }
 
       if (isAnyModalOpen()) {
-        const openId = ['zoneModal', 'scheduleModal', 'wardrobeModal', 'gachaBagModal', 'gachaZoomModal', 'jobModal', 'reviewModal', 'parkourModal'].find(id => !document.getElementById(id).classList.contains('hidden'));
+        const openId = ['zoneModal', 'scheduleModal', 'wardrobeModal', 'gachaBagModal', 'gachaZoomModal', 'jobModal', 'reviewModal', 'parkourModal', 'accountPasswordModal'].find(id => !document.getElementById(id).classList.contains('hidden'));
         const modalEl = openId ? document.getElementById(openId) : null;
         if (modalEl && !isTyping && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
           const list = Array.from(modalEl.querySelectorAll('button:not([disabled]), input, select')).filter(el => el.offsetParent !== null);
@@ -4682,7 +4768,10 @@
           </div>
 
           <div class="bg-white border-2 border-indigo-200 rounded-2xl p-3.5 space-y-2">
-            <div class="font-black text-indigo-900 text-sm sm:text-base">📑 我的定存單（${deposits.length} 筆）</div>
+            <div class="flex items-center justify-between">
+              <div class="font-black text-indigo-900 text-sm sm:text-base">📑 我的定存單（${deposits.length} 筆）</div>
+              <span class="text-[11px] font-bold text-slate-500">📅 今日真實日期：${getTodayDateString()}</span>
+            </div>
             ${
               deposits.length === 0
                 ? `<div class="text-xs font-bold text-slate-400 py-3 text-center">📭 尚無定存單</div>`
@@ -4691,16 +4780,21 @@
                     return `
                       <div class="p-2.5 rounded-xl border-2 ${info.isMatured ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 bg-slate-50'} space-y-1.5">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                          <div class="flex items-center gap-1.5">
-                            <span class="font-black text-sm text-slate-900">${dep.principal}🪙 ➔ ${dep.maturityAmount}🪙</span>
-                            <span class="text-xs font-black px-2 py-0.5 rounded-lg ${info.isMatured ? 'bg-emerald-600 text-white' : 'bg-indigo-600 text-white'}">
-                              ${info.isMatured ? '🎉 已滿期' : `⏳ 剩 ${info.remainingDays} 天`}
-                            </span>
+                          <div class="space-y-0.5">
+                            <div class="flex items-center gap-1.5">
+                              <span class="font-black text-sm text-slate-900">${dep.principal}🪙 ➔ ${dep.maturityAmount}🪙</span>
+                              <span class="text-xs font-black px-2 py-0.5 rounded-lg ${info.isMatured ? 'bg-emerald-600 text-white' : 'bg-indigo-600 text-white'}">
+                                ${info.isMatured ? '🎉 已滿期可領息' : `⏳ 剩 ${info.remainingDays} 天`}
+                              </span>
+                            </div>
+                            <div class="text-[11px] font-bold text-slate-600">
+                              存入日：${info.startDateStr} ｜ 到期領取日：<span class="text-indigo-700 font-black">${info.maturityDateStr}</span>
+                            </div>
                           </div>
                           <div class="flex items-center gap-1.5">
-                            ${!info.isMatured ? `<button onclick="simulateAdvanceBankDays('${dep.id}', ${dep.termDays})" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-[11px] px-2 py-1 rounded-lg cursor-pointer">⏩ +${dep.termDays}天</button>` : ''}
-                            <button onclick="withdrawBankDeposit('${dep.id}')" class="rpg-btn font-black text-xs px-2.5 py-1.5 rounded-xl cursor-pointer ${info.isMatured ? 'bg-emerald-600 text-white' : 'bg-rose-100 text-rose-800'}">
-                              ${info.isMatured ? `💰 領 ${dep.maturityAmount}🪙` : `⚠️ 解約 ${info.earlyReturnAmount}🪙`}
+                            ${(currentRoleId === 'parent' && !info.isMatured) ? `<button onclick="simulateAdvanceBankDays('${dep.id}', ${dep.termDays})" class="rpg-btn bg-amber-300 hover:bg-amber-400 text-slate-950 font-black text-[11px] px-2.5 py-1.5 rounded-xl border border-amber-600 cursor-pointer" title="國王專屬測試加速">👑 加速 +${dep.termDays}天</button>` : ''}
+                            <button onclick="withdrawBankDeposit('${dep.id}')" class="rpg-btn font-black text-xs px-3 py-1.5 rounded-xl cursor-pointer ${info.isMatured ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow' : 'bg-rose-100 hover:bg-rose-200 text-rose-800'}">
+                              ${info.isMatured ? `💰 滿期領 ${dep.maturityAmount}🪙` : `⚠️ 提前解約 ${info.earlyReturnAmount}🪙`}
                             </button>
                           </div>
                         </div>
@@ -5221,15 +5315,38 @@
       }, 85);
     };
 
+    function formatDateYMD(dateObj) {
+      return `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, '0')}-${String(dateObj.getDate()).padStart(2, '0')}`;
+    }
+
+    function parseLocalMidnight(ymdStr) {
+      const [y, m, d] = (ymdStr || '').split('-').map(Number);
+      if (!y || !m || !d) return null;
+      return new Date(y, m - 1, d, 0, 0, 0, 0);
+    }
+
+    function addDaysToYMD(ymdStr, days) {
+      const base = parseLocalMidnight(ymdStr) || new Date();
+      base.setDate(base.getDate() + Number(days || 0));
+      return formatDateYMD(base);
+    }
+
     function calcDepositStatus(dep) {
-      const now = Date.now();
-      const totalMs = dep.termDays * 86400000;
-      const elapsedMs = Math.max(0, now - dep.startTime);
-      const progressPct = Math.min(100, Math.round((elapsedMs / totalMs) * 100));
-      const isMatured = elapsedMs >= totalMs;
-      const remainingDays = Math.max(0, Math.ceil((totalMs - elapsedMs) / 86400000));
+      const todayStr = getTodayDateString();
+      const startDateStr = dep.startDate || formatDateYMD(new Date(dep.startTime || Date.now()));
+      const maturityDateStr = dep.maturityDate || addDaysToYMD(startDateStr, dep.termDays || 7);
+
+      const todayMid = parseLocalMidnight(todayStr);
+      const startMid = parseLocalMidnight(startDateStr);
+      const matMid = parseLocalMidnight(maturityDateStr);
+
+      const totalDays = Math.max(1, Number(dep.termDays) || Math.round((matMid - startMid) / 86400000));
+      const elapsedDays = Math.max(0, Math.floor((todayMid - startMid) / 86400000));
+      const remainingDays = Math.max(0, Math.ceil((matMid - todayMid) / 86400000));
+      const isMatured = todayStr >= maturityDateStr;
+      const progressPct = isMatured ? 100 : Math.min(99, Math.round((elapsedDays / totalDays) * 100));
       const earlyReturnAmount = Math.floor(dep.principal * 0.8);
-      return { isMatured, remainingDays, progressPct, earlyReturnAmount };
+      return { isMatured, remainingDays, progressPct, earlyReturnAmount, startDateStr, maturityDateStr };
     }
 
     window.createBankDeposit = async function(principal, termDays, maturityAmount) {
@@ -5240,27 +5357,57 @@
         me.gold -= principal;
       }
       if (!Array.isArray(me.deposits)) me.deposits = [];
+      const startDate = getTodayDateString();
+      const maturityDate = addDaysToYMD(startDate, termDays);
       me.deposits.push({
         id: 'dep_' + Date.now().toString(36),
         principal,
         termDays,
         maturityAmount,
+        startDate,
+        maturityDate,
         startTime: Date.now()
       });
       sfx.playCoin();
       await saveRoomState(false);
       openZoneModal('bank');
-      showToast(`🏦 成功存入 ${principal} 金幣定存，${termDays} 天後可領回 ${maturityAmount} 金幣！`);
+      showToast(`🏦 已存入 ${principal} 🪙，須等到真實日期 ${maturityDate}（滿 ${termDays} 天）才可領回 ${maturityAmount} 🪙！`);
     };
 
     window.simulateAdvanceBankDays = async function(depId, days) {
+      if (currentRoleId !== 'parent') {
+        return showToast('🔒 只有國王帳號可以使用測試加速功能喔！');
+      }
       const me = roomData.roles[currentRoleId];
       const dep = me?.deposits?.find(d => d.id === depId);
       if (!dep) return;
-      dep.startTime -= days * 86400000;
+      const shiftDays = Number(days) || dep.termDays || 7;
+      const curStart = dep.startDate || formatDateYMD(new Date(dep.startTime || Date.now()));
+      const curMat = dep.maturityDate || addDaysToYMD(curStart, dep.termDays || 7);
+      dep.startDate = addDaysToYMD(curStart, -shiftDays);
+      dep.maturityDate = addDaysToYMD(curMat, -shiftDays);
+      dep.startTime = (dep.startTime || Date.now()) - shiftDays * 86400000;
       sfx.playNav();
       await saveRoomState(false);
       openZoneModal('bank');
+      showToast(`👑 國王測試加速：已將定存推進 ${shiftDays} 天！`);
+    };
+
+    window.kingAccelerateChildDeposit = async function(kidId, depId) {
+      if (currentRoleId !== 'parent') return;
+      const k = roomData.roles[kidId];
+      const dep = k?.deposits?.find(d => d.id === depId);
+      if (!k || !dep) return;
+      const shiftDays = Number(dep.termDays) || 7;
+      const curStart = dep.startDate || formatDateYMD(new Date(dep.startTime || Date.now()));
+      const curMat = dep.maturityDate || addDaysToYMD(curStart, dep.termDays || 7);
+      dep.startDate = addDaysToYMD(curStart, -shiftDays);
+      dep.maturityDate = addDaysToYMD(curMat, -shiftDays);
+      dep.startTime = (dep.startTime || Date.now()) - shiftDays * 86400000;
+      sfx.playNav();
+      await saveRoomState(true);
+      renderReviewCenter();
+      showToast(`👑 已幫【${k.customName}】測試加速定存 ${shiftDays} 天（已滿期）！`);
     };
 
     window.withdrawBankDeposit = async function(depId) {
@@ -5270,6 +5417,12 @@
       if (idx < 0) return;
       const dep = me.deposits[idx];
       const info = calcDepositStatus(dep);
+      if (!info.isMatured) {
+        const ok = window.confirm(
+          `⚠️ 目前尚未到達定存到期日（${info.maturityDateStr}，還差 ${info.remainingDays} 天）！\n\n若現在提前解約，將扣除 20% 手續費，僅能領回 ${info.earlyReturnAmount} 枚金幣（原定存 ${dep.principal} 🪙）。\n確定要提前解約嗎？`
+        );
+        if (!ok) return;
+      }
       const payout = info.isMatured ? dep.maturityAmount : info.earlyReturnAmount;
       if (currentRoleId !== 'parent') {
         me.gold += payout;
@@ -5278,7 +5431,7 @@
       sfx.playCoin();
       await saveRoomState(false);
       openZoneModal('bank');
-      showToast(info.isMatured ? `🎉 定存滿期領回 ${payout} 金幣！` : `⚠️ 提前解約領回 ${payout} 金幣（已扣 20% 手續費）`);
+      showToast(info.isMatured ? `🎉 定存已到真實到期日，領回 ${payout} 金幣！` : `⚠️ 提前解約領回 ${payout} 金幣（已扣 20% 手續費）`);
     };
 
     // 像素化動漫角色立繪渲染器（32x32 高辨識度像素二創，依每位角色真實髮型、耳朵、帽子、配飾與服裝獨立繪製）
@@ -5943,6 +6096,7 @@
 
     window.openScheduleModal = function() {
       sfx.playInteract();
+      checkDailyResetIfNeeded(true);
       renderScheduleModal();
       openModal('scheduleModal');
     };
@@ -5951,6 +6105,8 @@
       const me = roomData.roles[currentRoleId];
       const body = document.getElementById('scheduleModalBody');
       if (!me || !body) return;
+      const dateTag = document.getElementById('scheduleHeaderDateTag');
+      if (dateTag) dateTag.textContent = getTodayDateString();
 
       const schedule = Array.isArray(me.schedule) ? me.schedule : [];
       const acceptedIds = Array.isArray(me.acceptedQuestIds) ? me.acceptedQuestIds : [];
@@ -6453,9 +6609,29 @@
                           <button onclick="kingGrantReward('${kId}', 10, 0)" class="rpg-btn bg-amber-400 text-slate-950 font-black text-xs px-2.5 py-1 rounded-lg cursor-pointer">+10 🪙</button>
                           <button onclick="kingGrantReward('${kId}', 50, 0)" class="rpg-btn bg-amber-500 text-slate-950 font-black text-xs px-2.5 py-1 rounded-lg cursor-pointer">+50 🪙</button>
                           <button onclick="kingGrantReward('${kId}', 0, 2)" class="rpg-btn bg-purple-500 text-white font-black text-xs px-2.5 py-1 rounded-lg cursor-pointer">+2 🎖️</button>
+                          <div class="flex items-center gap-1 bg-slate-950 border border-slate-700 rounded-lg px-1.5 py-0.5">
+                            <span class="text-[11px] font-bold text-cyan-300">🔐 密碼:${k.pin || '未設'}</span>
+                            <input id="king_kid_pin_${kId}" type="text" maxlength="4" inputmode="numeric" placeholder="新4碼" class="w-12 text-center font-game text-xs bg-slate-900 border border-slate-600 rounded px-1 py-0.5 text-amber-300 outline-none" />
+                            <button type="button" onclick="kingResetKidPin('${kId}')" class="bg-cyan-600 hover:bg-cyan-500 text-white font-black text-[11px] px-1.5 py-0.5 rounded cursor-pointer">重設</button>
+                          </div>
                           <button onclick="kingDeleteChildRole('${kId}')" class="rpg-btn bg-rose-700 hover:bg-rose-600 text-white font-black text-xs px-2.5 py-1 rounded-lg cursor-pointer">🗑️ 刪除角色</button>
                         </div>
                       </div>
+                      ${
+                        Array.isArray(k.deposits) && k.deposits.length > 0
+                          ? `<div class="space-y-1 pt-1">
+                              ${k.deposits.map(dep => {
+                                const dInfo = calcDepositStatus(dep);
+                                return `
+                                  <div class="bg-indigo-950/60 border border-indigo-400/40 rounded-xl px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                    <span class="font-bold text-indigo-200">🏦 定存 ${dep.principal}🪙➔${dep.maturityAmount}🪙（到期日：${dInfo.maturityDateStr} · ${dInfo.isMatured ? '✅ 已滿期' : `剩 ${dInfo.remainingDays} 天`}）</span>
+                                    ${!dInfo.isMatured ? `<button type="button" onclick="kingAccelerateChildDeposit('${kId}', '${dep.id}')" class="rpg-btn bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[11px] px-2.5 py-1 rounded-lg cursor-pointer">👑 加速 +${dep.termDays}天</button>` : ''}
+                                  </div>
+                                `;
+                              }).join('')}
+                            </div>`
+                          : ''
+                      }
                       ${
                         pending.length > 0
                           ? `<div class="space-y-1.5 pt-1">
@@ -7087,6 +7263,108 @@
       showToast('🗑️ 已清除該名次紀錄！');
     };
 
+    window.openAccountPasswordModal = function() {
+      if (!isLoggedIn) return;
+      sfx.playInteract();
+      const me = roomData.roles[currentRoleId];
+      const body = document.getElementById('accountPasswordModalBody');
+      if (!me || !body) return;
+      const isKing = currentRoleId === 'parent';
+
+      body.innerHTML = `
+        <div class="bg-slate-800 border border-cyan-400/50 rounded-2xl p-3 text-xs sm:text-sm space-y-1">
+          <div class="font-black text-amber-300">👤 目前登入帳號：${me.customName}</div>
+          <div class="text-slate-300">設定 4 位數字專屬密碼，下次登入必須輸入正確密碼才能使用此帳號！</div>
+        </div>
+
+        <div class="space-y-2.5 text-xs sm:text-sm">
+          <div>
+            <label class="block font-black text-slate-300 mb-1">1️⃣ 輸入目前舊密碼（4位數字）：</label>
+            <input id="accOldPinInput" type="password" maxlength="4" inputmode="numeric" placeholder="請輸入目前密碼" class="w-full text-center font-game text-lg tracking-widest bg-slate-950 border border-slate-600 focus:border-cyan-400 rounded-xl py-2 text-white outline-none" />
+          </div>
+          <div>
+            <label class="block font-black text-amber-300 mb-1">2️⃣ 設定新的 4 位數字密碼：</label>
+            <input id="accNewPinInput" type="password" maxlength="4" inputmode="numeric" placeholder="輸入新 4 位數字" class="w-full text-center font-game text-lg tracking-widest bg-slate-950 border border-amber-400 rounded-xl py-2 text-amber-300 outline-none" />
+          </div>
+          <div>
+            <label class="block font-black text-emerald-300 mb-1">3️⃣ 再次確認新密碼：</label>
+            <input id="accConfirmPinInput" type="password" maxlength="4" inputmode="numeric" placeholder="再輸入一次新密碼" class="w-full text-center font-game text-lg tracking-widest bg-slate-950 border border-emerald-400 rounded-xl py-2 text-emerald-300 outline-none" />
+          </div>
+        </div>
+
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="saveOwnAccountPassword()" class="rpg-btn flex-1 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 font-black text-sm cursor-pointer">
+            💾 確認修改密碼
+          </button>
+          <button type="button" onclick="closeModal('accountPasswordModal')" class="rpg-btn px-4 py-2.5 rounded-2xl bg-slate-700 hover:bg-slate-600 text-white font-black text-xs sm:text-sm cursor-pointer">
+            取消
+          </button>
+        </div>
+        ${isKing ? `<div class="text-[11px] text-slate-400 text-center">👑 提示：國王也可在「國王後台」協助重設小朋友忘記的密碼喔！</div>` : ''}
+      `;
+
+      const modalEl = document.getElementById('accountPasswordModal');
+      if (modalEl) {
+        modalEl.classList.remove('hidden');
+        modalEl.classList.add('flex');
+      }
+    };
+
+    window.saveOwnAccountPassword = async function() {
+      const me = roomData.roles[currentRoleId];
+      if (!me) return;
+      const oldPin = document.getElementById('accOldPinInput')?.value.trim() || '';
+      const newPin = document.getElementById('accNewPinInput')?.value.trim() || '';
+      const confirmPin = document.getElementById('accConfirmPinInput')?.value.trim() || '';
+
+      const currentExpectedPin = currentRoleId === 'parent'
+        ? String(roomData.parentPin || '0000').trim()
+        : String(me.pin || '').trim();
+
+      if (currentExpectedPin && oldPin !== currentExpectedPin) {
+        return showToast('❌ 目前舊密碼輸入錯誤，無法修改！');
+      }
+      if (!/^\d{4}$/.test(newPin)) {
+        return showToast('⚠️ 新密碼必須是剛好 4 位數字（0000～9999）！');
+      }
+      if (newPin !== confirmPin) {
+        return showToast('⚠️ 兩次輸入的新密碼不一致，請重新確認！');
+      }
+
+      if (currentRoleId === 'parent') {
+        roomData.parentPin = newPin;
+        if (isCloudConnected && db) {
+          try {
+            const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId);
+            await setDoc(docRef, { parentPin: newPin }, { merge: true });
+          } catch (e) {}
+        }
+        await saveRoomState(true);
+      } else {
+        me.pin = newPin;
+        await saveRoomState(false);
+      }
+
+      sfx.playLevelUp();
+      closeModal('accountPasswordModal');
+      showToast(`🔐 【${me.customName}】的登入密碼已成功更新！`);
+    };
+
+    window.kingResetKidPin = async function(kidId) {
+      const k = roomData.roles[kidId];
+      if (!k) return;
+      const inp = document.getElementById(`king_kid_pin_${kidId}`);
+      const newPin = (inp?.value || '').trim();
+      if (!/^\d{4}$/.test(newPin)) {
+        return showToast('⚠️ 請輸入剛好 4 位數字作為該角色的新密碼！');
+      }
+      k.pin = newPin;
+      sfx.playInteract();
+      await saveRoomState(true);
+      renderReviewCenter();
+      showToast(`🔐 已將【${k.customName}】的登入密碼重設為【${newPin}】！`);
+    };
+
     window.kingUpdatePin = async function() {
       const val = document.getElementById('newKingPinInput')?.value.trim() || '';
       if (!/^\d{4}$/.test(val)) {
@@ -7396,6 +7674,7 @@
     };
 
     window.exitParkourGame = function() {
+      closeArcadeLeaderboardNow();
       pkState.running = false;
       mzState.running = false;
       dgState.running = false;
@@ -7961,6 +8240,53 @@
       }
     }
 
+    let arcadeLbCloseTimer = null;
+    let arcadeLbPinned = false;
+
+    window.openArcadeLeaderboard = function() {
+      if (arcadeLbCloseTimer) {
+        clearTimeout(arcadeLbCloseTimer);
+        arcadeLbCloseTimer = null;
+      }
+      renderLeaderboardHoverRows();
+      const card = document.getElementById('arcadeLeaderboardHoverCard');
+      if (card) card.classList.remove('hidden');
+    };
+
+    window.scheduleCloseArcadeLeaderboard = function() {
+      if (arcadeLbPinned) return;
+      if (arcadeLbCloseTimer) clearTimeout(arcadeLbCloseTimer);
+      arcadeLbCloseTimer = setTimeout(() => {
+        if (!arcadeLbPinned) {
+          const card = document.getElementById('arcadeLeaderboardHoverCard');
+          if (card) card.classList.add('hidden');
+        }
+      }, 260);
+    };
+
+    window.toggleArcadeLeaderboardPin = function() {
+      sfx.playNav();
+      const card = document.getElementById('arcadeLeaderboardHoverCard');
+      if (!card) return;
+      if (!card.classList.contains('hidden') && arcadeLbPinned) {
+        arcadeLbPinned = false;
+        card.classList.add('hidden');
+      } else {
+        arcadeLbPinned = true;
+        openArcadeLeaderboard();
+      }
+    };
+
+    window.closeArcadeLeaderboardNow = function() {
+      arcadeLbPinned = false;
+      if (arcadeLbCloseTimer) {
+        clearTimeout(arcadeLbCloseTimer);
+        arcadeLbCloseTimer = null;
+      }
+      const card = document.getElementById('arcadeLeaderboardHoverCard');
+      if (card) card.classList.add('hidden');
+    };
+
     function renderLeaderboardHoverRows() {
       if (roomData && roomData.arcadeLeaderboard) {
         mergeArcadeLeaderboard(roomData.arcadeLeaderboard);
@@ -7977,7 +8303,7 @@
       box.innerHTML = games.map(g => {
         const pair = arcadeRecords[g.key] || { first: { name: '尚未紀錄', label: '-' }, second: { name: '尚未紀錄', label: '-' } };
         return `
-          <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2 space-y-0.5">
+          <div style="background-color: #0f172a;" class="bg-slate-900 border border-slate-700 rounded-xl p-2.5 space-y-0.5">
             <div class="${g.accent} font-black">${g.icon} ${g.name}</div>
             <div class="pl-2 text-slate-100">🥇 第1名：<span class="text-amber-300">${pair.first.name}</span>（${pair.first.label}）</div>
             <div class="pl-2 text-slate-300">🥈 第2名：<span class="text-slate-200">${pair.second.name}</span>（${pair.second.label}）</div>
@@ -8799,11 +9125,11 @@
     };
 
     function closeAllModals() {
-      if (!document.getElementById('parkourModal').classList.contains('hidden')) { exitParkourGame(); } ['zoneModal', 'scheduleModal', 'wardrobeModal', 'gachaBagModal', 'gachaZoomModal', 'jobModal', 'reviewModal'].forEach(id => closeModal(id));
+      if (!document.getElementById('parkourModal').classList.contains('hidden')) { exitParkourGame(); } ['zoneModal', 'scheduleModal', 'wardrobeModal', 'gachaBagModal', 'gachaZoomModal', 'jobModal', 'reviewModal', 'accountPasswordModal'].forEach(id => closeModal(id));
     }
 
     function isAnyModalOpen() {
-      return ['zoneModal', 'scheduleModal', 'wardrobeModal', 'gachaBagModal', 'gachaZoomModal', 'jobModal', 'reviewModal', 'parkourModal']
+      return ['zoneModal', 'scheduleModal', 'wardrobeModal', 'gachaBagModal', 'gachaZoomModal', 'jobModal', 'reviewModal', 'parkourModal', 'accountPasswordModal']
         .some(id => !document.getElementById(id).classList.contains('hidden'));
     }
 
@@ -8820,8 +9146,20 @@
       }, 3200);
     }
 
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && isLoggedIn) {
+        checkDailyResetIfNeeded(true);
+      }
+    });
+    window.addEventListener('focus', () => {
+      if (isLoggedIn) {
+        checkDailyResetIfNeeded(true);
+      }
+    });
+
     setInterval(() => {
       if (!isLoggedIn) return;
+      checkDailyResetIfNeeded(true);
       const me = roomData.roles[currentRoleId];
       if (me && me.pcSession && me.pcSession.active && me.pcSession.remainingSeconds > 0) {
         me.pcSession.remainingSeconds -= 1;
