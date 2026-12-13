@@ -568,15 +568,21 @@
           🟡 閃子彈
         </button>
 
-        <!-- 遊戲排行榜：直接顯示在畫面右下角，純黑不透明底色不透字、不擋住中央遊戲畫面 -->
+        <!-- 遊戲排行榜：每月自動更新，頂部顯示距離下月重置剩餘天數 -->
         <div id="arcadeLeaderboardWrapper" class="relative inline-block" onmouseenter="openArcadeLeaderboard()" onmouseleave="scheduleCloseArcadeLeaderboard()">
-          <button type="button" onclick="toggleArcadeLeaderboardPin()" class="px-2.5 py-1.5 rounded-xl font-black text-xs bg-indigo-900 hover:bg-indigo-800 text-amber-300 border border-amber-400/70 cursor-pointer">
-            🏆 排行榜 (第1·2名)
+          <button id="arcadeLeaderboardBtn" type="button" onclick="toggleArcadeLeaderboardPin()" class="px-2.5 py-1.5 rounded-xl font-black text-xs bg-indigo-900 hover:bg-indigo-800 text-amber-300 border border-amber-400/70 cursor-pointer">
+            🏆 本月排行 (剩 19 天更新)
           </button>
-          <div id="arcadeLeaderboardHoverCard" onmouseenter="openArcadeLeaderboard()" onmouseleave="scheduleCloseArcadeLeaderboard()" style="background-color: #020617;" class="hidden fixed right-3 bottom-3 sm:right-5 sm:bottom-5 w-[88vw] max-w-[330px] bg-slate-950 border-2 border-amber-400 rounded-2xl p-3 text-left shadow-[0_20px_50px_rgba(0,0,0,0.95)] z-[70] text-xs max-h-[68vh] overflow-y-auto overscroll-contain">
-            <div style="background-color: #020617;" class="flex items-center justify-between border-b border-slate-700 pb-2 mb-2 sticky top-0 bg-slate-950 z-10">
-              <span class="font-black text-sm text-amber-300">👑 遊玩場排名榜（第1·2名）</span>
-              <button type="button" onclick="closeArcadeLeaderboardNow()" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-200 hover:text-white font-black text-xs cursor-pointer">✕ 關閉</button>
+          <div id="arcadeLeaderboardHoverCard" onmouseenter="openArcadeLeaderboard()" onmouseleave="scheduleCloseArcadeLeaderboard()" style="background-color: #020617;" class="hidden fixed right-3 bottom-3 sm:right-5 sm:bottom-5 w-[88vw] max-w-[340px] bg-slate-950 border-2 border-amber-400 rounded-2xl p-3 text-left shadow-[0_20px_50px_rgba(0,0,0,0.95)] z-[70] text-xs max-h-[72vh] overflow-y-auto overscroll-contain">
+            <div style="background-color: #020617;" class="border-b border-slate-700 pb-2 mb-2 sticky top-0 bg-slate-950 z-10 space-y-1">
+              <div class="flex items-center justify-between">
+                <span id="leaderboardMonthTitle" class="font-black text-sm text-amber-300">👑 本月排名榜（第1·2名）</span>
+                <button type="button" onclick="closeArcadeLeaderboardNow()" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-200 hover:text-white font-black text-xs cursor-pointer">✕ 關閉</button>
+              </div>
+              <div id="leaderboardCountdownBanner" class="bg-indigo-950 border border-cyan-400/50 rounded-lg px-2.5 py-1 text-[11px] font-black text-cyan-200 flex items-center justify-between">
+                <span>🗓️ 每月 1 日自動更新</span>
+                <span id="leaderboardDaysLeftText" class="text-amber-300">⏳ 剩 19 天重置</span>
+              </div>
             </div>
             <div id="leaderboardHoverRows" class="grid grid-cols-1 gap-2 text-slate-100 font-bold"></div>
           </div>
@@ -1433,6 +1439,44 @@
       return migrated;
     }
 
+    function isScheduleItemFromToday(entry, roleScheduleDate, todayStr) {
+      if (!entry) return false;
+      // 1. 若項目本身有記錄日期，必須等於今日
+      if (entry.date && entry.date !== todayStr) return false;
+      // 2. 若任務 ID 內含日期戳記（例如 q_daily_2026-12-12_0），必須符合今日
+      if (typeof entry.questId === 'string') {
+        const m = entry.questId.match(/(\d{4}-\d{2}-\d{2})/);
+        if (m && m[1] !== todayStr) return false;
+      }
+      // 3. 若角色沒有 scheduleDate 標記（舊版資料）或 scheduleDate 不是今日，一律視為過期舊日程
+      if (!roleScheduleDate || roleScheduleDate !== todayStr) return false;
+      return true;
+    }
+
+    function purgeExpiredScheduleForRole(r, todayStr) {
+      if (!r) return false;
+      let changed = false;
+      const prevSched = Array.isArray(r.schedule) ? r.schedule : [];
+      const validSched = prevSched.filter(item => isScheduleItemFromToday(item, r.scheduleDate, todayStr));
+      if (validSched.length !== prevSched.length || r.scheduleDate !== todayStr) {
+        r.schedule = validSched;
+        r.scheduleDate = todayStr;
+        changed = true;
+      }
+      if (Array.isArray(r.acceptedQuestIds)) {
+        const validAccepted = r.acceptedQuestIds.filter(qId => {
+          if (typeof qId !== 'string') return false;
+          const m = qId.match(/(\d{4}-\d{2}-\d{2})/);
+          return !m || m[1] === todayStr;
+        });
+        if (validAccepted.length !== r.acceptedQuestIds.length) {
+          r.acceptedQuestIds = validAccepted;
+          changed = true;
+        }
+      }
+      return changed;
+    }
+
     function checkDailyResetIfNeeded(autoSave = false) {
       const today = getTodayDateString();
       let didReset = ensureDailyQuestsReady();
@@ -1447,22 +1491,19 @@
           r.exploreCollectedSlots = [];
           r.dailyKeyPurchase = { date: today, copper: 0, gold: 0 };
           r.acceptedQuestIds = [];
-          // 換日自動清空前一日的舊日程（若為昨天以前的日程全部重置為今日新日程）
-          if (Array.isArray(r.schedule)) {
-            r.schedule = [];
-          }
+          r.schedule = [];
         });
         didReset = true;
       }
+      Object.keys(roomData.roles || {}).forEach(rId => {
+        if (purgeExpiredScheduleForRole(roomData.roles[rId], today)) {
+          didReset = true;
+        }
+      });
       const me = roomData.roles?.[currentRoleId];
       if (me) {
-        if (me.scheduleDate && me.scheduleDate !== today) {
-          me.scheduleDate = today;
-          me.schedule = [];
-          me.acceptedQuestIds = [];
+        if (purgeExpiredScheduleForRole(me, today)) {
           didReset = true;
-        } else if (!me.scheduleDate) {
-          me.scheduleDate = today;
         }
         if (me.exploreDate !== today) {
           me.exploreDate = today;
@@ -1476,6 +1517,7 @@
       }
       if (didReset && autoSave && isLoggedIn) {
         saveRoomState(true);
+        updateHud();
         if (!document.getElementById('scheduleModal')?.classList.contains('hidden')) {
           renderScheduleModal();
         }
@@ -1484,6 +1526,52 @@
         }
       }
       return didReset;
+    }
+
+    function getCurrentMonthKey() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function getMonthlyLeaderboardCountdown() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = now.getMonth();
+      const todayMid = new Date(y, m, now.getDate(), 0, 0, 0, 0);
+      const nextMonthFirst = new Date(y, m + 1, 1, 0, 0, 0, 0);
+      const daysRemaining = Math.max(1, Math.round((nextMonthFirst - todayMid) / 86400000));
+      const nextResetStr = `${nextMonthFirst.getFullYear()}-${String(nextMonthFirst.getMonth() + 1).padStart(2, '0')}-01`;
+      return {
+        monthKey: getCurrentMonthKey(),
+        monthLabel: `${y}年${m + 1}月`,
+        daysRemaining,
+        nextResetStr
+      };
+    }
+
+    function createBlankMonthlyArcadeLeaderboard() {
+      return {
+        stairs: {
+          first: { name: '尚未紀錄', score: 0, label: 'B0' },
+          second: { name: '尚未紀錄', score: 0, label: 'B0' }
+        },
+        match: {
+          first: { name: '尚未紀錄', score: 999, label: '尚未完成' },
+          second: { name: '尚未紀錄', score: 999, label: '尚未完成' }
+        },
+        icecream: {
+          first: { name: '尚未紀錄', score: 0, label: '0 球' },
+          second: { name: '尚未紀錄', score: 0, label: '0 球' }
+        },
+        maze: {
+          first: { name: '尚未紀錄', score: 999999, label: '尚未通關' },
+          second: { name: '尚未紀錄', score: 999999, label: '尚未通關' }
+        },
+        dodge: {
+          first: { name: '尚未紀錄', score: 0, label: '0.0 秒' },
+          second: { name: '尚未紀錄', score: 0, label: '0.0 秒' }
+        }
+      };
     }
 
     function createDefaultArcadeLeaderboard() {
@@ -1546,11 +1634,29 @@
       };
     }
 
-    function mergeArcadeLeaderboard(incomingBoard) {
-      const defaults = createDefaultArcadeLeaderboard();
-      if (!roomData.arcadeLeaderboard) {
-        roomData.arcadeLeaderboard = JSON.parse(JSON.stringify(defaults));
+    function mergeArcadeLeaderboard(incomingBoard, incomingMonth = null) {
+      const curMonth = getCurrentMonthKey();
+      const blankDefaults = createBlankMonthlyArcadeLeaderboard();
+      const initialSeedDefaults = createDefaultArcadeLeaderboard();
+
+      if (!roomData.arcadeLeaderboardMonth) {
+        roomData.arcadeLeaderboardMonth = incomingMonth || curMonth;
       }
+
+      // 跨月自動清空上月排行榜，開啟全新月份賽季
+      if (roomData.arcadeLeaderboardMonth !== curMonth) {
+        roomData.arcadeLeaderboardMonth = curMonth;
+        roomData.arcadeLeaderboard = JSON.parse(JSON.stringify(blankDefaults));
+        Object.assign(arcadeRecords, roomData.arcadeLeaderboard);
+        return true;
+      }
+
+      const useSeedDefaults = !roomData.arcadeLeaderboard;
+      if (!roomData.arcadeLeaderboard) {
+        roomData.arcadeLeaderboard = JSON.parse(JSON.stringify(initialSeedDefaults));
+      }
+
+      const ignoreIncoming = incomingMonth && incomingMonth !== curMonth;
       const meta = {
         stairs: { lower: false, sentinel: 0 },
         match: { lower: true, sentinel: 999 },
@@ -1559,17 +1665,16 @@
         dodge: { lower: false, sentinel: 0 }
       };
       Object.keys(meta).forEach(k => {
-        const defPair = defaults[k];
-        const curPair = normalizeBoardGameEntry(roomData.arcadeLeaderboard[k], defPair, meta[k].lower);
-        const incPair = incomingBoard ? normalizeBoardGameEntry(incomingBoard[k], defPair, meta[k].lower) : curPair;
-        let merged = mergeTopTwoSlots(curPair, incPair, meta[k].lower, meta[k].sentinel);
-        // 若合併後第一名仍為預設「尚未紀錄」且有找回的第一名紀錄，自動補回
-        if ((!merged.first || merged.first.name === '尚未紀錄' || !merged.first.score) && defPair.first && defPair.first.name !== '尚未紀錄') {
-          merged.first = { ...defPair.first };
-        }
+        const basePair = useSeedDefaults ? initialSeedDefaults[k] : blankDefaults[k];
+        const curPair = normalizeBoardGameEntry(roomData.arcadeLeaderboard[k], basePair, meta[k].lower);
+        const incPair = (!ignoreIncoming && incomingBoard)
+          ? normalizeBoardGameEntry(incomingBoard[k], basePair, meta[k].lower)
+          : curPair;
+        const merged = mergeTopTwoSlots(curPair, incPair, meta[k].lower, meta[k].sentinel);
         roomData.arcadeLeaderboard[k] = merged;
       });
       Object.assign(arcadeRecords, roomData.arcadeLeaderboard);
+      return false;
     }
 
     function mergeIncomingRoles(latestRoles) {
@@ -1680,6 +1785,7 @@
             const cleanMe = sanitizeForFirestore(roomData.roles[currentRoleId]);
             try {
               await updateDoc(docRef, {
+                arcadeLeaderboardMonth: roomData.arcadeLeaderboardMonth || getCurrentMonthKey(),
                 arcadeLeaderboard: cleanBoard,
                 [`roles.${currentRoleId}`]: cleanMe
               });
@@ -1692,6 +1798,7 @@
                   questsDate: roomData.questsDate || getTodayDateString(),
                   questPools: roomData.questPools,
                   quests: roomData.quests,
+                  arcadeLeaderboardMonth: roomData.arcadeLeaderboardMonth || getCurrentMonthKey(),
                   arcadeLeaderboard: cleanBoard,
                   roles: {
                     [currentRoleId]: cleanMe
@@ -1765,6 +1872,7 @@
       return {
         parentPin: '0000',
         lastResetDate: getTodayDateString(),
+        arcadeLeaderboardMonth: getCurrentMonthKey(),
         arcadeLeaderboard: createDefaultArcadeLeaderboard(),
         questPools: {
           daily: [
@@ -1948,10 +2056,16 @@
             recordRemotePresenceFromIncoming(incoming.roles);
             const myLocal = isLoggedIn && roomData.roles[currentRoleId] ? { ...roomData.roles[currentRoleId] } : null;
             const localBoard = roomData.arcadeLeaderboard ? JSON.parse(JSON.stringify(roomData.arcadeLeaderboard)) : createDefaultArcadeLeaderboard();
+            const localBoardMonth = roomData.arcadeLeaderboardMonth || getCurrentMonthKey();
             roomData = incoming;
-            if (!roomData.arcadeLeaderboard) roomData.arcadeLeaderboard = localBoard;
-            mergeArcadeLeaderboard(localBoard);
-            mergeArcadeLeaderboard(roomData.arcadeLeaderboard);
+            if (!roomData.arcadeLeaderboard) {
+              roomData.arcadeLeaderboard = localBoard;
+              roomData.arcadeLeaderboardMonth = localBoardMonth;
+            }
+            const didMonthRollover = mergeArcadeLeaderboard(localBoard, localBoardMonth);
+            if (didMonthRollover && isLoggedIn) {
+              saveRoomState(true);
+            }
             if (myLocal && roomData.roles[currentRoleId]) {
               const cloudMe = roomData.roles[currentRoleId];
               // 若本地版本號 >= 雲端回傳版本號，保留本地最新購買、金幣、裝備與位置，避免舊快照覆蓋
@@ -1991,8 +2105,8 @@
         }
         const prevQuestsDate = roomData.questsDate;
         const prevQuestsLen = Array.isArray(roomData.quests) ? roomData.quests.length : 0;
-        const didMigrateQuests = ensureDailyQuestsReady();
-        if (didMigrateQuests || roomData.questsDate !== prevQuestsDate || roomData.quests.length !== prevQuestsLen) {
+        const didResetOnSnap = checkDailyResetIfNeeded(false);
+        if (didResetOnSnap || roomData.questsDate !== prevQuestsDate || roomData.quests.length !== prevQuestsLen) {
           saveRoomState(true);
         }
         refreshExistingKidsQuickList();
@@ -2392,7 +2506,7 @@
         }
       }
 
-      checkDailyResetIfNeeded();
+      const didLoginDailyReset = checkDailyResetIfNeeded(false);
       const me = roomData.roles[currentRoleId];
       player.x = me.x || 740;
       player.y = me.y || 520;
@@ -6164,12 +6278,16 @@
 
     window.assignQuestToSlot = async function(slot, questId) {
       if (!questId) return;
+      const today = getTodayDateString();
+      checkDailyResetIfNeeded(false);
       const me = roomData.roles[currentRoleId];
       const quest = roomData.quests.find(q => q.id === questId);
       if (!me || !quest) return;
+      me.scheduleDate = today;
       if (!Array.isArray(me.schedule)) me.schedule = [];
-      me.schedule = me.schedule.filter(s => s.timeSlot !== slot);
+      me.schedule = me.schedule.filter(s => s.timeSlot !== slot && isScheduleItemFromToday(s, today, today));
       me.schedule.push({
+        date: today,
         timeSlot: slot,
         questId: quest.id,
         zone: quest.zone,
@@ -6701,7 +6819,7 @@
         <div class="bg-slate-800 border border-cyan-400/60 rounded-2xl p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div class="font-black text-amber-300 text-base">🏆 遊戲排行榜一鍵補登與還原（第 1 名 & 第 2 名）</div>
+              <div class="font-black text-amber-300 text-base">🏆 本月遊戲排行榜一鍵補登與還原（${getMonthlyLeaderboardCountdown().monthLabel} · 剩 ${getMonthlyLeaderboardCountdown().daysRemaining} 天自動更新）</div>
               <div class="text-xs text-slate-300">若先前紀錄遺失或需補登名次，可直接在這裡填入玩家名字、分數與顯示文字，按「💾 儲存補登」立即同步！</div>
             </div>
           </div>
@@ -8289,7 +8407,20 @@
 
     function renderLeaderboardHoverRows() {
       if (roomData && roomData.arcadeLeaderboard) {
-        mergeArcadeLeaderboard(roomData.arcadeLeaderboard);
+        mergeArcadeLeaderboard(roomData.arcadeLeaderboard, roomData.arcadeLeaderboardMonth || getCurrentMonthKey());
+      }
+      const cd = getMonthlyLeaderboardCountdown();
+      const btnEl = document.getElementById('arcadeLeaderboardBtn');
+      if (btnEl) {
+        btnEl.textContent = `🏆 ${cd.monthLabel}排行 (剩 ${cd.daysRemaining} 天更新)`;
+      }
+      const titleEl = document.getElementById('leaderboardMonthTitle');
+      if (titleEl) {
+        titleEl.textContent = `👑 ${cd.monthLabel}排名榜（第1·2名）`;
+      }
+      const daysLeftEl = document.getElementById('leaderboardDaysLeftText');
+      if (daysLeftEl) {
+        daysLeftEl.textContent = `⏳ 剩 ${cd.daysRemaining} 天更新 (${cd.nextResetStr})`;
       }
       const box = document.getElementById('leaderboardHoverRows');
       if (!box) return;
