@@ -1442,15 +1442,17 @@
 
     function isScheduleItemFromToday(entry, roleScheduleDate, todayStr) {
       if (!entry) return false;
-      // 1. 若項目本身有記錄日期，必須等於今日
+      // 若項目本身有明確記錄非今日日期，才視為非今日
       if (entry.date && entry.date !== todayStr) return false;
-      // 2. 若任務 ID 內含日期戳記（例如 q_daily_2026-12-12_0），必須符合今日
+      // 若任務 ID 內含明確日期戳記且不是今日，才視為非今日
       if (typeof entry.questId === 'string') {
         const m = entry.questId.match(/(\d{4}-\d{2}-\d{2})/);
         if (m && m[1] !== todayStr) return false;
       }
-      // 3. 若角色沒有 scheduleDate 標記（舊版資料）或 scheduleDate 不是今日，一律視為過期舊日程
-      if (!roleScheduleDate || roleScheduleDate !== todayStr) return false;
+      // 若已核准完成（status === 'completed'）且沒有明確舊日期，保留顯示避免完成紀錄消失
+      if (entry.status === 'completed') return true;
+      // 若 roleScheduleDate 有記錄且不是今日，才清理未完成的舊排程；若尚未寫入 scheduleDate 則視為當日
+      if (roleScheduleDate && roleScheduleDate !== todayStr) return false;
       return true;
     }
 
@@ -1685,14 +1687,28 @@
         if (rId !== currentRoleId) {
           roomData.roles[rId] = rData;
         } else if (isLoggedIn && currentRoleId !== 'parent' && rData) {
+          const curMe = roomData.roles[currentRoleId];
+          if (Array.isArray(rData.schedule) && rData.schedule.length > 0) {
+            const localSched = Array.isArray(curMe.schedule) ? curMe.schedule : [];
+            const mergedMap = new Map();
+            localSched.forEach(s => { if (s && s.timeSlot) mergedMap.set(s.timeSlot, s); });
+            rData.schedule.forEach(s => {
+              if (!s || !s.timeSlot) return;
+              const prev = mergedMap.get(s.timeSlot);
+              if (s.status === 'completed' || !prev || prev.status !== 'completed') {
+                mergedMap.set(s.timeSlot, s);
+              }
+            });
+            curMe.schedule = Array.from(mergedMap.values());
+          }
           const incomingAlerts = (Array.isArray(rData.approvalNotifications) ? rData.approvalNotifications : [])
             .filter(a => a && (!a.id || !dismissedApprovalIds.has(a.id)));
           if (incomingAlerts.length > 0) {
-            roomData.roles[currentRoleId].gold = rData.gold;
-            roomData.roles[currentRoleId].jobCoins = rData.jobCoins;
-            roomData.roles[currentRoleId].jobs = rData.jobs;
-            roomData.roles[currentRoleId].schedule = rData.schedule;
-            roomData.roles[currentRoleId].approvalNotifications = incomingAlerts;
+            curMe.gold = rData.gold;
+            curMe.jobCoins = rData.jobCoins;
+            curMe.jobs = rData.jobs;
+            curMe.schedule = rData.schedule;
+            curMe.approvalNotifications = incomingAlerts;
             checkAndShowKingApprovalAlerts();
           }
         }
@@ -2070,12 +2086,30 @@
             }
             if (myLocal && roomData.roles[currentRoleId]) {
               const cloudMe = roomData.roles[currentRoleId];
+              // 合併本地與雲端 schedule，確保已核准完成的任務不會遺失
+              const localSchedArr = Array.isArray(myLocal.schedule) ? myLocal.schedule : [];
+              const cloudSchedArr = Array.isArray(cloudMe.schedule) ? cloudMe.schedule : [];
+              const combinedSchedMap = new Map();
+              localSchedArr.forEach(s => { if (s && s.timeSlot) combinedSchedMap.set(s.timeSlot, s); });
+              cloudSchedArr.forEach(s => {
+                if (!s || !s.timeSlot) return;
+                const existingSlot = combinedSchedMap.get(s.timeSlot);
+                if (!existingSlot) {
+                  combinedSchedMap.set(s.timeSlot, s);
+                } else if (existingSlot.status === 'completed' || s.status === 'completed') {
+                  combinedSchedMap.set(s.timeSlot, existingSlot.status === 'completed' ? existingSlot : s);
+                } else if ((myLocal._rev || 0) < (cloudMe._rev || 0)) {
+                  combinedSchedMap.set(s.timeSlot, s);
+                }
+              });
+
               // 若本地版本號 >= 雲端回傳版本號，保留本地最新購買、金幣、裝備與位置，避免舊快照覆蓋
               if ((myLocal._rev || 0) >= (cloudMe._rev || 0)) {
                 const incomingAlerts = (Array.isArray(cloudMe.approvalNotifications) ? cloudMe.approvalNotifications : [])
                   .filter(a => a && (!a.id || !dismissedApprovalIds.has(a.id)));
                 roomData.roles[currentRoleId] = {
                   ...myLocal,
+                  schedule: Array.from(combinedSchedMap.values()),
                   x: myLocal.x,
                   y: myLocal.y,
                   dir: myLocal.dir,
