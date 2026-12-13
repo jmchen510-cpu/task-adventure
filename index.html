@@ -135,13 +135,12 @@
           </div>
 
           <div id="kidNameStepBox" class="bg-slate-800/90 border border-slate-700 rounded-xl sm:rounded-2xl p-2 sm:p-2.5 space-y-1 flex-1 flex flex-col justify-center">
-            <label class="text-[11px] sm:text-xs font-black text-amber-300 block">STEP 3 · 選擇/輸入名字與 4 位數專屬密碼</label>
+            <label class="text-[11px] sm:text-xs font-black text-amber-300 block">STEP 3 · 選擇/輸入名字與 4 位數密碼</label>
             <div id="existingKidsQuickList" class="hidden flex flex-wrap gap-1 max-h-12 overflow-hidden"></div>
-            <div class="flex gap-1.5">
-              <input id="playerNameInput" type="text" maxlength="10" placeholder="輸入你的名字 (例: 小明、小美)" class="flex-1 min-w-0 bg-slate-950 border border-slate-600 focus:border-amber-400 rounded-lg sm:rounded-xl px-2.5 py-1.5 font-black text-sm sm:text-base text-white outline-none" />
-              <input id="kidLoginPinInput" type="password" maxlength="4" inputmode="numeric" placeholder="4位密碼" class="w-24 text-center font-game text-base tracking-widest bg-slate-950 border border-amber-400/80 focus:border-amber-400 rounded-lg sm:rounded-xl px-2 py-1.5 text-amber-300 outline-none shrink-0" />
+            <div class="flex gap-1.5 items-center">
+              <input id="playerNameInput" type="text" maxlength="10" placeholder="輸入你的名字 (例: 小明)" class="flex-1 min-w-0 bg-slate-950 border border-slate-600 focus:border-amber-400 rounded-lg sm:rounded-xl px-2.5 py-1.5 font-black text-sm sm:text-base text-white outline-none" />
+              <input id="kidLoginPinInput" type="password" maxlength="4" inputmode="numeric" placeholder="4位密碼" title="輸入 4 位數字密碼（新角色將設為登入密碼）" class="w-24 text-center font-game text-sm sm:text-base tracking-widest bg-slate-950 border border-sky-400 focus:border-amber-400 rounded-lg sm:rounded-xl py-1.5 text-amber-300 outline-none shrink-0" />
             </div>
-            <div id="kidPinStatusHint" class="text-[10px] sm:text-[11px] font-bold text-sky-300">🔐 請設定或輸入你的 4 位數字專屬密碼，保護帳號不被誤用</div>
           </div>
 
           <div id="loginParentPinBox" class="hidden bg-amber-500/15 border border-amber-400/50 rounded-xl sm:rounded-2xl p-2.5 flex items-center justify-between gap-2 flex-1">
@@ -344,7 +343,7 @@
           ✨ 今日探索：<span id="hudExploreCount">0</span>/5
         </span>
         <span class="text-slate-600 hidden md:inline">|</span>
-        <span class="text-slate-300 text-[11px] hidden md:inline">⌨️ 方向鍵移動 · 空白鍵跳躍/飛越建築 · L鍵衝刺 · 停在門前按空白鍵進入</span>
+        <span class="text-slate-300 text-[11px] hidden md:inline">⌨️ 方向鍵移動 · 空白鍵跳躍/飛越建築 · Q鍵衝刺 · 停在門前按空白鍵進入</span>
         <span class="text-sky-300 text-[11px] md:hidden">👆 按住畫面滑動或點方向鍵移動</span>
       </div>
     </div>
@@ -553,15 +552,13 @@
           🟡 閃子彈
         </button>
 
-        <!-- 遊戲排行榜：滑鼠移上去查看第一名與第二名創紀錄者 -->
-        <div class="relative group inline-block">
-          <button type="button" class="px-2.5 py-1.5 rounded-xl font-black text-xs bg-indigo-900/90 text-amber-300 border border-amber-400/60 cursor-default">
-            🏆 排行榜 (第1·2名)
-          </button>
-          <div id="arcadeLeaderboardHoverCard" class="hidden group-hover:block fixed right-3 top-1/2 -translate-y-1/2 w-72 sm:w-80 bg-slate-950/98 border-2 border-amber-400 rounded-2xl p-3 text-left shadow-[0_20px_50px_rgba(0,0,0,0.95)] z-[70] space-y-2 text-xs max-h-[75vh] overflow-y-auto">
-            <div class="font-black text-amber-300 border-b border-slate-800 pb-1">👑 遊玩場排名榜（第 1 名 & 第 2 名）</div>
-            <div id="leaderboardHoverRows" class="space-y-2 text-slate-200 font-bold"></div>
+        <!-- 遊戲排行榜：常駐固定顯示在畫面右側，全部遊戲名次一次看清 -->
+        <div id="arcadeLeaderboardHoverCard" class="block fixed right-3 top-1/2 -translate-y-1/2 w-72 sm:w-80 bg-slate-950/95 border-2 border-amber-400 rounded-2xl p-3 text-left shadow-2xl z-[60] space-y-2 text-xs max-h-[82dvh] overflow-y-auto pointer-events-auto">
+          <div class="font-black text-amber-300 border-b border-slate-800 pb-1 flex items-center justify-between">
+            <span>👑 遊玩場排名榜（第 1 · 2 名）</span>
+            <span class="text-[10px] text-emerald-300 font-bold">即時同步</span>
           </div>
+          <div id="leaderboardHoverRows" class="space-y-1.5 text-slate-200 font-bold"></div>
         </div>
       </div>
 
@@ -581,7 +578,7 @@
             <div class="text-4xl">🏃💨</div>
             <div id="pkOverlayTitle" class="font-black text-xl text-amber-300">準備好挑戰小朋友下樓梯了嗎？</div>
             <div id="pkOverlayDesc" class="text-xs sm:text-sm text-slate-200 max-w-sm leading-relaxed">
-              鍵盤 <span class="text-amber-300 font-black">← →</span> 左右移動，<span class="text-amber-300 font-black">空白鍵</span> 跳躍，<span class="text-amber-300 font-black">L 鍵</span> 施展職業技能！
+              鍵盤 <span class="text-amber-300 font-black">← →</span> 左右移動，<span class="text-amber-300 font-black">空白鍵</span> 跳躍，<span class="text-amber-300 font-black">Q 鍵</span> 施展職業技能！
             </div>
             <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
               <button onclick="startParkourGame()" class="rpg-btn px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 font-black text-sm sm:text-base border-b-4 border-amber-700 cursor-pointer">
@@ -602,7 +599,7 @@
             🦘 跳 [空白]
           </button>
           <button type="button" onpointerdown="pkTriggerSkillInput(true)" onpointerup="pkTriggerSkillInput(false)" class="rpg-btn py-2 rounded-xl bg-purple-700 active:bg-amber-500 border border-purple-400 font-black text-xs text-amber-200 cursor-pointer">
-            ✨ 技能 [L]
+            ✨ 技能 [Q]
           </button>
           <button type="button" onpointerdown="pkSetInput('right', true)" onpointerup="pkSetInput('right', false)" onpointerleave="pkSetInput('right', false)" class="rpg-btn py-2 rounded-xl bg-slate-800 active:bg-sky-600 border border-slate-600 font-black text-sm cursor-pointer">
             向右 ▶
@@ -1269,7 +1266,7 @@
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
 
-    function createChildProfile(defaultName, defaultJobId, spawnX, spawnY, appearanceId = 'APP-M01') {
+    function createChildProfile(defaultName, defaultJobId, spawnX, spawnY, appearanceId = 'APP-M01', pin = '') {
       const jobs = {};
       JOBS_DATA.forEach(j => {
         jobs[j.id] = { unlocked: j.tier === 'starter', level: 1, exp: 0 };
@@ -1278,6 +1275,7 @@
       const isGirl = defaultJobId.startsWith('F-') || appearanceId.startsWith('APP-F');
       return {
         customName: defaultName,
+        pin: pin || '',
         appearanceId,
         currentJobId: defaultJobId,
         gold: 50,
@@ -1529,13 +1527,107 @@
       Object.assign(arcadeRecords, roomData.arcadeLeaderboard);
     }
 
+    const recentRoleTaskGuard = {};
+    function markRoleTaskGuard(roleId, durationMs = 7000) {
+      if (!roleId) return;
+      recentRoleTaskGuard[roleId] = Date.now() + durationMs;
+    }
+    function isRoleTaskGuarded(roleId) {
+      return Boolean(roleId && recentRoleTaskGuard[roleId] && Date.now() < recentRoleTaskGuard[roleId]);
+    }
+
+    function getApprovedLedgerKey(rId = currentRoomId) {
+      return `starlight_approved_ledger_${rId || 'HAPPY888'}`;
+    }
+
+    function loadLocalApprovedMarks(rId = currentRoomId) {
+      try {
+        const raw = localStorage.getItem(getApprovedLedgerKey(rId));
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') return parsed;
+        }
+      } catch (e) {}
+      return {};
+    }
+
+    function saveLocalApprovedMarks(marks, rId = currentRoomId) {
+      try {
+        localStorage.setItem(getApprovedLedgerKey(rId), JSON.stringify(marks || {}));
+      } catch (e) {}
+    }
+
+    function getAllApprovedMarks(rId = currentRoomId) {
+      const localMarks = loadLocalApprovedMarks(rId);
+      const roomMarks = (roomData && roomData.kingApprovedMarks && typeof roomData.kingApprovedMarks === 'object')
+        ? roomData.kingApprovedMarks
+        : {};
+      const merged = { ...localMarks, ...roomMarks };
+      if (roomData) {
+        roomData.kingApprovedMarks = merged;
+      }
+      saveLocalApprovedMarks(merged, rId);
+      return merged;
+    }
+
+    function enforceKingApprovedMarks(targetRoom = roomData, previousRolesSnapshot = null) {
+      if (!targetRoom || !targetRoom.roles) return;
+      const allMarks = getAllApprovedMarks(currentRoomId);
+      if (!targetRoom.kingApprovedMarks) targetRoom.kingApprovedMarks = {};
+      Object.assign(targetRoom.kingApprovedMarks, allMarks);
+
+      const fallbackDateStr = targetRoom.questsDate || targetRoom.lastResetDate || getTodayDateString();
+      Object.entries(targetRoom.roles).forEach(([rId, rData]) => {
+        if (rId === 'parent' || !rData) return;
+        const prevRole = previousRolesSnapshot?.[rId];
+        if (prevRole) {
+          if (typeof prevRole.gold === 'number' && (typeof rData.gold !== 'number' || rData.gold < prevRole.gold)) {
+            rData.gold = prevRole.gold;
+          }
+          if (typeof prevRole.jobCoins === 'number' && (typeof rData.jobCoins !== 'number' || rData.jobCoins < prevRole.jobCoins)) {
+            rData.jobCoins = prevRole.jobCoins;
+          }
+        }
+        if (Array.isArray(rData.schedule)) {
+          rData.schedule.forEach(s => {
+            if (!s || !s.timeSlot) return;
+            const itemDateStr = s.dateStr || fallbackDateStr;
+            const markKey = `${rId}__${itemDateStr}__${s.timeSlot}`;
+            if (allMarks[markKey]) {
+              s.status = 'completed';
+              s.dateStr = itemDateStr;
+            }
+          });
+        }
+      });
+    }
+
     function mergeIncomingRoles(latestRoles) {
       if (!latestRoles) return;
       if (!roomData.roles) roomData.roles = {};
+      const prevSnapshot = JSON.parse(JSON.stringify(roomData.roles));
       Object.entries(latestRoles).forEach(([rId, rData]) => {
+        if (!rData) return;
         if (rId !== currentRoleId) {
-          roomData.roles[rId] = rData;
-        } else if (isLoggedIn && currentRoleId !== 'parent' && rData) {
+          if (isRoleTaskGuarded(rId) && roomData.roles[rId]) {
+            const localProtected = roomData.roles[rId];
+            roomData.roles[rId] = {
+              ...rData,
+              gold: localProtected.gold,
+              jobCoins: localProtected.jobCoins,
+              jobs: localProtected.jobs,
+              schedule: localProtected.schedule,
+              totalCompletedTasks: localProtected.totalCompletedTasks,
+              completedByZone: localProtected.completedByZone,
+              pcStageProgress: localProtected.pcStageProgress,
+              approvedHistory: localProtected.approvedHistory,
+              approvalNotifications: localProtected.approvalNotifications
+            };
+          } else {
+            roomData.roles[rId] = rData;
+          }
+        } else if (isLoggedIn && currentRoleId !== 'parent') {
+          if (isRoleTaskGuarded(currentRoleId)) return;
           const incomingAlerts = (Array.isArray(rData.approvalNotifications) ? rData.approvalNotifications : [])
             .filter(a => a && (!a.id || !dismissedApprovalIds.has(a.id)));
           if (incomingAlerts.length > 0) {
@@ -1548,6 +1640,7 @@
           }
         }
       });
+      enforceKingApprovedMarks(roomData, prevSnapshot);
     }
 
     const remotePlayerLocalRx = {};
@@ -1884,101 +1977,6 @@
       });
     }
 
-    const recentRoleTaskGuard = {};
-    function markRecentRoleTaskGuard(roleId, ms = 5000) {
-      if (!roleId) return;
-      recentRoleTaskGuard[roleId] = Date.now() + ms;
-    }
-    function isRoleTaskGuarded(roleId) {
-      if (!roleId) return false;
-      return (recentRoleTaskGuard[roleId] || 0) > Date.now();
-    }
-
-    function getLocalApprovedLedger(rId) {
-      try {
-        const raw = localStorage.getItem(`starlight_approved_ledger_${rId}`);
-        return raw ? JSON.parse(raw) : {};
-      } catch (e) {
-        return {};
-      }
-    }
-
-    function saveLocalApprovedMark(rId, markKey, markObj) {
-      try {
-        const cur = getLocalApprovedLedger(rId);
-        cur[markKey] = markObj;
-        localStorage.setItem(`starlight_approved_ledger_${rId}`, JSON.stringify(cur));
-      } catch (e) {}
-    }
-
-    function enforceKingApprovedMarks(targetRoom) {
-      if (!targetRoom || !targetRoom.roles) return;
-      const localLedger = getLocalApprovedLedger(currentRoomId);
-      if (!targetRoom.kingApprovedMarks) targetRoom.kingApprovedMarks = {};
-      Object.assign(targetRoom.kingApprovedMarks, localLedger);
-      const marks = targetRoom.kingApprovedMarks;
-      Object.entries(targetRoom.roles).forEach(([rId, rObj]) => {
-        if (!rObj || !Array.isArray(rObj.schedule)) return;
-        const fallbackDate = rObj.scheduleDate || getTodayDateString();
-        rObj.schedule.forEach(s => {
-          if (!s || !s.timeSlot) return;
-          const dStr = s.date || fallbackDate;
-          const key = `${rId}__${dStr}__${s.timeSlot}`;
-          if (marks[key] && s.status !== 'completed') {
-            s.status = 'completed';
-          }
-        });
-      });
-    }
-
-    async function pullLatestCloudRoomNow(showNotify = false) {
-      if (!isCloudConnected || !db || !currentRoomId) return;
-      try {
-        const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId);
-        const snap = await getDoc(docRef);
-        if (snap.exists() && snap.data()?.roles) {
-          const incoming = snap.data();
-          const myLocal = isLoggedIn && roomData.roles?.[currentRoleId] ? { ...roomData.roles[currentRoleId] } : null;
-          const prevBoard = roomData.arcadeLeaderboard ? JSON.parse(JSON.stringify(roomData.arcadeLeaderboard)) : createDefaultArcadeLeaderboard();
-          const prevRoles = roomData.roles ? JSON.parse(JSON.stringify(roomData.roles)) : {};
-          roomData = {
-            ...incoming,
-            roles: {
-              ...prevRoles,
-              ...(incoming.roles || {})
-            }
-          };
-          Object.keys(roomData.roles || {}).forEach(rId => {
-            const pRole = prevRoles?.[rId];
-            const iRole = roomData.roles?.[rId];
-            if (pRole && iRole) {
-              iRole.gold = Math.max(Number(iRole.gold) || 0, Number(pRole.gold) || 0);
-              iRole.jobCoins = Math.max(Number(iRole.jobCoins) || 0, Number(pRole.jobCoins) || 0);
-            }
-          });
-          enforceKingApprovedMarks(roomData);
-          if (!roomData.arcadeLeaderboard) roomData.arcadeLeaderboard = prevBoard;
-          mergeArcadeLeaderboard(prevBoard);
-          mergeArcadeLeaderboard(roomData.arcadeLeaderboard);
-          if (myLocal && roomData.roles?.[currentRoleId]) {
-            roomData.roles[currentRoleId].x = myLocal.x;
-            roomData.roles[currentRoleId].y = myLocal.y;
-            roomData.roles[currentRoleId].dir = myLocal.dir;
-          }
-          try {
-            localStorage.setItem(`starlight_room_${currentRoomId}`, JSON.stringify(roomData));
-          } catch (e) {}
-          updateHud();
-          renderLeaderboardHoverRows();
-          if (!document.getElementById('reviewModal')?.classList.contains('hidden')) renderReviewCenter();
-          if (!document.getElementById('scheduleModal')?.classList.contains('hidden')) renderScheduleModal();
-          if (showNotify) showToast('🔄 已同步最新任務與排行榜！');
-        }
-      } catch (e) {
-        console.warn('pullLatestCloudRoomNow error:', e);
-      }
-    }
-
     function subscribeToRoom(rId) {
       if (unsubscribeRoom && subscribedRoomId === rId) {
         return;
@@ -1998,42 +1996,44 @@
           const incoming = snap.data();
           if (incoming && incoming.roles) {
             recordRemotePresenceFromIncoming(incoming.roles);
+            const prevRolesSnapshot = roomData.roles ? JSON.parse(JSON.stringify(roomData.roles)) : {};
             const myLocal = isLoggedIn && roomData.roles[currentRoleId] ? { ...roomData.roles[currentRoleId] } : null;
             const localBoard = roomData.arcadeLeaderboard ? JSON.parse(JSON.stringify(roomData.arcadeLeaderboard)) : createDefaultArcadeLeaderboard();
-            const prevRolesSnap = roomData.roles ? JSON.parse(JSON.stringify(roomData.roles)) : {};
-            Object.keys(recentRoleTaskGuard).forEach(gRoleId => {
-              if (isRoleTaskGuarded(gRoleId) && prevRolesSnap?.[gRoleId]?.schedule && incoming.roles?.[gRoleId]?.schedule) {
-                const guardedMap = new Map();
-                prevRolesSnap[gRoleId].schedule.forEach(s => { if (s && s.timeSlot) guardedMap.set(s.timeSlot, s); });
-                incoming.roles[gRoleId].schedule = incoming.roles[gRoleId].schedule.map(incS => {
-                  const locS = incS && incS.timeSlot ? guardedMap.get(incS.timeSlot) : null;
-                  return locS ? { ...incS, status: locS.status, date: locS.date || incS.date } : incS;
-                });
-              }
-            });
-            roomData = {
-              ...incoming,
-              roles: {
-                ...prevRolesSnap,
-                ...(incoming.roles || {})
-              }
+            const mergedApprovedMarks = {
+              ...loadLocalApprovedMarks(rId),
+              ...(roomData.kingApprovedMarks || {}),
+              ...(incoming.kingApprovedMarks || {})
             };
-            Object.keys(roomData.roles || {}).forEach(rId => {
-              const pRole = prevRolesSnap?.[rId];
-              const iRole = roomData.roles?.[rId];
-              if (pRole && iRole) {
-                iRole.gold = Math.max(Number(iRole.gold) || 0, Number(pRole.gold) || 0);
-                iRole.jobCoins = Math.max(Number(iRole.jobCoins) || 0, Number(pRole.jobCoins) || 0);
-              }
-            });
-            enforceKingApprovedMarks(roomData);
+            roomData = incoming;
+            roomData.kingApprovedMarks = mergedApprovedMarks;
+            saveLocalApprovedMarks(mergedApprovedMarks, rId);
+
             if (!roomData.arcadeLeaderboard) roomData.arcadeLeaderboard = localBoard;
             mergeArcadeLeaderboard(localBoard);
             mergeArcadeLeaderboard(roomData.arcadeLeaderboard);
+
+            // 若剛針對某角色執行送審或核准，短時間內防止舊快照把狀態蓋回去
+            Object.entries(prevRolesSnapshot).forEach(([rid, prevR]) => {
+              if (rid !== currentRoleId && isRoleTaskGuarded(rid) && prevR && roomData.roles[rid]) {
+                roomData.roles[rid] = {
+                  ...roomData.roles[rid],
+                  gold: prevR.gold,
+                  jobCoins: prevR.jobCoins,
+                  jobs: prevR.jobs,
+                  schedule: prevR.schedule,
+                  totalCompletedTasks: prevR.totalCompletedTasks,
+                  completedByZone: prevR.completedByZone,
+                  pcStageProgress: prevR.pcStageProgress,
+                  approvedHistory: prevR.approvedHistory,
+                  approvalNotifications: prevR.approvalNotifications
+                };
+              }
+            });
+
             if (myLocal && roomData.roles[currentRoleId]) {
               const cloudMe = roomData.roles[currentRoleId];
-              // 若本地版本號 >= 雲端回傳版本號，保留本地最新購買、金幣、裝備與位置，避免舊快照覆蓋
-              if ((myLocal._rev || 0) >= (cloudMe._rev || 0)) {
+              // 若本地受短暫任務狀態保護，或本地版本號 >= 雲端回傳版本號，保留本地最新狀態
+              if (isRoleTaskGuarded(currentRoleId) || (myLocal._rev || 0) >= (cloudMe._rev || 0)) {
                 const incomingAlerts = (Array.isArray(cloudMe.approvalNotifications) ? cloudMe.approvalNotifications : [])
                   .filter(a => a && (!a.id || !dismissedApprovalIds.has(a.id)));
                 roomData.roles[currentRoleId] = {
@@ -2043,7 +2043,7 @@
                   dir: myLocal.dir,
                   lastSeen: Date.now()
                 };
-                if (incomingAlerts.length > 0) {
+                if (!isRoleTaskGuarded(currentRoleId) && incomingAlerts.length > 0) {
                   roomData.roles[currentRoleId].gold = cloudMe.gold;
                   roomData.roles[currentRoleId].jobCoins = cloudMe.jobCoins;
                   roomData.roles[currentRoleId].jobs = cloudMe.jobs;
@@ -2058,6 +2058,7 @@
                 cloudMe.lastSeen = Date.now();
               }
             }
+            enforceKingApprovedMarks(roomData, prevRolesSnapshot);
             try {
               localStorage.setItem(`starlight_room_${rId}`, JSON.stringify(roomData));
             } catch (e) {}
@@ -2083,6 +2084,62 @@
       }, (snapErr) => {
         reportCloudSyncError(snapErr);
       });
+    }
+
+    async function pullLatestCloudRoomNow() {
+      const rId = currentRoomId || 'HAPPY888';
+      const localFallback = loadLocalRoomFallback(rId);
+      let cloudData = null;
+      if (isCloudConnected && db) {
+        try {
+          const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', rId);
+          const snap = await getDoc(docRef);
+          if (snap.exists() && snap.data()) {
+            cloudData = snap.data();
+          }
+        } catch (err) {
+          console.warn('pullLatestCloudRoomNow error:', err);
+        }
+      }
+      const prevSnapshot = roomData.roles ? JSON.parse(JSON.stringify(roomData.roles)) : {};
+      const sourceRoom = cloudData || localFallback;
+      if (sourceRoom && sourceRoom.roles) {
+        recordRemotePresenceFromIncoming(sourceRoom.roles);
+        const mergedMarks = {
+          ...loadLocalApprovedMarks(rId),
+          ...(roomData.kingApprovedMarks || {}),
+          ...(localFallback?.kingApprovedMarks || {}),
+          ...(cloudData?.kingApprovedMarks || {})
+        };
+        if (cloudData) {
+          const myLocal = isLoggedIn && roomData.roles[currentRoleId] ? { ...roomData.roles[currentRoleId] } : null;
+          roomData = {
+            ...roomData,
+            ...cloudData,
+            kingApprovedMarks: mergedMarks
+          };
+          if (myLocal && roomData.roles[currentRoleId]) {
+            roomData.roles[currentRoleId] = {
+              ...roomData.roles[currentRoleId],
+              x: myLocal.x,
+              y: myLocal.y,
+              dir: myLocal.dir,
+              lastSeen: Date.now()
+            };
+          }
+        } else {
+          mergeIncomingRoles(sourceRoom.roles);
+          roomData.kingApprovedMarks = mergedMarks;
+        }
+        saveLocalApprovedMarks(mergedMarks, rId);
+        mergeArcadeLeaderboard(localFallback?.arcadeLeaderboard);
+        mergeArcadeLeaderboard(cloudData?.arcadeLeaderboard);
+        enforceKingApprovedMarks(roomData, prevSnapshot);
+        try {
+          localStorage.setItem(`starlight_room_${rId}`, JSON.stringify(roomData));
+        } catch (e) {}
+        if (isLoggedIn) updateHud();
+      }
     }
 
     let selectedLoginRole = 'kid';
@@ -2366,6 +2423,7 @@
       };
       mergeArcadeLeaderboard(localSavedRoom?.arcadeLeaderboard);
       mergeArcadeLeaderboard(cloudRoom?.arcadeLeaderboard);
+      enforceKingApprovedMarks(roomData, localSavedRoom?.roles);
       ensureDailyQuestsReady();
       renderLeaderboardHoverRows();
       recordRemotePresenceFromIncoming(roomData.roles);
@@ -2391,6 +2449,11 @@
           return showToast('✏️ 請先輸入你的冒險名字，或點選上方已有角色！');
         }
 
+        const kidPin = document.getElementById('kidLoginPinInput')?.value.trim() || '';
+        if (!/^\d{4}$/.test(kidPin)) {
+          return showToast('🔐 請輸入剛好 4 位數字的角色密碼！');
+        }
+
         const cleanKidName = kidName.trim().toLowerCase();
         let existing = null;
         for (const [rId, rObj] of Object.entries(roomData.roles || {})) {
@@ -2400,10 +2463,8 @@
           }
         }
 
-        const kidPin = document.getElementById('kidLoginPinInput')?.value.trim() || '';
-        if (!/^\d{4}$/.test(kidPin)) {
-          document.getElementById('kidLoginPinInput')?.focus();
-          return showToast('🔐 請輸入 4 位數字專屬密碼（0000～9999）才能進入小鎮！');
+        if (existing && existing.data.pin && String(existing.data.pin) !== kidPin) {
+          return showToast(`❌ 【${existing.data.customName}】的角色密碼錯誤，請重新輸入 4 位數密碼！`);
         }
 
         const previewJob = JOBS_DATA.find(j => j.id === previewedJobId) || JOBS_DATA[0];
@@ -2416,38 +2477,28 @@
         }
 
         if (existing) {
-          const savedPin = String(existing.data.pin || '').trim();
-          if (savedPin && savedPin !== kidPin) {
-            document.getElementById('kidLoginPinInput').value = '';
-            document.getElementById('kidLoginPinInput')?.focus();
-            return showToast(`❌ 【${existing.data.customName}】的專屬密碼錯誤！不能使用別人的帳號喔！`);
-          }
           currentRoleId = existing.id;
+          // 保留既有完整進度，僅在未在登入畫面手動改選時維持原外觀/職業，或套用本次已解鎖選擇
           const keepJobId = existing.data.jobs?.[previewJob.id]?.unlocked ? previewJob.id : (existing.data.currentJobId || 'M-01');
           roomData.roles[currentRoleId] = {
             ...existing.data,
             customName: existing.data.customName || kidName,
-            pin: savedPin || kidPin,
+            pin: existing.data.pin || kidPin,
             currentJobId: keepJobId,
             appearanceId: selectedAppearanceId || existing.data.appearanceId,
             lastSeen: Date.now()
           };
-          if (!savedPin) {
-            setTimeout(() => showToast(`🔐 已為【${existing.data.customName}】綁定專屬登入密碼！`), 600);
-          }
         } else {
           const newId = 'kid_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
           currentRoleId = newId;
-          roomData.roles[newId] = {
-            ...createChildProfile(
-              kidName,
-              selectedStarterJobId,
-              720 + Math.floor(Math.random() * 60),
-              500 + Math.floor(Math.random() * 40),
-              selectedAppearanceId
-            ),
-            pin: kidPin
-          };
+          roomData.roles[newId] = createChildProfile(
+            kidName,
+            selectedStarterJobId,
+            720 + Math.floor(Math.random() * 60),
+            500 + Math.floor(Math.random() * 40),
+            selectedAppearanceId,
+            kidPin
+          );
         }
       }
 
@@ -2608,12 +2659,12 @@
       const map = {
         'M-01': { mech: 'sprint_run', tag: '⚡ 疾行跑步', desc: '移動速度大幅提升，奔跑時留下速度殘影' },
         'M-02': { mech: 'double_jump', tag: '🦘 二段跳躍', desc: '在空中可再跳一次，靈活跨越障礙' },
-        'M-03': { mech: 'blink_burst', tag: '✨ 魔導閃步', desc: '按 L 鍵觸發魔法衝刺，跳躍釋放星光波紋' },
-        'M-04': { mech: 'dash_charge', tag: '🐉 龍炎衝鋒', desc: '按 L 鍵向前高速衝鋒並噴出龍焰粒子' },
+        'M-03': { mech: 'blink_burst', tag: '✨ 魔導閃步', desc: '按 Q 鍵觸發魔法衝刺，跳躍釋放星光波紋' },
+        'M-04': { mech: 'dash_charge', tag: '🐉 龍炎衝鋒', desc: '按 Q 鍵向前高速衝鋒並噴出龍焰粒子' },
         'M-05': { mech: 'charge_jump', tag: '💥 蓄力大跳', desc: '按住空白鍵集氣條滿後放開，施展超高度大跳' },
         'F-01': { mech: 'sprint_run', tag: '⚡ 疾行跑步', desc: '移動速度大幅提升，奔跑時留下速度殘影' },
         'F-02': { mech: 'double_jump', tag: '🦘 二段跳躍', desc: '在空中可再跳一次，靈活跨越障礙' },
-        'F-03': { mech: 'blink_burst', tag: '✨ 魔導閃步', desc: '按 L 鍵觸發魔法衝刺，跳躍釋放星光波紋' },
+        'F-03': { mech: 'blink_burst', tag: '✨ 魔導閃步', desc: '按 Q 鍵觸發魔法衝刺，跳躍釋放星光波紋' },
         'F-04': { mech: 'dash_charge', tag: '🩰 旋風衝刺', desc: '按 L 鍵向前高速衝刺並散落星光花瓣' },
         'F-05': { mech: 'charge_jump', tag: '💥 蓄力大跳', desc: '按住空白鍵集氣條滿後放開，施展超高度大跳' }
       };
@@ -2630,7 +2681,7 @@
       if (!isLoggedIn || isAnyModalOpen()) return;
       const mechInfo = getCurrentPlayerMechanic();
       if (mechInfo.mech !== 'dash_charge' && mechInfo.mech !== 'blink_burst') {
-        return showToast('⚠️ 只有「馴龍師／舞者（衝刺）」或「大法師／占星師（閃步）」職業才能使用 L 鍵衝刺喔！');
+        return showToast('⚠️ 只有「馴龍師／舞者（衝刺）」或「大法師／占星師（閃步）」職業才能使用 Q 鍵衝刺喔！');
       }
       if (player.dashCooldown > 0 || player.dashTimer > 0) return;
       const dirVec = {
@@ -2888,7 +2939,7 @@
           } else {
             pkTriggerRegularJump();
           }
-        } else if ((e.key === 'l' || e.key === 'L' || e.code === 'KeyL') && !e.repeat) {
+        } else if ((e.key === 'q' || e.key === 'Q' || e.code === 'KeyQ') && !e.repeat) {
           e.preventDefault();
           pkTriggerSkillInput(true);
         }
@@ -2924,7 +2975,7 @@
 
       keysDown[e.key] = true;
 
-      if ((e.key === 'l' || e.key === 'L' || e.code === 'KeyL') && !isTyping) {
+      if ((e.key === 'q' || e.key === 'Q' || e.code === 'KeyQ') && !isTyping) {
         e.preventDefault();
         triggerJobDash();
       }
@@ -2949,7 +3000,7 @@
     window.addEventListener('keyup', (e) => {
       keysDown[e.key] = false;
       if (!document.getElementById('parkourModal').classList.contains('hidden')) {
-        if (e.key === 'l' || e.key === 'L' || e.code === 'KeyL') {
+        if (e.key === 'q' || e.key === 'Q' || e.code === 'KeyQ') {
           pkTriggerSkillInput(false);
         }
       }
@@ -5166,30 +5217,18 @@
       openZoneModal(currentOpenZoneId, false);
     };
 
-    window.acceptQuestAtBuilding = async function(questId) {
+    window.acceptQuestAtBuilding = function(questId) {
       const me = roomData.roles[currentRoleId];
-      if (!me) {
-        return showToast('⚠️ 尚未取得角色資料，請重新登入後再接取任務！');
-      }
-      if (currentRoleId === 'parent') {
-        return showToast('👑 國王管理員僅供檢視，請改用小朋友帳號接取任務！');
-      }
+      if (!me || currentRoleId === 'parent') return;
       if (!Array.isArray(me.acceptedQuestIds)) me.acceptedQuestIds = [];
       if (!me.acceptedQuestIds.includes(questId)) {
         me.acceptedQuestIds.push(questId);
       }
-      me._rev = (me._rev || 0) + 1;
-      me.updatedAt = Date.now();
       sfx.playInteract();
-      try {
-        localStorage.setItem(`starlight_room_${currentRoomId}`, JSON.stringify(roomData));
-      } catch (e) {}
       updateHud();
-      if (currentOpenZoneId) {
-        openZoneModal(currentOpenZoneId, true);
-      }
+      openZoneModal(currentOpenZoneId, true);
       showToast('📜 已接取任務！快打開「📅 任務日程表」安排時間吧！');
-      await saveRoomState(false);
+      saveRoomState(false);
     };
 
     window.buyPaperDollItem = async function(itemId) {
@@ -6195,17 +6234,13 @@
     window.submitScheduleForReview = async function(slot) {
       const me = roomData.roles[currentRoleId];
       const item = me?.schedule?.find(s => s.timeSlot === slot);
-      if (!me || !item) return;
-      item.date = item.date || me.scheduleDate || getTodayDateString();
+      if (!item) return;
       item.status = 'pending_review';
-      markRecentRoleTaskGuard(currentRoleId, 5000);
+      if (!item.dateStr) item.dateStr = roomData.questsDate || getTodayDateString();
+      markRoleTaskGuard(currentRoleId, 8000);
       sfx.playInteract();
       renderScheduleModal();
-      updateHud();
       showToast('📣 已送出給國王審核！請國王打開「👑 國王後台」按核准領獎！');
-      try {
-        localStorage.setItem(`starlight_room_${currentRoomId}`, JSON.stringify(roomData));
-      } catch (e) {}
       await saveRoomState(false);
     };
 
@@ -6503,12 +6538,15 @@
       showToast(`🎭 已切換職業為【${job?.name || jobId}】！`);
     };
 
-    window.openReviewCenter = function() {
+    window.openReviewCenter = async function() {
       if (currentRoleId !== 'parent') return;
       sfx.playInteract();
       renderReviewCenter();
       openModal('reviewModal');
-      pullLatestCloudRoomNow(false);
+      await pullLatestCloudRoomNow();
+      if (!document.getElementById('reviewModal').classList.contains('hidden')) {
+        renderReviewCenter();
+      }
     };
 
     function escJsAttr(str) {
@@ -6613,14 +6651,14 @@
                           </div>
                         </div>
                         <div class="flex flex-wrap items-center gap-1.5">
+                          <div class="flex items-center gap-1 bg-slate-950 border border-sky-500/50 rounded-lg px-2 py-0.5 text-xs">
+                            <span class="text-sky-300 font-bold">🔑 密碼: ${k.pin || '未設'}</span>
+                            <input id="kidPinReset_${kId}" type="text" maxlength="4" inputmode="numeric" placeholder="新4碼" class="w-14 text-center font-game bg-slate-900 border border-slate-600 rounded px-1 py-0.5 text-amber-300 outline-none" />
+                            <button type="button" onclick="kingResetKidPin('${kId}')" class="bg-sky-600 hover:bg-sky-500 text-white font-black px-2 py-0.5 rounded cursor-pointer">重設</button>
+                          </div>
                           <button onclick="kingGrantReward('${kId}', 10, 0)" class="rpg-btn bg-amber-400 text-slate-950 font-black text-xs px-2.5 py-1 rounded-lg cursor-pointer">+10 🪙</button>
                           <button onclick="kingGrantReward('${kId}', 50, 0)" class="rpg-btn bg-amber-500 text-slate-950 font-black text-xs px-2.5 py-1 rounded-lg cursor-pointer">+50 🪙</button>
                           <button onclick="kingGrantReward('${kId}', 0, 2)" class="rpg-btn bg-purple-500 text-white font-black text-xs px-2.5 py-1 rounded-lg cursor-pointer">+2 🎖️</button>
-                          <div class="flex items-center gap-1 bg-slate-950 border border-slate-700 rounded-lg px-1.5 py-0.5">
-                            <span class="text-[11px] font-bold text-cyan-300">🔐:${k.pin || '未設'}</span>
-                            <input id="king_kid_pin_${kId}" type="text" maxlength="4" inputmode="numeric" placeholder="新4碼" class="w-12 text-center font-game text-xs bg-slate-900 border border-slate-600 rounded px-1 py-0.5 text-amber-300 outline-none" />
-                            <button type="button" onclick="kingResetKidPin('${kId}')" class="bg-cyan-600 hover:bg-cyan-500 text-white font-black text-[11px] px-1.5 py-0.5 rounded cursor-pointer">重設</button>
-                          </div>
                           <button onclick="kingDeleteChildRole('${kId}')" class="rpg-btn bg-rose-700 hover:bg-rose-600 text-white font-black text-xs px-2.5 py-1 rounded-lg cursor-pointer">🗑️ 刪除角色</button>
                         </div>
                       </div>
@@ -6638,6 +6676,70 @@
                             </div>`
                           : `<div class="text-xs text-slate-400">目前無待審核任務</div>`
                       }
+
+                      ${(() => {
+                        const todayStr = getTodayDateString();
+                        const schedList = Array.isArray(k.schedule) ? k.schedule : [];
+                        const approvedTodayFromSched = schedList.filter(s => s.status === 'completed' && (!s.dateStr || s.dateStr === todayStr));
+                        const approvedTodayFromHist = (Array.isArray(k.approvedHistory) ? k.approvedHistory : []).filter(h => h && h.dateStr === todayStr);
+                        const approvedTodayMap = new Map();
+                        approvedTodayFromHist.forEach(h => approvedTodayMap.set(`${h.timeSlot}__${h.title}`, h));
+                        approvedTodayFromSched.forEach(s => approvedTodayMap.set(`${s.timeSlot}__${s.title}`, s));
+                        Object.values(roomData.kingApprovedMarks || {}).forEach(m => {
+                          if (m && m.kidId === kId && m.dateStr === todayStr) {
+                            const key = `${m.slot}__${m.title}`;
+                            if (!approvedTodayMap.has(key)) {
+                              approvedTodayMap.set(key, { timeSlot: m.slot, title: m.title, zone: 'daily' });
+                            }
+                          }
+                        });
+                        const approvedToday = Array.from(approvedTodayMap.values()).sort((a, b) => String(a.timeSlot).localeCompare(String(b.timeSlot)));
+                        const plannedToday = schedList.filter(s => s.status === 'planned');
+                        const acceptedIds = Array.isArray(k.acceptedQuestIds) ? k.acceptedQuestIds : [];
+                        const acceptedNotScheduled = (roomData.quests || []).filter(q => acceptedIds.includes(q.id) && !schedList.some(s => s.questId === q.id || s.title === q.title));
+
+                        return `
+                          <div class="bg-slate-950/90 border border-emerald-500/40 rounded-xl p-2.5 space-y-2">
+                            <div class="flex flex-wrap items-center justify-between gap-1 text-xs font-black">
+                              <span class="text-emerald-300">📋 今日做任務狀況（${todayStr}）</span>
+                              <div class="flex flex-wrap gap-1.5 text-[11px]">
+                                <span class="bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded">✅ 已核准 ${approvedToday.length}</span>
+                                <span class="bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded">⏳ 待審核 ${pending.length}</span>
+                                <span class="bg-sky-500/20 text-sky-300 px-2 py-0.5 rounded">📌 進行中 ${plannedToday.length}</span>
+                                <span class="bg-slate-800 text-slate-300 px-2 py-0.5 rounded">📜 已接未排 ${acceptedNotScheduled.length}</span>
+                              </div>
+                            </div>
+
+                            ${
+                              approvedToday.length > 0
+                                ? `<div class="space-y-1">
+                                    <div class="text-[11px] font-black text-emerald-300">✅ 今日已被國王核准的任務：</div>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1">
+                                      ${approvedToday.map(item => {
+                                        const zBadge = item.zone === 'study' ? '🦉課業' : item.zone === 'skill' ? '⚒️專業' : '🧸日常';
+                                        return `<div class="bg-emerald-950/70 border border-emerald-500/40 rounded-lg px-2 py-1 text-[11px] font-bold text-emerald-100 truncate">
+                                          ✅ <span class="text-amber-300">[${item.timeSlot}]</span> ${zBadge} · ${item.title}
+                                        </div>`;
+                                      }).join('')}
+                                    </div>
+                                  </div>`
+                                : `<div class="text-[11px] text-slate-400">今日尚無已核准完成的任務</div>`
+                            }
+
+                            ${
+                              (plannedToday.length > 0 || acceptedNotScheduled.length > 0)
+                                ? `<div class="pt-1 border-t border-slate-800/80 space-y-1">
+                                    <div class="text-[11px] font-black text-sky-300">📌 今日已接取 / 排程進行中（尚未送審）：</div>
+                                    <div class="flex flex-wrap gap-1">
+                                      ${plannedToday.map(p => `<span class="bg-sky-950/80 border border-sky-500/40 text-sky-200 text-[11px] font-bold px-2 py-0.5 rounded-lg">⏰ ${p.timeSlot} ${p.title}</span>`).join('')}
+                                      ${acceptedNotScheduled.map(q => `<span class="bg-slate-800 border border-slate-600 text-slate-300 text-[11px] font-bold px-2 py-0.5 rounded-lg">📜 ${q.title}</span>`).join('')}
+                                    </div>
+                                  </div>`
+                                : ''
+                            }
+                          </div>
+                        `;
+                      })()}
                     </div>
                   `;
                 }).join('')
@@ -7072,12 +7174,53 @@
       showToast(`🗑️ 已刪除角色【${name}】`);
     };
 
+    window.kingResetKidPin = async function(kidId) {
+      const k = roomData.roles?.[kidId];
+      if (!k) return;
+      const inp = document.getElementById(`kidPinReset_${kidId}`);
+      const newPin = (inp?.value || '').trim();
+      if (!/^\d{4}$/.test(newPin)) {
+        return showToast('⚠️ 請輸入剛好 4 位數字作為小朋友的新密碼！');
+      }
+      k.pin = newPin;
+      markRoleTaskGuard(kidId, 6000);
+      sfx.playInteract();
+      await saveRoomState(true);
+      renderReviewCenter();
+      showToast(`🔑 已將【${k.customName}】的登入密碼重設為【${newPin}】！`);
+    };
+
     window.approveKidTask = async function(kidId, slot) {
       const k = roomData.roles[kidId];
       const item = k?.schedule?.find(s => s.timeSlot === slot);
       if (!k || !item) return;
+      markRoleTaskGuard(kidId, 8000);
       item.status = 'completed';
-      markRecentRoleTaskGuard(kidId, 6000);
+      const itemDateStr = item.dateStr || roomData.questsDate || getTodayDateString();
+      item.dateStr = itemDateStr;
+      const markKey = `${kidId}__${itemDateStr}__${slot}`;
+      const ledgerMarks = getAllApprovedMarks(currentRoomId);
+      ledgerMarks[markKey] = {
+        kidId,
+        dateStr: itemDateStr,
+        slot,
+        title: item.title,
+        approvedAt: Date.now()
+      };
+      roomData.kingApprovedMarks = ledgerMarks;
+      saveLocalApprovedMarks(ledgerMarks, currentRoomId);
+
+      if (!Array.isArray(k.approvedHistory)) k.approvedHistory = [];
+      const alreadyLogged = k.approvedHistory.some(h => h && h.dateStr === itemDateStr && h.timeSlot === slot && h.title === item.title);
+      if (!alreadyLogged) {
+        k.approvedHistory.push({
+          dateStr: itemDateStr,
+          timeSlot: slot,
+          zone: item.zone,
+          title: item.title,
+          approvedAt: Date.now()
+        });
+      }
 
       k.totalCompletedTasks = (k.totalCompletedTasks || 0) + 1;
       if (!k.completedByZone) k.completedByZone = { daily: 0, skill: 0, study: 0 };
@@ -7158,39 +7301,22 @@
         approvedAt: Date.now()
       });
 
-      const itemDateStr = item.date || k.scheduleDate || getTodayDateString();
-      item.date = itemDateStr;
-      if (!roomData.kingApprovedMarks) roomData.kingApprovedMarks = {};
-      const markKey = `${kidId}__${itemDateStr}__${slot}`;
-      const markObj = {
-        approvedAt: Date.now(),
-        title: item.title,
-        zone: item.zone
-      };
-      roomData.kingApprovedMarks[markKey] = markObj;
-      saveLocalApprovedMark(currentRoomId, markKey, markObj);
-
       sfx.playLevelUp();
-      renderReviewCenter();
-      updateHud();
-      showToast(`✅ 已核准【${k.customName}】！發放 +${totalEarnedGold} 金幣、+1 職業硬幣與 +${baseExp} EXP！`);
-      try {
-        localStorage.setItem(`starlight_room_${currentRoomId}`, JSON.stringify(roomData));
-      } catch (e) {}
       if (isCloudConnected && db) {
         try {
           const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId);
           await setDoc(docRef, sanitizeForFirestore({
-            questStats: roomData.questStats || {},
-            kingApprovedMarks: { [markKey]: markObj },
-            roles: { [kidId]: k }
+            kingApprovedMarks: {
+              [markKey]: roomData.kingApprovedMarks[markKey]
+            }
           }), { merge: true });
-          markCloudSyncHealthy();
-        } catch (err) {
-          reportCloudSyncError(err);
+        } catch (e) {
+          console.warn('Approved ledger merge write warning:', e);
         }
       }
       await saveRoomState(true);
+      renderReviewCenter();
+      showToast(`✅ 已核准【${k.customName}】！發放 +${totalEarnedGold} 金幣、+1 職業硬幣與 +${baseExp} EXP！`);
     };
 
     window.kingAddNewQuest = async function() {
@@ -7283,26 +7409,6 @@
       await saveRoomState(true);
       renderReviewCenter();
       showToast('🗑️ 已清除該名次紀錄！');
-    };
-
-    window.kingResetKidPin = async function(kidId) {
-      const k = roomData.roles[kidId];
-      if (!k) return;
-      const inp = document.getElementById(`king_kid_pin_${kidId}`);
-      const val = (inp?.value || '').trim();
-      if (!/^\d{4}$/.test(val)) {
-        return showToast('⚠️ 請輸入 4 位數字新密碼！');
-      }
-      k.pin = val;
-      k._rev = (k._rev || 0) + 1;
-      k.updatedAt = Date.now();
-      sfx.playInteract();
-      try {
-        localStorage.setItem(`starlight_room_${currentRoomId}`, JSON.stringify(roomData));
-      } catch (e) {}
-      await saveRoomState(false);
-      renderReviewCenter();
-      showToast(`🔐 已重設【${k.customName}】的專屬密碼為【${val}】！`);
     };
 
     window.kingUpdatePin = async function() {
@@ -7594,10 +7700,10 @@
       const mechInfo = getCurrentPlayerMechanic();
       const skillHints = {
         sprint_run: '⚡ 疾行跑步：空白鍵跳躍 + 左右移動超快，靈活閃避尖刺與斷裂階梯！',
-        double_jump: '🦘 二段跳躍：空白鍵跳躍，按 L 鍵可空中二段跳回到台階上！',
-        charge_jump: '💥 蓄力大跳：空白鍵跳躍，按住 L 鍵集氣放開可施展超高大跳！',
-        dash_charge: '🐉 龍炎衝鋒 / 旋風衝刺：空白鍵跳躍，按 L 鍵橫向高速衝刺跨越遠距離缺口！',
-        blink_burst: '✨ 魔導閃步：空白鍵跳躍，按 L 鍵向上魔法瞬移並回復 10% 生命！'
+        double_jump: '🦘 二段跳躍：空白鍵跳躍，按 Q 鍵可空中二段跳回到台階上！',
+        charge_jump: '💥 蓄力大跳：空白鍵跳躍，按住 Q 鍵集氣放開可施展超高大跳！',
+        dash_charge: '🐉 龍炎衝鋒 / 旋風衝刺：空白鍵跳躍，按 Q 鍵橫向高速衝刺跨越遠距離缺口！',
+        blink_burst: '✨ 魔導閃步：空白鍵跳躍，按 Q 鍵向上魔法瞬移並回復 10% 生命！'
       };
       const hintEl = document.getElementById('parkourJobSkillHint');
       const badgeEl = document.getElementById('pkActiveSkillBadge');
@@ -8170,7 +8276,6 @@
       }
 
       roomData.arcadeLeaderboard[gameKey] = JSON.parse(JSON.stringify(pair));
-      Object.assign(arcadeRecords, roomData.arcadeLeaderboard);
       renderLeaderboardHoverRows();
       try {
         localStorage.setItem(`starlight_room_${currentRoomId}`, JSON.stringify(roomData));
@@ -8179,12 +8284,6 @@
         awardRecordTieOrBreakBonus(gameTitles[gameKey] || gameKey, labelText);
       }
       if (boardChanged) {
-        if (isCloudConnected && db) {
-          const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId);
-          setDoc(docRef, sanitizeForFirestore({
-            arcadeLeaderboard: roomData.arcadeLeaderboard
-          }), { merge: true }).catch(() => {});
-        }
         saveRoomState(true);
       }
     }
