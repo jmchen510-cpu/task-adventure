@@ -135,9 +135,13 @@
           </div>
 
           <div id="kidNameStepBox" class="bg-slate-800/90 border border-slate-700 rounded-xl sm:rounded-2xl p-2 sm:p-2.5 space-y-1 flex-1 flex flex-col justify-center">
-            <label class="text-[11px] sm:text-xs font-black text-amber-300 block">STEP 3 · 點選已有角色或輸入名字</label>
+            <label class="text-[11px] sm:text-xs font-black text-amber-300 block">STEP 3 · 選擇/輸入名字與 4 位數專屬密碼</label>
             <div id="existingKidsQuickList" class="hidden flex flex-wrap gap-1 max-h-12 overflow-hidden"></div>
-            <input id="playerNameInput" type="text" maxlength="10" placeholder="輸入你的名字 (例: 小明、小美)" class="w-full bg-slate-950 border border-slate-600 focus:border-amber-400 rounded-lg sm:rounded-xl px-2.5 py-1.5 font-black text-sm sm:text-base text-white outline-none" />
+            <div class="flex gap-1.5">
+              <input id="playerNameInput" type="text" maxlength="10" placeholder="輸入你的名字 (例: 小明、小美)" class="flex-1 min-w-0 bg-slate-950 border border-slate-600 focus:border-amber-400 rounded-lg sm:rounded-xl px-2.5 py-1.5 font-black text-sm sm:text-base text-white outline-none" />
+              <input id="kidLoginPinInput" type="password" maxlength="4" inputmode="numeric" placeholder="4位密碼" class="w-24 text-center font-game text-base tracking-widest bg-slate-950 border border-amber-400/80 focus:border-amber-400 rounded-lg sm:rounded-xl px-2 py-1.5 text-amber-300 outline-none shrink-0" />
+            </div>
+            <div id="kidPinStatusHint" class="text-[10px] sm:text-[11px] font-bold text-sky-300">🔐 請設定或輸入你的 4 位數字專屬密碼，保護帳號不被誤用</div>
           </div>
 
           <div id="loginParentPinBox" class="hidden bg-amber-500/15 border border-amber-400/50 rounded-xl sm:rounded-2xl p-2.5 flex items-center justify-between gap-2 flex-1">
@@ -554,7 +558,7 @@
           <button type="button" class="px-2.5 py-1.5 rounded-xl font-black text-xs bg-indigo-900/90 text-amber-300 border border-amber-400/60 cursor-default">
             🏆 排行榜 (第1·2名)
           </button>
-          <div id="arcadeLeaderboardHoverCard" class="hidden group-hover:block absolute right-0 top-full mt-1.5 w-80 bg-slate-950/98 border-2 border-amber-400 rounded-2xl p-3 text-left shadow-2xl z-50 space-y-2 text-xs max-h-80 overflow-y-auto">
+          <div id="arcadeLeaderboardHoverCard" class="hidden group-hover:block fixed right-3 top-1/2 -translate-y-1/2 w-72 sm:w-80 bg-slate-950/98 border-2 border-amber-400 rounded-2xl p-3 text-left shadow-[0_20px_50px_rgba(0,0,0,0.95)] z-[70] space-y-2 text-xs max-h-[75vh] overflow-y-auto">
             <div class="font-black text-amber-300 border-b border-slate-800 pb-1">👑 遊玩場排名榜（第 1 名 & 第 2 名）</div>
             <div id="leaderboardHoverRows" class="space-y-2 text-slate-200 font-bold"></div>
           </div>
@@ -1880,6 +1884,16 @@
       });
     }
 
+    const recentRoleTaskGuard = {};
+    function markRecentRoleTaskGuard(roleId, ms = 5000) {
+      if (!roleId) return;
+      recentRoleTaskGuard[roleId] = Date.now() + ms;
+    }
+    function isRoleTaskGuarded(roleId) {
+      if (!roleId) return false;
+      return (recentRoleTaskGuard[roleId] || 0) > Date.now();
+    }
+
     function getLocalApprovedLedger(rId) {
       try {
         const raw = localStorage.getItem(`starlight_approved_ledger_${rId}`);
@@ -1987,6 +2001,16 @@
             const myLocal = isLoggedIn && roomData.roles[currentRoleId] ? { ...roomData.roles[currentRoleId] } : null;
             const localBoard = roomData.arcadeLeaderboard ? JSON.parse(JSON.stringify(roomData.arcadeLeaderboard)) : createDefaultArcadeLeaderboard();
             const prevRolesSnap = roomData.roles ? JSON.parse(JSON.stringify(roomData.roles)) : {};
+            Object.keys(recentRoleTaskGuard).forEach(gRoleId => {
+              if (isRoleTaskGuarded(gRoleId) && prevRolesSnap?.[gRoleId]?.schedule && incoming.roles?.[gRoleId]?.schedule) {
+                const guardedMap = new Map();
+                prevRolesSnap[gRoleId].schedule.forEach(s => { if (s && s.timeSlot) guardedMap.set(s.timeSlot, s); });
+                incoming.roles[gRoleId].schedule = incoming.roles[gRoleId].schedule.map(incS => {
+                  const locS = incS && incS.timeSlot ? guardedMap.get(incS.timeSlot) : null;
+                  return locS ? { ...incS, status: locS.status, date: locS.date || incS.date } : incS;
+                });
+              }
+            });
             roomData = {
               ...incoming,
               roles: {
@@ -2376,6 +2400,12 @@
           }
         }
 
+        const kidPin = document.getElementById('kidLoginPinInput')?.value.trim() || '';
+        if (!/^\d{4}$/.test(kidPin)) {
+          document.getElementById('kidLoginPinInput')?.focus();
+          return showToast('🔐 請輸入 4 位數字專屬密碼（0000～9999）才能進入小鎮！');
+        }
+
         const previewJob = JOBS_DATA.find(j => j.id === previewedJobId) || JOBS_DATA[0];
         const isPreviewUnlocked = existing
           ? Boolean(existing.data.jobs?.[previewJob.id]?.unlocked)
@@ -2386,26 +2416,38 @@
         }
 
         if (existing) {
+          const savedPin = String(existing.data.pin || '').trim();
+          if (savedPin && savedPin !== kidPin) {
+            document.getElementById('kidLoginPinInput').value = '';
+            document.getElementById('kidLoginPinInput')?.focus();
+            return showToast(`❌ 【${existing.data.customName}】的專屬密碼錯誤！不能使用別人的帳號喔！`);
+          }
           currentRoleId = existing.id;
-          // 保留既有完整進度，僅在未在登入畫面手動改選時維持原外觀/職業，或套用本次已解鎖選擇
           const keepJobId = existing.data.jobs?.[previewJob.id]?.unlocked ? previewJob.id : (existing.data.currentJobId || 'M-01');
           roomData.roles[currentRoleId] = {
             ...existing.data,
             customName: existing.data.customName || kidName,
+            pin: savedPin || kidPin,
             currentJobId: keepJobId,
             appearanceId: selectedAppearanceId || existing.data.appearanceId,
             lastSeen: Date.now()
           };
+          if (!savedPin) {
+            setTimeout(() => showToast(`🔐 已為【${existing.data.customName}】綁定專屬登入密碼！`), 600);
+          }
         } else {
           const newId = 'kid_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
           currentRoleId = newId;
-          roomData.roles[newId] = createChildProfile(
-            kidName,
-            selectedStarterJobId,
-            720 + Math.floor(Math.random() * 60),
-            500 + Math.floor(Math.random() * 40),
-            selectedAppearanceId
-          );
+          roomData.roles[newId] = {
+            ...createChildProfile(
+              kidName,
+              selectedStarterJobId,
+              720 + Math.floor(Math.random() * 60),
+              500 + Math.floor(Math.random() * 40),
+              selectedAppearanceId
+            ),
+            pin: kidPin
+          };
         }
       }
 
@@ -5126,15 +5168,28 @@
 
     window.acceptQuestAtBuilding = async function(questId) {
       const me = roomData.roles[currentRoleId];
-      if (!me || currentRoleId === 'parent') return;
+      if (!me) {
+        return showToast('⚠️ 尚未取得角色資料，請重新登入後再接取任務！');
+      }
+      if (currentRoleId === 'parent') {
+        return showToast('👑 國王管理員僅供檢視，請改用小朋友帳號接取任務！');
+      }
       if (!Array.isArray(me.acceptedQuestIds)) me.acceptedQuestIds = [];
       if (!me.acceptedQuestIds.includes(questId)) {
         me.acceptedQuestIds.push(questId);
       }
+      me._rev = (me._rev || 0) + 1;
+      me.updatedAt = Date.now();
       sfx.playInteract();
-      await saveRoomState(false);
-      openZoneModal(currentOpenZoneId, true);
+      try {
+        localStorage.setItem(`starlight_room_${currentRoomId}`, JSON.stringify(roomData));
+      } catch (e) {}
+      updateHud();
+      if (currentOpenZoneId) {
+        openZoneModal(currentOpenZoneId, true);
+      }
       showToast('📜 已接取任務！快打開「📅 任務日程表」安排時間吧！');
+      await saveRoomState(false);
     };
 
     window.buyPaperDollItem = async function(itemId) {
@@ -6143,6 +6198,7 @@
       if (!me || !item) return;
       item.date = item.date || me.scheduleDate || getTodayDateString();
       item.status = 'pending_review';
+      markRecentRoleTaskGuard(currentRoleId, 5000);
       sfx.playInteract();
       renderScheduleModal();
       updateHud();
@@ -6560,6 +6616,11 @@
                           <button onclick="kingGrantReward('${kId}', 10, 0)" class="rpg-btn bg-amber-400 text-slate-950 font-black text-xs px-2.5 py-1 rounded-lg cursor-pointer">+10 🪙</button>
                           <button onclick="kingGrantReward('${kId}', 50, 0)" class="rpg-btn bg-amber-500 text-slate-950 font-black text-xs px-2.5 py-1 rounded-lg cursor-pointer">+50 🪙</button>
                           <button onclick="kingGrantReward('${kId}', 0, 2)" class="rpg-btn bg-purple-500 text-white font-black text-xs px-2.5 py-1 rounded-lg cursor-pointer">+2 🎖️</button>
+                          <div class="flex items-center gap-1 bg-slate-950 border border-slate-700 rounded-lg px-1.5 py-0.5">
+                            <span class="text-[11px] font-bold text-cyan-300">🔐:${k.pin || '未設'}</span>
+                            <input id="king_kid_pin_${kId}" type="text" maxlength="4" inputmode="numeric" placeholder="新4碼" class="w-12 text-center font-game text-xs bg-slate-900 border border-slate-600 rounded px-1 py-0.5 text-amber-300 outline-none" />
+                            <button type="button" onclick="kingResetKidPin('${kId}')" class="bg-cyan-600 hover:bg-cyan-500 text-white font-black text-[11px] px-1.5 py-0.5 rounded cursor-pointer">重設</button>
+                          </div>
                           <button onclick="kingDeleteChildRole('${kId}')" class="rpg-btn bg-rose-700 hover:bg-rose-600 text-white font-black text-xs px-2.5 py-1 rounded-lg cursor-pointer">🗑️ 刪除角色</button>
                         </div>
                       </div>
@@ -7016,6 +7077,7 @@
       const item = k?.schedule?.find(s => s.timeSlot === slot);
       if (!k || !item) return;
       item.status = 'completed';
+      markRecentRoleTaskGuard(kidId, 6000);
 
       k.totalCompletedTasks = (k.totalCompletedTasks || 0) + 1;
       if (!k.completedByZone) k.completedByZone = { daily: 0, skill: 0, study: 0 };
@@ -7221,6 +7283,26 @@
       await saveRoomState(true);
       renderReviewCenter();
       showToast('🗑️ 已清除該名次紀錄！');
+    };
+
+    window.kingResetKidPin = async function(kidId) {
+      const k = roomData.roles[kidId];
+      if (!k) return;
+      const inp = document.getElementById(`king_kid_pin_${kidId}`);
+      const val = (inp?.value || '').trim();
+      if (!/^\d{4}$/.test(val)) {
+        return showToast('⚠️ 請輸入 4 位數字新密碼！');
+      }
+      k.pin = val;
+      k._rev = (k._rev || 0) + 1;
+      k.updatedAt = Date.now();
+      sfx.playInteract();
+      try {
+        localStorage.setItem(`starlight_room_${currentRoomId}`, JSON.stringify(roomData));
+      } catch (e) {}
+      await saveRoomState(false);
+      renderReviewCenter();
+      showToast(`🔐 已重設【${k.customName}】的專屬密碼為【${val}】！`);
     };
 
     window.kingUpdatePin = async function() {
