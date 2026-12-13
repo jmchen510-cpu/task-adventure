@@ -348,7 +348,7 @@
           ✨ 今日探索：<span id="hudExploreCount">0</span>/5
         </span>
         <span class="text-slate-600 hidden md:inline">|</span>
-        <span class="text-slate-300 text-[11px] hidden md:inline">⌨️ 方向鍵移動 · 空白鍵跳躍/飛越建築 · L鍵衝刺 · 停在門前按空白鍵進入</span>
+        <span class="text-slate-300 text-[11px] hidden md:inline">⌨️ 方向鍵移動 · 空白鍵跳躍/飛越建築 · Q鍵衝刺 · 停在門前按空白鍵進入</span>
         <span class="text-sky-300 text-[11px] md:hidden">👆 按住畫面滑動或點方向鍵移動</span>
       </div>
     </div>
@@ -605,7 +605,7 @@
             <div class="text-4xl">🏃💨</div>
             <div id="pkOverlayTitle" class="font-black text-xl text-amber-300">準備好挑戰小朋友下樓梯了嗎？</div>
             <div id="pkOverlayDesc" class="text-xs sm:text-sm text-slate-200 max-w-sm leading-relaxed">
-              鍵盤 <span class="text-amber-300 font-black">← →</span> 左右移動，<span class="text-amber-300 font-black">空白鍵</span> 跳躍，<span class="text-amber-300 font-black">L 鍵</span> 施展職業技能！
+              鍵盤 <span class="text-amber-300 font-black">← →</span> 左右移動，<span class="text-amber-300 font-black">空白鍵</span> 跳躍，<span class="text-amber-300 font-black">Q 鍵</span> 施展職業技能！
             </div>
             <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
               <button onclick="startParkourGame()" class="rpg-btn px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 font-black text-sm sm:text-base border-b-4 border-amber-700 cursor-pointer">
@@ -626,7 +626,7 @@
             🦘 跳 [空白]
           </button>
           <button type="button" onpointerdown="pkTriggerSkillInput(true)" onpointerup="pkTriggerSkillInput(false)" class="rpg-btn py-2 rounded-xl bg-purple-700 active:bg-amber-500 border border-purple-400 font-black text-xs text-amber-200 cursor-pointer">
-            ✨ 技能 [L]
+            ✨ 技能 [Q]
           </button>
           <button type="button" onpointerdown="pkSetInput('right', true)" onpointerup="pkSetInput('right', false)" onpointerleave="pkSetInput('right', false)" class="rpg-btn py-2 rounded-xl bg-slate-800 active:bg-sky-600 border border-slate-600 font-black text-sm cursor-pointer">
             向右 ▶
@@ -1775,7 +1775,13 @@
       }
     }
 
-    async function saveRoomState(syncFullRoom = false) {
+    let __saveRoomQueue = Promise.resolve();
+    function saveRoomState(syncFullRoom = false) {
+      __saveRoomQueue = __saveRoomQueue.then(() => _executeSaveRoomState(Boolean(syncFullRoom))).catch(() => {});
+      return __saveRoomQueue;
+    }
+
+    async function _executeSaveRoomState(syncFullRoom = false) {
       if (isLoggedIn && roomData.roles[currentRoleId]) {
         roomData.roles[currentRoleId].lastSeen = Date.now();
         roomData.roles[currentRoleId].updatedAt = Date.now();
@@ -2171,6 +2177,16 @@
         if (isLoggedIn) {
           checkAndShowKingApprovalAlerts();
           updateHud();
+          const activeTag = document.activeElement?.tagName;
+          const isEditingForm = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
+          if (!isEditingForm) {
+            if (!document.getElementById('scheduleModal')?.classList.contains('hidden')) {
+              renderScheduleModal();
+            }
+            if (!document.getElementById('reviewModal')?.classList.contains('hidden')) {
+              renderReviewCenter();
+            }
+          }
         }
       }, (snapErr) => {
         reportCloudSyncError(snapErr);
@@ -2738,13 +2754,13 @@
       const map = {
         'M-01': { mech: 'sprint_run', tag: '⚡ 疾行跑步', desc: '移動速度大幅提升，奔跑時留下速度殘影' },
         'M-02': { mech: 'double_jump', tag: '🦘 二段跳躍', desc: '在空中可再跳一次，靈活跨越障礙' },
-        'M-03': { mech: 'blink_burst', tag: '✨ 魔導閃步', desc: '按 L 鍵觸發魔法衝刺，跳躍釋放星光波紋' },
-        'M-04': { mech: 'dash_charge', tag: '🐉 龍炎衝鋒', desc: '按 L 鍵向前高速衝鋒並噴出龍焰粒子' },
+        'M-03': { mech: 'blink_burst', tag: '✨ 魔導閃步', desc: '按 Q 鍵觸發魔法衝刺，跳躍釋放星光波紋' },
+        'M-04': { mech: 'dash_charge', tag: '🐉 龍炎衝鋒', desc: '按 Q 鍵向前高速衝鋒並噴出龍焰粒子' },
         'M-05': { mech: 'charge_jump', tag: '💥 蓄力大跳', desc: '按住空白鍵集氣條滿後放開，施展超高度大跳' },
         'F-01': { mech: 'sprint_run', tag: '⚡ 疾行跑步', desc: '移動速度大幅提升，奔跑時留下速度殘影' },
         'F-02': { mech: 'double_jump', tag: '🦘 二段跳躍', desc: '在空中可再跳一次，靈活跨越障礙' },
-        'F-03': { mech: 'blink_burst', tag: '✨ 魔導閃步', desc: '按 L 鍵觸發魔法衝刺，跳躍釋放星光波紋' },
-        'F-04': { mech: 'dash_charge', tag: '🩰 旋風衝刺', desc: '按 L 鍵向前高速衝刺並散落星光花瓣' },
+        'F-03': { mech: 'blink_burst', tag: '✨ 魔導閃步', desc: '按 Q 鍵觸發魔法衝刺，跳躍釋放星光波紋' },
+        'F-04': { mech: 'dash_charge', tag: '🩰 旋風衝刺', desc: '按 Q 鍵向前高速衝刺並散落星光花瓣' },
         'F-05': { mech: 'charge_jump', tag: '💥 蓄力大跳', desc: '按住空白鍵集氣條滿後放開，施展超高度大跳' }
       };
       return map[jobId] || { mech: 'sprint_run', tag: '⚡ 疾行跑步', desc: '敏捷移動' };
@@ -2760,7 +2776,7 @@
       if (!isLoggedIn || isAnyModalOpen()) return;
       const mechInfo = getCurrentPlayerMechanic();
       if (mechInfo.mech !== 'dash_charge' && mechInfo.mech !== 'blink_burst') {
-        return showToast('⚠️ 只有「馴龍師／舞者（衝刺）」或「大法師／占星師（閃步）」職業才能使用 L 鍵衝刺喔！');
+        return showToast('⚠️ 只有「馴龍師／舞者（衝刺）」或「大法師／占星師（閃步）」職業才能使用 Q 鍵衝刺喔！');
       }
       if (player.dashCooldown > 0 || player.dashTimer > 0) return;
       const dirVec = {
@@ -3019,7 +3035,7 @@
           } else {
             pkTriggerRegularJump();
           }
-        } else if ((e.key === 'l' || e.key === 'L' || e.code === 'KeyL') && !e.repeat) {
+        } else if ((e.key === 'q' || e.key === 'Q' || e.code === 'KeyQ') && !e.repeat) {
           e.preventDefault();
           pkTriggerSkillInput(true);
         }
@@ -3055,7 +3071,7 @@
 
       keysDown[e.key] = true;
 
-      if ((e.key === 'l' || e.key === 'L' || e.code === 'KeyL') && !isTyping) {
+      if ((e.key === 'q' || e.key === 'Q' || e.code === 'KeyQ') && !isTyping) {
         e.preventDefault();
         triggerJobDash();
       }
@@ -3080,7 +3096,7 @@
     window.addEventListener('keyup', (e) => {
       keysDown[e.key] = false;
       if (!document.getElementById('parkourModal').classList.contains('hidden')) {
-        if (e.key === 'l' || e.key === 'L' || e.code === 'KeyL') {
+        if (e.key === 'q' || e.key === 'Q' || e.code === 'KeyQ') {
           pkTriggerSkillInput(false);
         }
       }
@@ -3219,7 +3235,7 @@
 
       const now = Date.now();
       const pushInterval = isMovingNow ? 220 : 2500;
-      if (now - lastSyncPush > pushInterval) {
+      if (!isAnyModalOpen() && now - lastSyncPush > pushInterval) {
         lastSyncPush = now;
         saveRoomState(false);
       }
@@ -8163,10 +8179,10 @@
       const mechInfo = getCurrentPlayerMechanic();
       const skillHints = {
         sprint_run: '⚡ 疾行跑步：空白鍵跳躍 + 左右移動超快，靈活閃避尖刺與斷裂階梯！',
-        double_jump: '🦘 二段跳躍：空白鍵跳躍，按 L 鍵可空中二段跳回到台階上！',
-        charge_jump: '💥 蓄力大跳：空白鍵跳躍，按住 L 鍵集氣放開可施展超高大跳！',
-        dash_charge: '🐉 龍炎衝鋒 / 旋風衝刺：空白鍵跳躍，按 L 鍵橫向高速衝刺跨越遠距離缺口！',
-        blink_burst: '✨ 魔導閃步：空白鍵跳躍，按 L 鍵向上魔法瞬移並回復 10% 生命！'
+        double_jump: '🦘 二段跳躍：空白鍵跳躍，按 Q 鍵可空中二段跳回到台階上！',
+        charge_jump: '💥 蓄力大跳：空白鍵跳躍，按住 Q 鍵集氣放開可施展超高大跳！',
+        dash_charge: '🐉 龍炎衝鋒 / 旋風衝刺：空白鍵跳躍，按 Q 鍵橫向高速衝刺跨越遠距離缺口！',
+        blink_burst: '✨ 魔導閃步：空白鍵跳躍，按 Q 鍵向上魔法瞬移並回復 10% 生命！'
       };
       const hintEl = document.getElementById('parkourJobSkillHint');
       const badgeEl = document.getElementById('pkActiveSkillBadge');
