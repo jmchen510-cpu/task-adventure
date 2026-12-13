@@ -1782,15 +1782,33 @@
       }
     }
 
+    function enforceKingApprovedMarks(targetRoom) {
+      if (!targetRoom || !targetRoom.kingApprovedMarks || !targetRoom.roles) return;
+      const marks = targetRoom.kingApprovedMarks;
+      Object.entries(targetRoom.roles).forEach(([rId, rObj]) => {
+        if (!rObj || !Array.isArray(rObj.schedule)) return;
+        const fallbackDate = rObj.scheduleDate || getTodayDateString();
+        rObj.schedule.forEach(s => {
+          if (!s || !s.timeSlot) return;
+          const dStr = s.date || fallbackDate;
+          const key = `${rId}__${dStr}__${s.timeSlot}`;
+          if (marks[key] && s.status !== 'completed') {
+            s.status = 'completed';
+          }
+        });
+      });
+    }
+
     let __saveRoomQueue = Promise.resolve();
-    function saveRoomState(syncFullRoom = false) {
+    function saveRoomState(syncFullRoom = false, movementOnly = false) {
       const isFull = Boolean(syncFullRoom);
+      const isMove = Boolean(movementOnly) && !isFull;
       if (isFull) pendingFullRoomLockCount += 1;
-      if (isLoggedIn && roomData.roles?.[currentRoleId]) {
+      if (!isMove && isLoggedIn && roomData.roles?.[currentRoleId]) {
         roomData.roles[currentRoleId]._rev = (roomData.roles[currentRoleId]._rev || 0) + 1;
       }
       __saveRoomQueue = __saveRoomQueue
-        .then(() => _executeSaveRoomState(isFull))
+        .then(() => _executeSaveRoomState(isFull, isMove))
         .catch(() => {})
         .finally(() => {
           if (isFull) pendingFullRoomLockCount = Math.max(0, pendingFullRoomLockCount - 1);
@@ -1798,7 +1816,7 @@
       return __saveRoomQueue;
     }
 
-    async function _executeSaveRoomState(syncFullRoom = false) {
+    async function _executeSaveRoomState(syncFullRoom = false, movementOnly = false) {
       if (syncFullRoom && roomData.roles) {
         Object.values(roomData.roles).forEach(rObj => {
           if (rObj) {
@@ -1809,9 +1827,12 @@
       }
       if (isLoggedIn && roomData.roles[currentRoleId]) {
         roomData.roles[currentRoleId].lastSeen = Date.now();
-        roomData.roles[currentRoleId].updatedAt = Date.now();
+        if (!movementOnly) {
+          roomData.roles[currentRoleId].updatedAt = Date.now();
+        }
         roomData.roles[currentRoleId]._heartbeat = (roomData.roles[currentRoleId]._heartbeat || 0) + 1;
       }
+      enforceKingApprovedMarks(roomData);
       if (!roomData.arcadeLeaderboard) {
         roomData.arcadeLeaderboard = createDefaultArcadeLeaderboard();
       }
@@ -1835,7 +1856,7 @@
         localStorage.setItem(storageKey, JSON.stringify(roomData));
       } catch (e) {}
 
-      if (isLoggedIn) {
+      if (isLoggedIn && !movementOnly) {
         updateHud();
         renderLeaderboardHoverRows();
       }
@@ -1847,6 +1868,17 @@
           const cleanBoard = sanitizeForFirestore(roomData.arcadeLeaderboard);
           if (syncFullRoom) {
             await setDoc(docRef, sanitizeForFirestore(roomData));
+            markCloudSyncHealthy();
+          } else if (movementOnly && isLoggedIn && roomData.roles[currentRoleId]) {
+            const me = roomData.roles[currentRoleId];
+            await updateDoc(docRef, {
+              [`roles.${currentRoleId}.x`]: me.x ?? 740,
+              [`roles.${currentRoleId}.y`]: me.y ?? 520,
+              [`roles.${currentRoleId}.dir`]: me.dir || 'down',
+              [`roles.${currentRoleId}.jumpZ`]: me.jumpZ ?? 0,
+              [`roles.${currentRoleId}.lastSeen`]: me.lastSeen,
+              [`roles.${currentRoleId}._heartbeat`]: me._heartbeat
+            });
             markCloudSyncHealthy();
           } else if (isLoggedIn && roomData.roles[currentRoleId]) {
             const cleanMe = sanitizeForFirestore(roomData.roles[currentRoleId]);
@@ -2144,6 +2176,7 @@
                 };
               }
             });
+            enforceKingApprovedMarks(roomData);
             if (!roomData.arcadeLeaderboard) {
               roomData.arcadeLeaderboard = localBoard;
               roomData.arcadeLeaderboardMonth = localBoardMonth;
@@ -2535,6 +2568,10 @@
 
       // 合併雲端與本機房間資料（避免其中一方暫時缺漏或較舊時遺失既有角色與進度）
       const baseRoom = cloudRoom || localSavedRoom || createDefaultRoomState();
+      const mergedApprovedMarks = {
+        ...(localSavedRoom?.kingApprovedMarks || {}),
+        ...(cloudRoom?.kingApprovedMarks || {})
+      };
       const mergedRoles = { ...(localSavedRoom?.roles || {}), ...(cloudRoom?.roles || {}) };
       Object.keys(mergedRoles).forEach(rId => {
         const lRole = localSavedRoom?.roles?.[rId];
@@ -2543,9 +2580,23 @@
           const useLocalAsNewer = (lRole._rev || 0) > (cRole._rev || 0) || ((lRole._rev || 0) === (cRole._rev || 0) && (lRole.updatedAt || 0) > (cRole.updatedAt || 0));
           const newer = useLocalAsNewer ? lRole : cRole;
           const older = useLocalAsNewer ? cRole : lRole;
+          const schedMap = new Map();
+          (Array.isArray(older.schedule) ? older.schedule : []).forEach(s => {
+            if (s && s.timeSlot) schedMap.set(s.timeSlot, { ...s });
+          });
+          (Array.isArray(newer.schedule) ? newer.schedule : []).forEach(s => {
+            if (!s || !s.timeSlot) return;
+            const prev = schedMap.get(s.timeSlot);
+            if (prev && prev.status === 'completed') {
+              schedMap.set(s.timeSlot, prev);
+            } else {
+              schedMap.set(s.timeSlot, { ...s });
+            }
+          });
           mergedRoles[rId] = {
             ...older,
             ...newer,
+            schedule: Array.from(schedMap.values()),
             ownedItems: Array.from(new Set([...(older.ownedItems || []), ...(newer.ownedItems || [])])),
             ownedGachas: Array.from(new Set([...(older.ownedGachas || []), ...(newer.ownedGachas || [])])),
             acceptedQuestIds: Array.from(new Set([...(older.acceptedQuestIds || []), ...(newer.acceptedQuestIds || [])])),
@@ -2559,9 +2610,11 @@
       roomData = {
         ...createDefaultRoomState(),
         ...baseRoom,
+        kingApprovedMarks: mergedApprovedMarks,
         arcadeLeaderboard: mergedBoard,
         roles: mergedRoles
       };
+      enforceKingApprovedMarks(roomData);
       mergeArcadeLeaderboard(localSavedRoom?.arcadeLeaderboard);
       mergeArcadeLeaderboard(cloudRoom?.arcadeLeaderboard);
       ensureDailyQuestsReady();
@@ -3289,7 +3342,7 @@
       const pushInterval = isMovingNow ? 220 : 2500;
       if (!isAnyModalOpen() && now - lastSyncPush > pushInterval) {
         lastSyncPush = now;
-        saveRoomState(false);
+        saveRoomState(false, true);
       }
     }
 
@@ -7799,6 +7852,16 @@
         approvedAt: Date.now()
       });
 
+      const itemDateStr = item.date || k.scheduleDate || getTodayDateString();
+      item.date = itemDateStr;
+      if (!roomData.kingApprovedMarks) roomData.kingApprovedMarks = {};
+      const markKey = `${kidId}__${itemDateStr}__${slot}`;
+      roomData.kingApprovedMarks[markKey] = {
+        approvedAt: Date.now(),
+        title: item.title,
+        zone: item.zone
+      };
+
       k._rev = (k._rev || 0) + 10;
       k.updatedAt = Date.now();
       pendingAdminRoleSnapshots[kidId] = JSON.parse(JSON.stringify(k));
@@ -7815,6 +7878,7 @@
           const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId);
           await updateDoc(docRef, {
             questStats: sanitizeForFirestore(roomData.questStats || {}),
+            [`kingApprovedMarks.${markKey}`]: sanitizeForFirestore(roomData.kingApprovedMarks[markKey]),
             [`roles.${kidId}`]: sanitizeForFirestore(k)
           });
           markCloudSyncHealthy();
