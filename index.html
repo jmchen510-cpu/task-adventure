@@ -1755,6 +1755,26 @@
       }
     }
 
+    function recordGoldLedger(roleObj, delta, sourceLabel) {
+      if (!roleObj) return;
+      const numDelta = Number(delta) || 0;
+      if (!numDelta) return;
+      if (!Array.isArray(roleObj.goldLedger)) roleObj.goldLedger = [];
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+      roleObj.goldLedger.unshift({
+        id: 'gl_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5),
+        date: getTodayDateString(),
+        time: timeStr,
+        delta: numDelta,
+        balanceAfter: Number(roleObj.gold) || 0,
+        source: sourceLabel || '未知來源'
+      });
+      if (roleObj.goldLedger.length > 80) {
+        roleObj.goldLedger.length = 80;
+      }
+    }
+
     async function saveRoomState(syncFullRoom = false) {
       if (isLoggedIn && roomData.roles[currentRoleId]) {
         roomData.roles[currentRoleId].lastSeen = Date.now();
@@ -2880,6 +2900,7 @@
       me.exploreCollectedSlots.push(spot.slotIdx);
       if (currentRoleId !== 'parent') {
         me.gold += 2;
+        recordGoldLedger(me, 2, `小鎮探索：${spot.label}`);
       }
       sfx.playCoin();
       spawnBurstParticles(spot.x, spot.y, '#facc15', 24);
@@ -5474,14 +5495,20 @@
     window.acceptQuestAtBuilding = async function(questId) {
       const me = roomData.roles[currentRoleId];
       if (!me || currentRoleId === 'parent') return;
-      if (!Array.isArray(me.acceptedQuestIds)) me.acceptedQuestIds = [];
-      if (!me.acceptedQuestIds.includes(questId)) {
-        me.acceptedQuestIds.push(questId);
+      const prevAccepted = Array.isArray(me.acceptedQuestIds) ? me.acceptedQuestIds : [];
+      if (!prevAccepted.includes(questId)) {
+        me.acceptedQuestIds = [...prevAccepted, questId];
       }
       sfx.playInteract();
-      await saveRoomState(false);
-      openZoneModal(currentOpenZoneId, true);
+      if (currentOpenZoneId) {
+        openZoneModal(currentOpenZoneId, true);
+      }
+      if (!document.getElementById('scheduleModal')?.classList.contains('hidden')) {
+        renderScheduleModal();
+      }
+      updateHud();
       showToast('📜 已接取任務！快打開「📅 任務日程表」安排時間吧！');
+      await saveRoomState(false);
     };
 
     window.buyPaperDollItem = async function(itemId) {
@@ -5496,6 +5523,7 @@
           return showToast(`🪙 金幣不足喔！還差 ${item.price - me.gold} 枚金幣`);
         }
         me.gold -= item.price;
+        recordGoldLedger(me, -item.price, `購買裝備：${item.name}`);
       }
       me.ownedItems.push(item.id);
       if (!me.equipped) me.equipped = {};
@@ -5568,6 +5596,7 @@
 
       if (currentRoleId !== 'parent') {
         me.gold = (me.gold || 0) + 10;
+        recordGoldLedger(me, 10, `電腦解鎖獎勵（第${pcProg.stage}階段）`);
       }
 
       // 推進到下一階段（第1階段->第2階段，第2階段->第3階段...）
@@ -5627,6 +5656,7 @@
       if (currentRoleId !== 'parent') {
         if ((me.gold || 0) < bet) return showToast(`🪙 金幣不足 ${bet} 枚，無法下注！`);
         me.gold -= bet;
+        recordGoldLedger(me, -bet, `幸運骰子下注（猜${selectedDiceGuess}點）`);
       }
       isDiceRolling = true;
       await saveRoomState(false);
@@ -5657,7 +5687,7 @@
           }
           if (rolled === selectedDiceGuess) {
             const winAmount = bet * 5;
-            if (currentRoleId !== 'parent') me.gold += winAmount;
+            if (currentRoleId !== 'parent') { me.gold += winAmount; recordGoldLedger(me, winAmount, `幸運骰子猜中5倍（${rolled}點）`); }
             sfx.playCoin();
             spawnBurstParticles(player.x, player.y, '#facc15', 26);
             showToast(`🎉 擲出了【${rolled}】點！猜中 5 倍獎金，獲得 ${winAmount} 枚金幣！`);
@@ -5709,6 +5739,7 @@
       if (currentRoleId !== 'parent') {
         if (me.gold < principal) return showToast(`🪙 金幣不足 ${principal} 枚！`);
         me.gold -= principal;
+        recordGoldLedger(me, -principal, `銀行定存存入（${termDays}天）`);
       }
       if (!Array.isArray(me.deposits)) me.deposits = [];
       const startDate = getTodayDateString();
@@ -5780,6 +5811,7 @@
       const payout = info.isMatured ? dep.maturityAmount : info.earlyReturnAmount;
       if (currentRoleId !== 'parent') {
         me.gold += payout;
+        recordGoldLedger(me, payout, info.isMatured ? `銀行定存滿期領回（${dep.termDays}天）` : `銀行定存提前解約扣20%`);
       }
       me.deposits.splice(idx, 1);
       sfx.playCoin();
@@ -6309,13 +6341,14 @@
       if (currentRoleId !== 'parent') {
         if (me.gold < 300) return showToast('🪙 轉一次動漫扭蛋需要 300 枚金幣喔！');
         me.gold -= 300;
+        recordGoldLedger(me, -300, '動漫扭蛋機單抽');
       }
       sfx.playDice();
       const picked = GACHA_CAPSULES_100[Math.floor(Math.random() * GACHA_CAPSULES_100.length)];
       if (!Array.isArray(me.ownedGachas)) me.ownedGachas = [];
       const isDuplicate = me.ownedGachas.includes(picked.id);
       if (isDuplicate) {
-        if (currentRoleId !== 'parent') me.gold += 150;
+        if (currentRoleId !== 'parent') { me.gold += 150; recordGoldLedger(me, 150, `扭蛋重複退幣：${picked.name}`); }
         showToast(`🔮 轉到了重複的【${picked.name}】，自動退回 150 金幣！`);
       } else {
         me.ownedGachas.push(picked.id);
@@ -6523,25 +6556,29 @@
     window.assignQuestToSlot = async function(slot, questId) {
       if (!questId) return;
       const today = getTodayDateString();
-      checkDailyResetIfNeeded(false);
       const me = roomData.roles[currentRoleId];
-      const quest = roomData.quests.find(q => q.id === questId);
+      const quest = (roomData.quests || []).find(q => q.id === questId);
       if (!me || !quest) return;
       me.scheduleDate = today;
-      if (!Array.isArray(me.schedule)) me.schedule = [];
-      me.schedule = me.schedule.filter(s => s.timeSlot !== slot && isScheduleItemFromToday(s, today, today));
-      me.schedule.push({
-        date: today,
-        timeSlot: slot,
-        questId: quest.id,
-        zone: quest.zone,
-        title: quest.title,
-        status: 'planned'
-      });
+      const curSched = Array.isArray(me.schedule) ? me.schedule : [];
+      const filtered = curSched.filter(s => s && s.timeSlot !== slot && isScheduleItemFromToday(s, today, today));
+      me.schedule = [
+        ...filtered,
+        {
+          date: today,
+          timeSlot: slot,
+          questId: quest.id,
+          zone: quest.zone,
+          title: quest.title,
+          status: 'planned'
+        }
+      ];
       sfx.playInteract();
+      renderScheduleModal();
+      updateHud();
+      showToast(`📅 已將【${quest.title}】排入 ${slot}！`);
       await saveRoomState(false);
       renderScheduleModal();
-      showToast(`📅 已將【${quest.title}】排入 ${slot}！`);
     };
 
     window.removeScheduleSlot = async function(slot) {
@@ -6549,9 +6586,11 @@
       if (!me || !Array.isArray(me.schedule)) return;
       me.schedule = me.schedule.filter(s => s.timeSlot !== slot);
       sfx.playNav();
+      renderScheduleModal();
+      updateHud();
+      showToast(`🗑️ 已取消 ${slot} 的任務安排！`);
       await saveRoomState(false);
       renderScheduleModal();
-      showToast(`🗑️ 已取消 ${slot} 的任務安排！`);
     };
 
     window.submitScheduleForReview = async function(slot) {
@@ -6564,9 +6603,11 @@
       item.date = today;
       item.status = 'pending_review';
       sfx.playInteract();
+      renderScheduleModal();
+      updateHud();
+      showToast('📣 已送出給國王審核！請國王打開「👑 國王後台」按核准領獎！');
       await saveRoomState(false);
       renderScheduleModal();
-      showToast('📣 已送出給國王審核！請國王打開「👑 國王後台」按核准領獎！');
     };
 
     window.openWardrobeModal = function() {
@@ -7071,6 +7112,32 @@
                               </div>`
                         }
                       </div>
+
+                      <div class="bg-slate-950/90 border border-amber-400/40 rounded-xl p-2.5 space-y-1.5">
+                        <div class="flex flex-wrap items-center justify-between gap-1 text-xs">
+                          <span class="font-black text-amber-300">🪙 金幣異動紀錄明細</span>
+                          ${(() => {
+                            const todayTaskGold = completedToday.reduce((acc, it) => {
+                              const b = it.zone === 'daily' ? 5 : (it.zone === 'study' ? 20 : 10);
+                              return acc + b + 2;
+                            }, 0);
+                            const diffVsTasks = (Number(k.gold) || 0) - todayTaskGold;
+                            return `<span class="text-[11px] font-bold text-slate-300">今日任務基礎+${todayTaskGold}🪙 ｜ 目前持有 ${k.gold || 0}🪙（其他來源/歷史差額 ${diffVsTasks >= 0 ? '+' : ''}${diffVsTasks}🪙）</span>`;
+                          })()}
+                        </div>
+                        ${
+                          !Array.isArray(k.goldLedger) || k.goldLedger.length === 0
+                            ? `<div class="text-[11px] text-slate-400">尚無後續金幣流水紀錄（先前既有金幣可能是任務核准、骰子、電腦、探索或國王發放累積）</div>`
+                            : `<div class="space-y-1 max-h-32 overflow-y-auto pr-1">
+                                ${k.goldLedger.slice(0, 20).map(gl => `
+                                  <div class="flex items-center justify-between gap-2 text-[11px] bg-slate-900/90 border border-slate-800 rounded-lg px-2 py-1">
+                                    <span class="text-slate-300 truncate"><span class="text-slate-500 font-game mr-1">${gl.date || ''} ${gl.time || ''}</span>${gl.source}</span>
+                                    <span class="font-game font-black shrink-0 ${gl.delta >= 0 ? 'text-emerald-300' : 'text-rose-400'}">${gl.delta >= 0 ? '+' : ''}${gl.delta}🪙 <span class="text-[10px] text-slate-400">(餘${gl.balanceAfter})</span></span>
+                                  </div>
+                                `).join('')}
+                              </div>`
+                        }
+                      </div>
                     </div>
                   `;
                 }).join('')
@@ -7478,6 +7545,7 @@
       if (!k) return;
       k.gold = (k.gold || 0) + goldDelta;
       k.jobCoins = (k.jobCoins || 0) + coinDelta;
+      if (goldDelta) recordGoldLedger(k, goldDelta, `國王後台直接發放`);
       sfx.playCoin();
       await saveRoomState(true);
       renderReviewCenter();
@@ -7511,9 +7579,11 @@
       if (!k || !item) return;
       item.status = 'planned';
       sfx.playNav();
+      renderReviewCenter();
+      updateHud();
+      showToast(`↩️ 已將【${k.customName}】的「${item.title}」退回，請孩子確認達到目標後再送審！`);
       await saveRoomState(true);
       renderReviewCenter();
-      showToast(`↩️ 已將【${k.customName}】的「${item.title}」退回，請孩子確認達到目標後再送審！`);
     };
 
     window.approveKidTask = async function(kidId, slot) {
@@ -7570,6 +7640,7 @@
 
       const totalEarnedGold = baseGold + scheduleBonus + skillBonusGold;
       k.gold = (k.gold || 0) + totalEarnedGold;
+      recordGoldLedger(k, totalEarnedGold, `任務核准：${item.title}（底${baseGold}+日程${scheduleBonus}${skillBonusGold ? `+技能${skillBonusGold}` : ''}）`);
 
       // 若為專業任務(skill)或課業任務(study)，自動點亮桌上型電腦階段進度
       if (item.zone === 'skill' || item.zone === 'study') {
@@ -7602,9 +7673,11 @@
       });
 
       sfx.playLevelUp();
+      renderReviewCenter();
+      updateHud();
+      showToast(`✅ 已核准【${k.customName}】！發放 +${totalEarnedGold} 金幣、+1 職業硬幣與 +${baseExp} EXP！`);
       await saveRoomState(true);
       renderReviewCenter();
-      showToast(`✅ 已核准【${k.customName}】！發放 +${totalEarnedGold} 金幣、+1 職業硬幣與 +${baseExp} EXP！`);
     };
 
     window.kingAddNewQuest = async function() {
@@ -8625,6 +8698,7 @@
       if (!me) return;
       if (currentRoleId !== 'parent') {
         me.gold = (me.gold || 0) + 10;
+        recordGoldLedger(me, 10, `遊玩場破/追平紀錄：${gameTitle}`);
       }
       sfx.playCoin();
       saveRoomState(false);
