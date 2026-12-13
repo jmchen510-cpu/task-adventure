@@ -6416,6 +6416,10 @@
 
     window.openScheduleModal = function() {
       sfx.playInteract();
+      const me = roomData.roles?.[currentRoleId];
+      if (me && Array.isArray(me.schedule) && me.schedule.length > 0 && !me.scheduleDate) {
+        me.scheduleDate = getTodayDateString();
+      }
       checkDailyResetIfNeeded(true);
       renderScheduleModal();
       openModal('scheduleModal');
@@ -6464,8 +6468,8 @@
                   ${
                     entry
                       ? `
-                        ${entry.status === 'planned' ? `<button onclick="submitScheduleForReview('${slot}')" class="rpg-btn bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs px-3 py-1.5 rounded-xl cursor-pointer">📣 完成送審</button>` : ''}
-                        ${entry.status !== 'completed' ? `<button onclick="removeScheduleSlot('${slot}')" class="rpg-btn bg-rose-100 hover:bg-rose-200 text-rose-800 font-black text-xs px-3 py-1.5 rounded-xl cursor-pointer">🗑️ 取消</button>` : ''}
+                        ${(entry.status === 'planned' || !entry.status) ? `<button type="button" onclick="submitScheduleForReview('${slot}')" class="rpg-btn bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs px-3 py-1.5 rounded-xl cursor-pointer">📣 完成送審</button>` : ''}
+                        ${entry.status !== 'completed' ? `<button type="button" onclick="removeScheduleSlot('${slot}')" class="rpg-btn bg-rose-100 hover:bg-rose-200 text-rose-800 font-black text-xs px-3 py-1.5 rounded-xl cursor-pointer">🗑️ 取消</button>` : ''}
                       `
                       : acceptedQuests.length > 0
                         ? `<select onchange="assignQuestToSlot('${slot}', this.value)" class="bg-white border-2 border-emerald-400 rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-black text-slate-800 outline-none cursor-pointer">
@@ -6517,9 +6521,13 @@
     };
 
     window.submitScheduleForReview = async function(slot) {
+      const today = getTodayDateString();
       const me = roomData.roles[currentRoleId];
-      const item = me?.schedule?.find(s => s.timeSlot === slot);
+      if (!me || !Array.isArray(me.schedule)) return;
+      const item = me.schedule.find(s => s.timeSlot === slot);
       if (!item) return;
+      me.scheduleDate = today;
+      item.date = today;
       item.status = 'pending_review';
       sfx.playInteract();
       await saveRoomState(false);
