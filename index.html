@@ -7970,8 +7970,18 @@
             kingApprovedMarks: { [markKey]: markObj },
             roles: { [kidId]: k }
           }), { merge: true });
+          const checkSnap = await getDoc(docRef);
+          const remoteSched = checkSnap.exists() ? checkSnap.data()?.roles?.[kidId]?.schedule : null;
+          const remoteSlot = Array.isArray(remoteSched) ? remoteSched.find(s => s && s.timeSlot === slot) : null;
+          if (!remoteSlot || remoteSlot.status !== 'completed') {
+            await setDoc(docRef, sanitizeForFirestore({
+              questStats: roomData.questStats || {},
+              kingApprovedMarks: { [markKey]: markObj },
+              roles: { [kidId]: k }
+            }), { merge: true });
+          }
           markCloudSyncHealthy();
-          showToast(`☁️ 【${k.customName}】核准紀錄已成功存入雲端！`);
+          showToast(`☁️ 雲端已確認【${k.customName}】${slot} 已核准！`);
         }
       } catch (finalErr) {
         reportCloudSyncError(finalErr);
