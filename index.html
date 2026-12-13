@@ -680,9 +680,9 @@
         </button>
       </div>
 
-      <div id="arcadeMazePanel" class="hidden p-2.5 sm:p-3 flex-col items-center gap-2 overflow-y-auto flex-1">
-        <div class="w-full flex flex-wrap items-center justify-between gap-2 bg-slate-950/90 border border-slate-700 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-black">
-          <div class="flex items-center gap-3">
+      <div id="arcadeMazePanel" class="hidden p-2 sm:p-2.5 flex-col items-center justify-between gap-1.5 overflow-hidden flex-1 min-h-0">
+        <div class="w-full flex flex-wrap items-center justify-between gap-1.5 bg-slate-950/90 border border-slate-700 rounded-xl px-2.5 py-1 text-xs sm:text-sm font-black shrink-0">
+          <div class="flex items-center gap-2.5">
             <span class="text-cyan-300">🌀 關卡：<span id="mzIdText" class="font-game">#1</span>/500</span>
             <span class="text-amber-300">⏱️ 秒數：<span id="mzTimeText" class="font-game text-base">0.0</span>s</span>
             <span class="text-emerald-300">🏆 最快紀錄：<span id="mzBestText" class="font-game">尚未通關</span></span>
@@ -692,8 +692,8 @@
           </button>
         </div>
 
-        <div class="relative rounded-2xl overflow-hidden border-2 border-cyan-400/70 bg-slate-950 shadow-inner">
-          <canvas id="mazeCanvas" width="380" height="380" class="block max-w-full"></canvas>
+        <div id="mazeCanvasWrapper" class="relative rounded-xl overflow-hidden border-2 border-cyan-400 bg-slate-950 shadow-inner flex items-center justify-center shrink-0">
+          <canvas id="mazeCanvas" width="375" height="375" class="block"></canvas>
           <div id="mzOverlayScreen" class="absolute inset-0 bg-slate-950/85 flex flex-col items-center justify-center p-4 text-center space-y-3">
             <div class="text-4xl">🌀🏁</div>
             <div id="mzOverlayTitle" class="font-black text-xl text-cyan-300">500種隨機迷宮競速！</div>
@@ -2249,23 +2249,40 @@
     function refreshExistingKidsQuickList() {
       const box = document.getElementById('existingKidsQuickList');
       if (!box) return;
+      const loginEl = document.getElementById('loginOverlay');
+      if (!loginEl || loginEl.classList.contains('hidden')) return;
+      if (box.matches(':hover')) return;
+
       const rState = getCurrentRoomStateForLogin();
-      const entries = Object.entries(rState.roles || {}).filter(([id]) => id !== 'parent');
+      const entries = Object.entries(rState.roles || {})
+        .filter(([id, k]) => id !== 'parent' && k && k.customName)
+        .sort(([, a], [, b]) => String(a.customName).localeCompare(String(b.customName), 'zh-Hant'));
+
       if (entries.length === 0) {
-        box.classList.add('hidden');
-        box.innerHTML = '';
+        if (window.__lastKidsQuickListSig !== '__EMPTY__') {
+          window.__lastKidsQuickListSig = '__EMPTY__';
+          box.classList.add('hidden');
+          box.innerHTML = '';
+        }
         return;
       }
-      box.classList.remove('hidden');
-      box.innerHTML = entries.map(([, k]) => {
+
+      const nextHtml = entries.map(([, k]) => {
         const j = JOBS_DATA.find(x => x.id === k.currentJobId) || JOBS_DATA[0];
         const lv = k.jobs?.[j.id]?.level || 1;
+        const safeName = (k.customName || '').replace(/'/g, "\'");
         return `
-          <button type="button" onclick="quickSelectExistingKid('${(k.customName || '').replace(/'/g, "\\'")}')" class="px-2 py-0.5 rounded-lg bg-sky-900/90 hover:bg-amber-400 hover:text-slate-950 border border-sky-400/50 text-[11px] font-black text-sky-200 cursor-pointer transition">
+          <button type="button" onclick="quickSelectExistingKid('${safeName}')" class="px-2 py-0.5 rounded-lg bg-sky-900/90 hover:bg-amber-400 hover:text-slate-950 border border-sky-400/50 text-[11px] font-black text-sky-200 cursor-pointer shrink-0">
             ${j.icon} ${k.customName} (Lv.${lv})
           </button>
         `;
       }).join('');
+
+      if (nextHtml !== window.__lastKidsQuickListSig) {
+        window.__lastKidsQuickListSig = nextHtml;
+        box.classList.remove('hidden');
+        box.innerHTML = nextHtml;
+      }
     }
 
     window.quickSelectExistingKid = function(name) {
@@ -8423,6 +8440,10 @@
       if (mazePanel) {
         mazePanel.classList.toggle('hidden', tabName !== 'maze');
         mazePanel.classList.toggle('flex', tabName === 'maze');
+        if (tabName === 'maze') {
+          fitMazeCanvasToViewport();
+          if (mzState.grid) drawMazeFrame();
+        }
       }
       if (dodgePanel) {
         dodgePanel.classList.toggle('hidden', tabName !== 'dodge');
@@ -8968,14 +8989,25 @@
         }
       }
 
-      const gx = cols - 2;
-      const gy = rows - 2;
+      // 強制鎖死四週最外圍一圈為實心牆壁（確保迷宮永遠封閉在框內，絕無走出框外的狀況）
+      for (let x = 0; x < cols; x++) {
+        grid[0][x] = 1;
+        grid[rows - 1][x] = 1;
+      }
+      for (let y = 0; y < rows; y++) {
+        grid[y][0] = 1;
+        grid[y][cols - 1] = 1;
+      }
+
+      let gx = cols - 2;
+      let gy = rows - 2;
       grid[1][1] = 0;
       grid[gy][gx] = 0;
       if (grid[gy][gx - 1] === 1 && grid[gy - 1][gx] === 1) {
         grid[gy][gx - 1] = 0;
       }
 
+      // BFS 驗證從起點 (1,1) 到終點 (gx, gy) 百分之百可走通
       const visited = Array.from({ length: rows }, () => Array(cols).fill(false));
       const queue = [[1, 1]];
       visited[1][1] = true;
@@ -9172,24 +9204,42 @@
       showToast(`↩️ 已回到迷宮 #${mzState.mazeId} 原點重新計時！`);
     };
 
+    function fitMazeCanvasToViewport() {
+      const c = document.getElementById('mazeCanvas');
+      const frame = document.getElementById('appViewportFrame');
+      if (!c) return;
+      const maxH = frame ? Math.max(210, Math.min(350, frame.clientHeight - 235)) : 325;
+      const maxW = frame ? Math.max(210, Math.min(350, frame.clientWidth - 44)) : 325;
+      const rawSide = Math.min(maxH, maxW);
+      // 讓畫布邊長為 cols (25) 的整數倍，每格像素完全對齊、四邊外牆與終點完整顯示不裁切
+      const cellPx = Math.max(8, Math.floor(rawSide / mzState.cols));
+      const exactSide = cellPx * mzState.cols;
+      if (c.width !== exactSide || c.height !== exactSide) {
+        c.width = exactSide;
+        c.height = exactSide;
+      }
+    }
+
     function drawMazeFrame() {
       const c = document.getElementById('mazeCanvas');
       if (!c || !mzState.grid) return;
+      fitMazeCanvasToViewport();
       const mCtx = c.getContext('2d');
       const cell = c.width / mzState.cols;
       mCtx.clearRect(0, 0, c.width, c.height);
 
       for (let y = 0; y < mzState.rows; y++) {
         for (let x = 0; x < mzState.cols; x++) {
+          const isOuterBorder = (x === 0 || y === 0 || x === mzState.cols - 1 || y === mzState.rows - 1);
           if (mzState.grid[y][x] === 1) {
-            mCtx.fillStyle = '#1e293b';
-            mCtx.fillRect(x * cell, y * cell, cell + 0.5, cell + 0.5);
-            mCtx.strokeStyle = '#334155';
+            mCtx.fillStyle = isOuterBorder ? '#0284c7' : '#1e293b';
+            mCtx.fillRect(x * cell, y * cell, cell, cell);
+            mCtx.strokeStyle = isOuterBorder ? '#38bdf8' : '#334155';
             mCtx.lineWidth = 0.6;
             mCtx.strokeRect(x * cell, y * cell, cell, cell);
           } else {
             mCtx.fillStyle = '#09111e';
-            mCtx.fillRect(x * cell, y * cell, cell + 0.5, cell + 0.5);
+            mCtx.fillRect(x * cell, y * cell, cell, cell);
           }
         }
       }
