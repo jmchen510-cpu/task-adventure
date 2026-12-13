@@ -1785,8 +1785,28 @@
       }
     }
 
+    function getLocalApprovedLedger(rId) {
+      try {
+        const raw = localStorage.getItem(`starlight_approved_ledger_${rId}`);
+        return raw ? JSON.parse(raw) : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveLocalApprovedMark(rId, markKey, markObj) {
+      try {
+        const cur = getLocalApprovedLedger(rId);
+        cur[markKey] = markObj;
+        localStorage.setItem(`starlight_approved_ledger_${rId}`, JSON.stringify(cur));
+      } catch (e) {}
+    }
+
     function enforceKingApprovedMarks(targetRoom) {
-      if (!targetRoom || !targetRoom.kingApprovedMarks || !targetRoom.roles) return;
+      if (!targetRoom || !targetRoom.roles) return;
+      const localLedger = getLocalApprovedLedger(currentRoomId);
+      if (!targetRoom.kingApprovedMarks) targetRoom.kingApprovedMarks = {};
+      Object.assign(targetRoom.kingApprovedMarks, localLedger);
       const marks = targetRoom.kingApprovedMarks;
       Object.entries(targetRoom.roles).forEach(([rId, rObj]) => {
         if (!rObj || !Array.isArray(rObj.schedule)) return;
@@ -1992,6 +2012,7 @@
             if (!roomData.arcadeLeaderboard) roomData.arcadeLeaderboard = createDefaultArcadeLeaderboard();
             mergeArcadeLeaderboard(roomData.arcadeLeaderboard);
             ensureDailyQuestsReady();
+            enforceKingApprovedMarks(roomData);
             return roomData;
           }
         }
@@ -2270,9 +2291,11 @@
                 cloudMe.lastSeen = Date.now();
               }
             }
-            try {
-              localStorage.setItem(`starlight_room_${rId}`, JSON.stringify(roomData));
-            } catch (e) {}
+            if (isLoggedIn) {
+              try {
+                localStorage.setItem(`starlight_room_${rId}`, JSON.stringify(roomData));
+              } catch (e) {}
+            }
           }
         } else {
           const localFallback = loadLocalRoomFallback(rId);
@@ -7919,11 +7942,13 @@
       item.date = itemDateStr;
       if (!roomData.kingApprovedMarks) roomData.kingApprovedMarks = {};
       const markKey = `${kidId}__${itemDateStr}__${slot}`;
-      roomData.kingApprovedMarks[markKey] = {
+      const markObj = {
         approvedAt: Date.now(),
         title: item.title,
         zone: item.zone
       };
+      roomData.kingApprovedMarks[markKey] = markObj;
+      saveLocalApprovedMark(currentRoomId, markKey, markObj);
 
       k._rev = (k._rev || 0) + 10;
       k.updatedAt = Date.now();
@@ -7940,25 +7965,17 @@
       try {
         if (isCloudConnected && db) {
           const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId);
-          try {
-            await updateDoc(docRef, {
-              questStats: sanitizeForFirestore(roomData.questStats || {}),
-              [`kingApprovedMarks.${markKey}`]: sanitizeForFirestore(roomData.kingApprovedMarks[markKey]),
-              [`roles.${kidId}`]: sanitizeForFirestore(k)
-            });
-            markCloudSyncHealthy();
-          } catch (err) {
-            await setDoc(docRef, sanitizeForFirestore({
-              questStats: roomData.questStats || {},
-              kingApprovedMarks: { [markKey]: roomData.kingApprovedMarks[markKey] },
-              roles: { [kidId]: k }
-            }), { merge: true });
-            markCloudSyncHealthy();
-          }
+          await setDoc(docRef, sanitizeForFirestore({
+            questStats: roomData.questStats || {},
+            kingApprovedMarks: { [markKey]: markObj },
+            roles: { [kidId]: k }
+          }), { merge: true });
+          markCloudSyncHealthy();
           showToast(`☁️ 【${k.customName}】核准紀錄已成功存入雲端！`);
         }
       } catch (finalErr) {
         reportCloudSyncError(finalErr);
+        alert(`⚠️ 雲端寫入失敗（${finalErr?.code || finalErr?.message || finalErr}）！請確認 Firebase Firestore 規則是否允許寫入。`);
       } finally {
         inFlightCriticalSaves = Math.max(0, inFlightCriticalSaves - 1);
         delete pendingAdminRoleSnapshots[kidId];
