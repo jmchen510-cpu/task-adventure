@@ -1784,7 +1784,17 @@
 
     let __saveRoomQueue = Promise.resolve();
     function saveRoomState(syncFullRoom = false) {
-      __saveRoomQueue = __saveRoomQueue.then(() => _executeSaveRoomState(Boolean(syncFullRoom))).catch(() => {});
+      const isFull = Boolean(syncFullRoom);
+      if (isFull) pendingFullRoomLockCount += 1;
+      if (isLoggedIn && roomData.roles?.[currentRoleId]) {
+        roomData.roles[currentRoleId]._rev = (roomData.roles[currentRoleId]._rev || 0) + 1;
+      }
+      __saveRoomQueue = __saveRoomQueue
+        .then(() => _executeSaveRoomState(isFull))
+        .catch(() => {})
+        .finally(() => {
+          if (isFull) pendingFullRoomLockCount = Math.max(0, pendingFullRoomLockCount - 1);
+        });
       return __saveRoomQueue;
     }
 
@@ -1801,7 +1811,6 @@
         roomData.roles[currentRoleId].lastSeen = Date.now();
         roomData.roles[currentRoleId].updatedAt = Date.now();
         roomData.roles[currentRoleId]._heartbeat = (roomData.roles[currentRoleId]._heartbeat || 0) + 1;
-        roomData.roles[currentRoleId]._rev = (roomData.roles[currentRoleId]._rev || 0) + 1;
       }
       if (!roomData.arcadeLeaderboard) {
         roomData.arcadeLeaderboard = createDefaultArcadeLeaderboard();
@@ -2095,6 +2104,7 @@
     }
 
     const pendingAdminRoleSnapshots = {};
+    let pendingFullRoomLockCount = 0;
 
     function subscribeToRoom(rId) {
       if (unsubscribeRoom && subscribedRoomId === rId) {
@@ -2111,6 +2121,9 @@
       }
       const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', rId);
       unsubscribeRoom = onSnapshot(docRef, (snap) => {
+        if (pendingFullRoomLockCount > 0) {
+          return;
+        }
         if (snap.exists()) {
           const incoming = snap.data();
           if (incoming && incoming.roles) {
@@ -2141,19 +2154,22 @@
             }
             if (myLocal && roomData.roles[currentRoleId]) {
               const cloudMe = roomData.roles[currentRoleId];
-              // 合併本地與雲端 schedule，確保已核准完成的任務不會遺失
+              // 合併本地與雲端 schedule：若本地版本較新則尊重本地刪除/送審狀態，同時保留雲端已核准完成的任務
               const localSchedArr = Array.isArray(myLocal.schedule) ? myLocal.schedule : [];
               const cloudSchedArr = Array.isArray(cloudMe.schedule) ? cloudMe.schedule : [];
+              const localIsNewerOrEqual = (myLocal._rev || 0) >= (cloudMe._rev || 0);
               const combinedSchedMap = new Map();
               localSchedArr.forEach(s => { if (s && s.timeSlot) combinedSchedMap.set(s.timeSlot, s); });
               cloudSchedArr.forEach(s => {
                 if (!s || !s.timeSlot) return;
                 const existingSlot = combinedSchedMap.get(s.timeSlot);
                 if (!existingSlot) {
-                  combinedSchedMap.set(s.timeSlot, s);
+                  if (!localIsNewerOrEqual || s.status === 'completed') {
+                    combinedSchedMap.set(s.timeSlot, s);
+                  }
                 } else if (existingSlot.status === 'completed' || s.status === 'completed') {
                   combinedSchedMap.set(s.timeSlot, existingSlot.status === 'completed' ? existingSlot : s);
-                } else if ((myLocal._rev || 0) < (cloudMe._rev || 0)) {
+                } else if (!localIsNewerOrEqual) {
                   combinedSchedMap.set(s.timeSlot, s);
                 }
               });
@@ -5675,9 +5691,10 @@
           flashEl.classList.remove('pc-big-flash');
         }, 1200);
       }
-      await saveRoomState(false);
+      updateHud();
       openZoneModal('pc');
       showToast(`🎉 啟動電腦 ${rewardHours} 小時並獲得 +10 金幣！已進入第 ${pcProg.stage} 階段！`);
+      await saveRoomState(false);
     };
 
     window.selectDiceBet = function(amt) {
@@ -5835,9 +5852,9 @@
       dep.maturityDate = addDaysToYMD(curMat, -shiftDays);
       dep.startTime = (dep.startTime || Date.now()) - shiftDays * 86400000;
       sfx.playNav();
-      await saveRoomState(false);
       openZoneModal('bank');
       showToast(`👑 國王測試加速：已將定存推進 ${shiftDays} 天！`);
+      await saveRoomState(false);
     };
 
     window.kingAccelerateChildDeposit = async function(kidId, depId) {
@@ -5851,10 +5868,14 @@
       dep.startDate = addDaysToYMD(curStart, -shiftDays);
       dep.maturityDate = addDaysToYMD(curMat, -shiftDays);
       dep.startTime = (dep.startTime || Date.now()) - shiftDays * 86400000;
+      k._rev = (k._rev || 0) + 10;
+      k.updatedAt = Date.now();
+      pendingAdminRoleSnapshots[kidId] = JSON.parse(JSON.stringify(k));
       sfx.playNav();
-      await saveRoomState(true);
       renderReviewCenter();
       showToast(`👑 已幫【${k.customName}】測試加速定存 ${shiftDays} 天（已滿期）！`);
+      await saveRoomState(true);
+      delete pendingAdminRoleSnapshots[kidId];
     };
 
     window.withdrawBankDeposit = async function(depId) {
@@ -5877,9 +5898,10 @@
       }
       me.deposits.splice(idx, 1);
       sfx.playCoin();
-      await saveRoomState(false);
+      updateHud();
       openZoneModal('bank');
       showToast(info.isMatured ? `🎉 定存已到真實到期日，領回 ${payout} 金幣！` : `⚠️ 提前解約領回 ${payout} 金幣（已扣 20% 手續費）`);
+      await saveRoomState(false);
     };
 
     // 像素化動漫角色立繪渲染器（32x32 高辨識度像素二創，依每位角色真實髮型、耳朵、帽子、配飾與服裝獨立繪製）
@@ -6429,10 +6451,11 @@
       if (!me) return;
       me.equippedGacha = (me.equippedGacha === gachaId) ? null : gachaId;
       sfx.playInteract();
-      await saveRoomState(false);
-      if (currentOpenZoneId === 'gacha') openZoneModal('gacha');
+      updateHud();
+      if (currentOpenZoneId === 'gacha') openZoneModal('gacha', true);
       if (!document.getElementById('gachaBagModal').classList.contains('hidden')) renderGachaBagModal();
       if (!document.getElementById('wardrobeModal').classList.contains('hidden')) renderWardrobeModal();
+      await saveRoomState(false);
     };
 
     window.openGachaZoomPreview = function(gachaId) {
@@ -6559,6 +6582,7 @@
       const me = roomData.roles[currentRoleId];
       const body = document.getElementById('scheduleModalBody');
       if (!me || !body) return;
+      const prevScheduleScrollTop = body.scrollTop;
       const dateTag = document.getElementById('scheduleHeaderDateTag');
       if (dateTag) dateTag.textContent = getTodayDateString();
 
@@ -6614,6 +6638,9 @@
           }).join('')}
         </div>
       `;
+      if (prevScheduleScrollTop > 0) {
+        body.scrollTop = prevScheduleScrollTop;
+      }
     }
 
     window.assignQuestToSlot = async function(slot, questId) {
@@ -6966,10 +6993,11 @@
       if (!me) return;
       me.currentJobId = jobId;
       sfx.playInteract();
-      await saveRoomState(false);
+      updateHud();
       renderJobModal();
       const job = JOBS_DATA.find(j => j.id === jobId);
       showToast(`🎭 已切換職業為【${job?.name || jobId}】！`);
+      await saveRoomState(false);
     };
 
     window.openReviewCenter = function() {
@@ -7472,11 +7500,11 @@
 
       const labelMap = { daily: '🧸 簡單（日常 +5🪙）', skill: '⚒️ 中等（技術 +10🪙）', study: '🦉 困難（課業 +20🪙）' };
       sfx.playInteract();
-      await saveRoomState(true);
       renderReviewCenter();
       const newScrollEl = document.getElementById('kingQuestPoolScrollList');
       if (newScrollEl) newScrollEl.scrollTop = prevScroll;
       showToast(`⚖️ 已將【${title}】調整為 ${labelMap[newZone]}！`);
+      await saveRoomState(true);
     };
 
     window.kingEditQuestTitle = async function(zone, oldTitle) {
@@ -7505,11 +7533,11 @@
       }
 
       sfx.playInteract();
-      await saveRoomState(true);
       renderReviewCenter();
       const newScrollEl = document.getElementById('kingQuestPoolScrollList');
       if (newScrollEl) newScrollEl.scrollTop = prevScroll;
       showToast(`✏️ 已更新任務為【${newTitle}】！`);
+      await saveRoomState(true);
     };
 
     window.kingDeletePoolQuest = async function(zone, title) {
@@ -7525,11 +7553,11 @@
       roomData.quests = (roomData.quests || []).filter(q => !(q.zone === zone && q.title === title));
 
       sfx.playNav();
-      await saveRoomState(true);
       renderReviewCenter();
       const newScrollEl = document.getElementById('kingQuestPoolScrollList');
       if (newScrollEl) newScrollEl.scrollTop = prevScroll;
       showToast(`🗑️ 已刪除任務【${title}】！`);
+      await saveRoomState(true);
     };
 
     window.kingTogglePoolQuestToday = async function(zone, title) {
@@ -7557,10 +7585,10 @@
       }
 
       sfx.playInteract();
-      await saveRoomState(true);
       renderReviewCenter();
       const newScrollEl = document.getElementById('kingQuestPoolScrollList');
       if (newScrollEl) newScrollEl.scrollTop = prevScroll;
+      await saveRoomState(true);
     };
 
     window.kingPromotePendingQuest = async function(title, targetZone) {
@@ -7578,9 +7606,9 @@
         enabled: true
       });
       sfx.playLevelUp();
-      await saveRoomState(true);
       renderReviewCenter();
       showToast(`🎉 已解鎖【${title}】並加入今日開放任務！`);
+      await saveRoomState(true);
     };
 
     window.kingRerollTodayQuests = async function() {
@@ -7607,21 +7635,26 @@
       roomData.questsDate = today;
       roomData.quests = result;
       sfx.playDice();
-      await saveRoomState(true);
       renderReviewCenter();
       showToast('🎲 已重新從任務總庫各隨機抽選 10 個今日任務！');
+      await saveRoomState(true);
     };
 
     window.kingGrantReward = async function(kidId, goldDelta, coinDelta) {
       const k = roomData.roles[kidId];
       if (!k) return;
-      k.gold = (k.gold || 0) + goldDelta;
-      k.jobCoins = (k.jobCoins || 0) + coinDelta;
+      k.gold = (Number(k.gold) || 0) + goldDelta;
+      k.jobCoins = (Number(k.jobCoins) || 0) + coinDelta;
+      k._rev = (k._rev || 0) + 10;
+      k.updatedAt = Date.now();
+      pendingAdminRoleSnapshots[kidId] = JSON.parse(JSON.stringify(k));
       if (goldDelta) recordGoldLedger(k, goldDelta, `國王後台直接發放`);
       sfx.playCoin();
-      await saveRoomState(true);
       renderReviewCenter();
       showToast(`👑 已發送獎勵給【${k.customName}】！`);
+      await saveRoomState(true);
+      delete pendingAdminRoleSnapshots[kidId];
+      renderReviewCenter();
     };
 
     window.kingDeleteChildRole = async function(kidId) {
@@ -7640,9 +7673,9 @@
         } catch (e) {}
       }
       sfx.playNav();
-      await saveRoomState(true);
       renderReviewCenter();
       showToast(`🗑️ 已刪除角色【${name}】`);
+      await saveRoomState(true);
     };
 
     window.rejectKidTask = async function(kidId, slot) {
@@ -7807,17 +7840,17 @@
         title,
         enabled: true
       });
-      await saveRoomState(true);
       renderReviewCenter();
       showToast(`✅ 已新增任務【${title}】！`);
+      await saveRoomState(true);
     };
 
     window.kingToggleQuestEnabled = async function(qId) {
       const q = roomData.quests.find(x => x.id === qId);
       if (!q) return;
       q.enabled = !q.enabled;
-      await saveRoomState(true);
       renderReviewCenter();
+      await saveRoomState(true);
     };
 
     window.kingSaveLeaderboardSlot = async function(gameKey, rankSlot) {
@@ -7862,10 +7895,10 @@
 
       sfx.playCoin();
       renderLeaderboardHoverRows();
-      await saveRoomState(true);
       renderReviewCenter();
       const rankTitle = rankSlot === 'first' ? '第 1 名' : '第 2 名';
       showToast(`🏆 已一鍵補登【${rankTitle}】${pName}（${finalLabel}）！`);
+      await saveRoomState(true);
     };
 
     window.kingClearLeaderboardSlot = async function(gameKey, rankSlot) {
@@ -7880,9 +7913,9 @@
 
       sfx.playNav();
       renderLeaderboardHoverRows();
-      await saveRoomState(true);
       renderReviewCenter();
       showToast('🗑️ 已清除該名次紀錄！');
+      await saveRoomState(true);
     };
 
     window.openAccountPasswordModal = function() {
@@ -7955,6 +7988,15 @@
 
       if (currentRoleId === 'parent') {
         roomData.parentPin = newPin;
+      } else {
+        me.pin = newPin;
+      }
+
+      sfx.playLevelUp();
+      closeModal('accountPasswordModal');
+      showToast(`🔐 【${me.customName}】的登入密碼已成功更新！`);
+
+      if (currentRoleId === 'parent') {
         if (isCloudConnected && db) {
           try {
             const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId);
@@ -7963,13 +8005,8 @@
         }
         await saveRoomState(true);
       } else {
-        me.pin = newPin;
         await saveRoomState(false);
       }
-
-      sfx.playLevelUp();
-      closeModal('accountPasswordModal');
-      showToast(`🔐 【${me.customName}】的登入密碼已成功更新！`);
     };
 
     window.kingResetKidPin = async function(kidId) {
@@ -7981,10 +8018,14 @@
         return showToast('⚠️ 請輸入剛好 4 位數字作為該角色的新密碼！');
       }
       k.pin = newPin;
+      k._rev = (k._rev || 0) + 10;
+      k.updatedAt = Date.now();
+      pendingAdminRoleSnapshots[kidId] = JSON.parse(JSON.stringify(k));
       sfx.playInteract();
-      await saveRoomState(true);
       renderReviewCenter();
       showToast(`🔐 已將【${k.customName}】的登入密碼重設為【${newPin}】！`);
+      await saveRoomState(true);
+      delete pendingAdminRoleSnapshots[kidId];
     };
 
     window.kingUpdatePin = async function() {
@@ -7994,6 +8035,8 @@
       }
       roomData.parentPin = val;
       sfx.playInteract();
+      renderReviewCenter();
+      showToast(`🔐 國王管理員密碼已成功更新為【${val}】！`);
       if (isCloudConnected && db) {
         try {
           const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId);
@@ -8005,8 +8048,6 @@
         }
       }
       await saveRoomState(true);
-      renderReviewCenter();
-      showToast(`🔐 國王管理員密碼已成功更新為【${val}】！`);
     };
 
     function updateHud() {
