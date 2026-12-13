@@ -1709,7 +1709,14 @@
             curMe.jobs = rData.jobs;
             curMe.schedule = rData.schedule;
             curMe.approvalNotifications = incomingAlerts;
+            if (rData.pcStageProgress) curMe.pcStageProgress = rData.pcStageProgress;
+            if (typeof rData.totalCompletedTasks === 'number') curMe.totalCompletedTasks = rData.totalCompletedTasks;
+            if (rData.completedByZone) curMe.completedByZone = rData.completedByZone;
+            if (Array.isArray(rData.goldLedger)) curMe.goldLedger = rData.goldLedger;
             checkAndShowKingApprovalAlerts();
+            if (!document.getElementById('zoneModal')?.classList.contains('hidden') && currentOpenZoneId === 'pc') {
+              openZoneModal('pc', true);
+            }
           }
         }
       });
@@ -1782,6 +1789,14 @@
     }
 
     async function _executeSaveRoomState(syncFullRoom = false) {
+      if (syncFullRoom && roomData.roles) {
+        Object.values(roomData.roles).forEach(rObj => {
+          if (rObj) {
+            rObj.updatedAt = Date.now();
+            rObj._rev = (rObj._rev || 0) + 10;
+          }
+        });
+      }
       if (isLoggedIn && roomData.roles[currentRoleId]) {
         roomData.roles[currentRoleId].lastSeen = Date.now();
         roomData.roles[currentRoleId].updatedAt = Date.now();
@@ -2079,6 +2094,8 @@
       });
     }
 
+    const pendingAdminRoleSnapshots = {};
+
     function subscribeToRoom(rId) {
       if (unsubscribeRoom && subscribedRoomId === rId) {
         return;
@@ -2102,6 +2119,18 @@
             const localBoard = roomData.arcadeLeaderboard ? JSON.parse(JSON.stringify(roomData.arcadeLeaderboard)) : createDefaultArcadeLeaderboard();
             const localBoardMonth = roomData.arcadeLeaderboardMonth || getCurrentMonthKey();
             roomData = incoming;
+            Object.entries(pendingAdminRoleSnapshots).forEach(([targetId, pendingRole]) => {
+              if (pendingRole && roomData.roles?.[targetId]) {
+                const liveCloudRole = roomData.roles[targetId];
+                roomData.roles[targetId] = {
+                  ...pendingRole,
+                  x: liveCloudRole.x ?? pendingRole.x,
+                  y: liveCloudRole.y ?? pendingRole.y,
+                  dir: liveCloudRole.dir ?? pendingRole.dir,
+                  lastSeen: liveCloudRole.lastSeen ?? pendingRole.lastSeen
+                };
+              }
+            });
             if (!roomData.arcadeLeaderboard) {
               roomData.arcadeLeaderboard = localBoard;
               roomData.arcadeLeaderboardMonth = localBoardMonth;
@@ -2145,8 +2174,12 @@
                   roomData.roles[currentRoleId].gold = cloudMe.gold;
                   roomData.roles[currentRoleId].jobCoins = cloudMe.jobCoins;
                   roomData.roles[currentRoleId].jobs = cloudMe.jobs;
-                  roomData.roles[currentRoleId].schedule = cloudMe.schedule;
+                  roomData.roles[currentRoleId].schedule = Array.from(combinedSchedMap.values());
                   roomData.roles[currentRoleId].approvalNotifications = incomingAlerts;
+                  if (cloudMe.pcStageProgress) roomData.roles[currentRoleId].pcStageProgress = cloudMe.pcStageProgress;
+                  if (typeof cloudMe.totalCompletedTasks === 'number') roomData.roles[currentRoleId].totalCompletedTasks = cloudMe.totalCompletedTasks;
+                  if (cloudMe.completedByZone) roomData.roles[currentRoleId].completedByZone = cloudMe.completedByZone;
+                  if (Array.isArray(cloudMe.goldLedger)) roomData.roles[currentRoleId].goldLedger = cloudMe.goldLedger;
                 }
               } else {
                 // 雲端有更新的國王核准或異動，保留即時座標即可
@@ -2185,6 +2218,9 @@
             }
             if (!document.getElementById('reviewModal')?.classList.contains('hidden')) {
               renderReviewCenter();
+            }
+            if (!document.getElementById('zoneModal')?.classList.contains('hidden') && currentOpenZoneId === 'pc') {
+              openZoneModal('pc', true);
             }
           }
         }
@@ -5547,10 +5583,11 @@
       previewShopEquipped = null;
 
       sfx.playCoin();
-      spawnBurstParticles(player.x, player.y - 10, '#facc15', 22);
-      await saveRoomState(false);
+      updateHud();
       openZoneModal(currentOpenZoneId, true);
+      spawnBurstParticles(player.x, player.y - 10, '#facc15', 22);
       showToast(`🎉 成功購買並穿戴【${item.name}】！`);
+      await saveRoomState(false);
     };
 
     let localEquipMutationSeq = 0;
@@ -5588,6 +5625,14 @@
           completedInStage: 0,
           stageTaskTitles: []
         };
+      }
+      // 自動比對今日已完成核准的專業(skill)與課業(study)任務，確保進度與點亮狀態完全一致
+      const todayQualifying = (roleObj.schedule || []).filter(
+        s => s && s.status === 'completed' && (s.zone === 'skill' || s.zone === 'study') && (!s.date || s.date === today)
+      );
+      if (todayQualifying.length > 0 && roleObj.pcStageProgress.stage === 1 && (roleObj.pcStageProgress.completedInStage || 0) < todayQualifying.length) {
+        roleObj.pcStageProgress.completedInStage = todayQualifying.length;
+        roleObj.pcStageProgress.stageTaskTitles = todayQualifying.map(s => s.title);
       }
       return roleObj.pcStageProgress;
     }
@@ -5770,8 +5815,9 @@
         startTime: Date.now()
       });
       sfx.playCoin();
-      await saveRoomState(false);
+      updateHud();
       openZoneModal('bank');
+      await saveRoomState(false);
       showToast(`🏦 已存入 ${principal} 🪙，須等到真實日期 ${maturityDate}（滿 ${termDays} 天）才可領回 ${maturityAmount} 🪙！`);
     };
 
@@ -6373,8 +6419,9 @@
         showToast(`🎊 恭喜轉出新扭蛋《${picked.series}》【${picked.name}】！`);
       }
       lastPulledGachaResult = { item: picked, isDuplicate };
-      await saveRoomState(false);
+      updateHud();
       openZoneModal('gacha');
+      await saveRoomState(false);
     };
 
     window.equipGachaCompanion = async function(gachaId) {
@@ -6896,17 +6943,22 @@
       const me = roomData.roles[currentRoleId];
       const job = JOBS_DATA.find(j => j.id === jobId);
       if (!me || !job) return;
-      if ((me.jobCoins || 0) < job.unlockCoins) {
-        return showToast(`🎖️ 職業硬幣不足！解鎖【${job.name}】需要 ${job.unlockCoins} 枚職業硬幣`);
+      if (currentRoleId !== 'parent') {
+        if ((me.jobCoins || 0) < job.unlockCoins) {
+          return showToast(`🎖️ 職業硬幣不足！解鎖【${job.name}】需要 ${job.unlockCoins} 枚職業硬幣`);
+        }
+        me.jobCoins = Math.max(0, (Number(me.jobCoins) || 0) - job.unlockCoins);
       }
-      me.jobCoins -= job.unlockCoins;
       if (!me.jobs) me.jobs = {};
       me.jobs[job.id] = { unlocked: true, level: 1, exp: 0 };
       me.currentJobId = job.id;
       sfx.playLevelUp();
-      await saveRoomState(false);
+      updateHud();
       renderJobModal();
       showToast(`🎊 成功解鎖並轉職為【${job.name}】！`);
+      await saveRoomState(false);
+      updateHud();
+      renderJobModal();
     };
 
     window.switchActiveJob = async function(jobId) {
@@ -6963,6 +7015,7 @@
     function renderReviewCenter() {
       const body = document.getElementById('reviewModalBody');
       if (!body) return;
+      const prevReviewScrollTop = body.scrollTop;
       const kidEntries = Object.entries(roomData.roles || {}).filter(([id]) => id !== 'parent');
 
       let familyTotalDone = 0;
@@ -7270,6 +7323,9 @@
           </div>
         </div>
       `;
+      if (prevReviewScrollTop > 0) {
+        body.scrollTop = prevReviewScrollTop;
+      }
     }
 
     let currentKingQuestTab = 'all';
@@ -7594,18 +7650,35 @@
       const item = k?.schedule?.find(s => s.timeSlot === slot);
       if (!k || !item) return;
       item.status = 'planned';
+      k._rev = (k._rev || 0) + 10;
+      k.updatedAt = Date.now();
+      pendingAdminRoleSnapshots[kidId] = JSON.parse(JSON.stringify(k));
       sfx.playNav();
       renderReviewCenter();
       updateHud();
       showToast(`↩️ 已將【${k.customName}】的「${item.title}」退回，請孩子確認達到目標後再送審！`);
-      await saveRoomState(true);
+      try {
+        localStorage.setItem(`starlight_room_${currentRoomId}`, JSON.stringify(roomData));
+      } catch (e) {}
+      if (isCloudConnected && db) {
+        try {
+          const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId);
+          await updateDoc(docRef, {
+            [`roles.${kidId}`]: sanitizeForFirestore(k)
+          });
+          markCloudSyncHealthy();
+        } catch (err) {
+          await saveRoomState(true);
+        }
+      }
+      delete pendingAdminRoleSnapshots[kidId];
       renderReviewCenter();
     };
 
     window.approveKidTask = async function(kidId, slot) {
       const k = roomData.roles[kidId];
       const item = k?.schedule?.find(s => s.timeSlot === slot);
-      if (!k || !item) return;
+      if (!k || !item || item.status === 'completed') return;
       item.status = 'completed';
 
       k.totalCompletedTasks = (k.totalCompletedTasks || 0) + 1;
@@ -7659,13 +7732,17 @@
       recordGoldLedger(k, totalEarnedGold, `任務核准：${item.title}（底${baseGold}+日程${scheduleBonus}${skillBonusGold ? `+技能${skillBonusGold}` : ''}）`);
 
       // 若為專業任務(skill)或課業任務(study)，自動點亮桌上型電腦階段進度
+      let pcNoticeLabel = '';
       if (item.zone === 'skill' || item.zone === 'study') {
         const pcProg = ensurePcStageState(k);
         const reqCount = pcProg.stage === 1 ? 2 : 1;
-        if ((pcProg.completedInStage || 0) < reqCount) {
-          pcProg.completedInStage = (pcProg.completedInStage || 0) + 1;
-          if (!Array.isArray(pcProg.stageTaskTitles)) pcProg.stageTaskTitles = [];
-          pcProg.stageTaskTitles.push(item.title);
+        pcProg.completedInStage = (pcProg.completedInStage || 0) + 1;
+        if (!Array.isArray(pcProg.stageTaskTitles)) pcProg.stageTaskTitles = [];
+        pcProg.stageTaskTitles.push(item.title);
+        if (pcProg.completedInStage >= reqCount) {
+          pcNoticeLabel = `🖥️ 桌上型電腦第 ${pcProg.stage} 階段已發亮！快去領取電腦時間與 +10🪙！`;
+        } else {
+          pcNoticeLabel = `🖥️ 桌上型電腦解鎖進度 ${pcProg.completedInStage}/${reqCount}（再完成 ${reqCount - pcProg.completedInStage} 個即發亮）`;
         }
       }
       k.jobCoins = (k.jobCoins || 0) + 1;
@@ -7679,20 +7756,40 @@
 
       if (!Array.isArray(k.approvalNotifications)) k.approvalNotifications = [];
       k.approvalNotifications.push({
-        id: 'apr_' + Date.now().toString(36),
+        id: 'apr_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5),
         timeSlot: item.timeSlot,
         title: item.title,
         earnedGold: totalEarnedGold,
         earnedJobCoins: 1,
         skillBonusLabel,
+        pcNoticeLabel,
         approvedAt: Date.now()
       });
+
+      k._rev = (k._rev || 0) + 10;
+      k.updatedAt = Date.now();
+      pendingAdminRoleSnapshots[kidId] = JSON.parse(JSON.stringify(k));
 
       sfx.playLevelUp();
       renderReviewCenter();
       updateHud();
       showToast(`✅ 已核准【${k.customName}】！發放 +${totalEarnedGold} 金幣、+1 職業硬幣與 +${baseExp} EXP！`);
-      await saveRoomState(true);
+      try {
+        localStorage.setItem(`starlight_room_${currentRoomId}`, JSON.stringify(roomData));
+      } catch (e) {}
+      if (isCloudConnected && db) {
+        try {
+          const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId);
+          await updateDoc(docRef, {
+            questStats: sanitizeForFirestore(roomData.questStats || {}),
+            [`roles.${kidId}`]: sanitizeForFirestore(k)
+          });
+          markCloudSyncHealthy();
+        } catch (err) {
+          await saveRoomState(true);
+        }
+      }
+      delete pendingAdminRoleSnapshots[kidId];
       renderReviewCenter();
     };
 
@@ -8051,6 +8148,7 @@
             <div class="text-xs font-bold text-emerald-300">
               獲得 +${a.earnedGold} 🪙 金幣 · +${a.earnedJobCoins || 1} 🎖️ 職業硬幣
               ${a.skillBonusLabel ? `<span class="block text-amber-300 mt-0.5">✨ ${a.skillBonusLabel}</span>` : ''}
+              ${a.pcNoticeLabel ? `<span class="block text-cyan-300 mt-0.5">${a.pcNoticeLabel}</span>` : ''}
             </div>
           </div>
         `).join('')}
