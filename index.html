@@ -529,7 +529,10 @@
             <p class="text-[11px] sm:text-xs text-slate-300">勾選開放的任務孩子才能做；可隨時直接發放金幣與職業硬幣！</p>
           </div>
         </div>
-        <button onclick="closeModal('reviewModal')" class="w-9 h-9 rounded-xl bg-slate-700 hover:bg-slate-600 font-black text-lg flex items-center justify-center cursor-pointer">✕</button>
+        <div class="flex items-center gap-1.5">
+          <button onclick="pullLatestCloudRoomNow(true)" class="rpg-btn bg-cyan-600 hover:bg-cyan-500 text-white font-black text-xs px-3 py-1.5 rounded-xl cursor-pointer">🔄 同步最新</button>
+          <button onclick="closeModal('reviewModal')" class="w-9 h-9 rounded-xl bg-slate-700 hover:bg-slate-600 font-black text-lg flex items-center justify-center cursor-pointer">✕</button>
+        </div>
       </div>
       <div id="reviewModalBody" class="p-3 overflow-y-auto space-y-3 flex-1"></div>
     </div>
@@ -1799,24 +1802,66 @@
       });
     }
 
-    let __saveRoomQueue = Promise.resolve();
-    function saveRoomState(syncFullRoom = false, movementOnly = false) {
-      const isFull = Boolean(syncFullRoom);
-      const isMove = Boolean(movementOnly) && !isFull;
-      if (isFull) pendingFullRoomLockCount += 1;
-      if (!isMove && isLoggedIn && roomData.roles?.[currentRoleId]) {
-        roomData.roles[currentRoleId]._rev = (roomData.roles[currentRoleId]._rev || 0) + 1;
+    let inFlightCriticalSaves = 0;
+    window.addEventListener('beforeunload', (e) => {
+      if (inFlightCriticalSaves > 0) {
+        e.preventDefault();
+        e.returnValue = '';
       }
+    });
+
+    let __isMovementSyncing = false;
+    async function syncPlayerMovementOnly() {
+      if (!isLoggedIn || !roomData.roles?.[currentRoleId]) return;
+      const me = roomData.roles[currentRoleId];
+      me.lastSeen = Date.now();
+      me._heartbeat = (me._heartbeat || 0) + 1;
+      try {
+        localStorage.setItem(`starlight_room_${currentRoomId}`, JSON.stringify(roomData));
+      } catch (e) {}
+      if (!isCloudConnected || !db || __isMovementSyncing || inFlightCriticalSaves > 0) return;
+      __isMovementSyncing = true;
+      try {
+        const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId);
+        await updateDoc(docRef, {
+          [`roles.${currentRoleId}.x`]: me.x ?? 740,
+          [`roles.${currentRoleId}.y`]: me.y ?? 520,
+          [`roles.${currentRoleId}.dir`]: me.dir || 'down',
+          [`roles.${currentRoleId}.jumpZ`]: me.jumpZ ?? 0,
+          [`roles.${currentRoleId}.lastSeen`]: me.lastSeen,
+          [`roles.${currentRoleId}._heartbeat`]: me._heartbeat
+        });
+        markCloudSyncHealthy();
+      } catch (e) {
+        // 忽略尚未建檔時的移動心跳錯誤
+      } finally {
+        __isMovementSyncing = false;
+      }
+    }
+
+    let __saveRoomQueue = Promise.resolve();
+    function saveRoomState(syncFullRoom = false) {
+      const isFull = Boolean(syncFullRoom);
+      if (isFull) pendingFullRoomLockCount += 1;
+      inFlightCriticalSaves += 1;
+      if (isLoggedIn && roomData.roles?.[currentRoleId]) {
+        roomData.roles[currentRoleId]._rev = (roomData.roles[currentRoleId]._rev || 0) + 1;
+        roomData.roles[currentRoleId].updatedAt = Date.now();
+      }
+      try {
+        localStorage.setItem(`starlight_room_${currentRoomId}`, JSON.stringify(roomData));
+      } catch (e) {}
       __saveRoomQueue = __saveRoomQueue
-        .then(() => _executeSaveRoomState(isFull, isMove))
+        .then(() => _executeSaveRoomState(isFull))
         .catch(() => {})
         .finally(() => {
           if (isFull) pendingFullRoomLockCount = Math.max(0, pendingFullRoomLockCount - 1);
+          inFlightCriticalSaves = Math.max(0, inFlightCriticalSaves - 1);
         });
       return __saveRoomQueue;
     }
 
-    async function _executeSaveRoomState(syncFullRoom = false, movementOnly = false) {
+    async function _executeSaveRoomState(syncFullRoom = false) {
       if (syncFullRoom && roomData.roles) {
         Object.values(roomData.roles).forEach(rObj => {
           if (rObj) {
@@ -1827,9 +1872,7 @@
       }
       if (isLoggedIn && roomData.roles[currentRoleId]) {
         roomData.roles[currentRoleId].lastSeen = Date.now();
-        if (!movementOnly) {
-          roomData.roles[currentRoleId].updatedAt = Date.now();
-        }
+        roomData.roles[currentRoleId].updatedAt = Date.now();
         roomData.roles[currentRoleId]._heartbeat = (roomData.roles[currentRoleId]._heartbeat || 0) + 1;
       }
       enforceKingApprovedMarks(roomData);
@@ -1856,7 +1899,7 @@
         localStorage.setItem(storageKey, JSON.stringify(roomData));
       } catch (e) {}
 
-      if (isLoggedIn && !movementOnly) {
+      if (isLoggedIn) {
         updateHud();
         renderLeaderboardHoverRows();
       }
@@ -1868,17 +1911,6 @@
           const cleanBoard = sanitizeForFirestore(roomData.arcadeLeaderboard);
           if (syncFullRoom) {
             await setDoc(docRef, sanitizeForFirestore(roomData));
-            markCloudSyncHealthy();
-          } else if (movementOnly && isLoggedIn && roomData.roles[currentRoleId]) {
-            const me = roomData.roles[currentRoleId];
-            await updateDoc(docRef, {
-              [`roles.${currentRoleId}.x`]: me.x ?? 740,
-              [`roles.${currentRoleId}.y`]: me.y ?? 520,
-              [`roles.${currentRoleId}.dir`]: me.dir || 'down',
-              [`roles.${currentRoleId}.jumpZ`]: me.jumpZ ?? 0,
-              [`roles.${currentRoleId}.lastSeen`]: me.lastSeen,
-              [`roles.${currentRoleId}._heartbeat`]: me._heartbeat
-            });
             markCloudSyncHealthy();
           } else if (isLoggedIn && roomData.roles[currentRoleId]) {
             const cleanMe = sanitizeForFirestore(roomData.roles[currentRoleId]);
@@ -2138,8 +2170,8 @@
     const pendingAdminRoleSnapshots = {};
     let pendingFullRoomLockCount = 0;
 
-    function subscribeToRoom(rId) {
-      if (unsubscribeRoom && subscribedRoomId === rId) {
+    function subscribeToRoom(rId, forceResubscribe = false) {
+      if (unsubscribeRoom && subscribedRoomId === rId && !forceResubscribe) {
         return;
       }
       if (unsubscribeRoom) {
@@ -2622,7 +2654,7 @@
       recordRemotePresenceFromIncoming(roomData.roles);
 
       if (isCloudConnected && db) {
-        subscribeToRoom(currentRoomId);
+        subscribeToRoom(currentRoomId, true);
       }
 
       if (selectedLoginRole === 'parent') {
@@ -3342,7 +3374,7 @@
       const pushInterval = isMovingNow ? 220 : 2500;
       if (!isAnyModalOpen() && now - lastSyncPush > pushInterval) {
         lastSyncPush = now;
-        saveRoomState(false, true);
+        syncPlayerMovementOnly();
       }
     }
 
@@ -6629,6 +6661,7 @@
       checkDailyResetIfNeeded(true);
       renderScheduleModal();
       openModal('scheduleModal');
+      pullLatestCloudRoomNow(false);
     };
 
     function renderScheduleModal() {
@@ -7053,11 +7086,41 @@
       await saveRoomState(false);
     };
 
+    window.pullLatestCloudRoomNow = async function(showNotify = false) {
+      if (!isCloudConnected || !db || !currentRoomId) return;
+      if (inFlightCriticalSaves > 0 || pendingFullRoomLockCount > 0 || Object.keys(pendingAdminRoleSnapshots).length > 0) return;
+      try {
+        const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId);
+        const snap = await getDoc(docRef);
+        if (snap.exists() && snap.data()?.roles) {
+          const incoming = snap.data();
+          const myLocal = isLoggedIn && roomData.roles?.[currentRoleId] ? { ...roomData.roles[currentRoleId] } : null;
+          roomData = incoming;
+          enforceKingApprovedMarks(roomData);
+          if (myLocal && roomData.roles?.[currentRoleId]) {
+            roomData.roles[currentRoleId].x = myLocal.x;
+            roomData.roles[currentRoleId].y = myLocal.y;
+            roomData.roles[currentRoleId].dir = myLocal.dir;
+          }
+          try {
+            localStorage.setItem(`starlight_room_${currentRoomId}`, JSON.stringify(roomData));
+          } catch (e) {}
+          updateHud();
+          if (!document.getElementById('reviewModal')?.classList.contains('hidden')) renderReviewCenter();
+          if (!document.getElementById('scheduleModal')?.classList.contains('hidden')) renderScheduleModal();
+          if (showNotify) showToast('🔄 已從雲端同步最新任務與角色進度！');
+        }
+      } catch (err) {
+        reportCloudSyncError(err);
+      }
+    };
+
     window.openReviewCenter = function() {
       if (currentRoleId !== 'parent') return;
       sfx.playInteract();
       renderReviewCenter();
       openModal('reviewModal');
+      pullLatestCloudRoomNow(false);
     };
 
     function escJsAttr(str) {
@@ -7870,24 +7933,37 @@
       renderReviewCenter();
       updateHud();
       showToast(`✅ 已核准【${k.customName}】！發放 +${totalEarnedGold} 金幣、+1 職業硬幣與 +${baseExp} EXP！`);
+      inFlightCriticalSaves += 1;
       try {
         localStorage.setItem(`starlight_room_${currentRoomId}`, JSON.stringify(roomData));
       } catch (e) {}
-      if (isCloudConnected && db) {
-        try {
+      try {
+        if (isCloudConnected && db) {
           const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId);
-          await updateDoc(docRef, {
-            questStats: sanitizeForFirestore(roomData.questStats || {}),
-            [`kingApprovedMarks.${markKey}`]: sanitizeForFirestore(roomData.kingApprovedMarks[markKey]),
-            [`roles.${kidId}`]: sanitizeForFirestore(k)
-          });
-          markCloudSyncHealthy();
-        } catch (err) {
-          await saveRoomState(true);
+          try {
+            await updateDoc(docRef, {
+              questStats: sanitizeForFirestore(roomData.questStats || {}),
+              [`kingApprovedMarks.${markKey}`]: sanitizeForFirestore(roomData.kingApprovedMarks[markKey]),
+              [`roles.${kidId}`]: sanitizeForFirestore(k)
+            });
+            markCloudSyncHealthy();
+          } catch (err) {
+            await setDoc(docRef, sanitizeForFirestore({
+              questStats: roomData.questStats || {},
+              kingApprovedMarks: { [markKey]: roomData.kingApprovedMarks[markKey] },
+              roles: { [kidId]: k }
+            }), { merge: true });
+            markCloudSyncHealthy();
+          }
+          showToast(`☁️ 【${k.customName}】核准紀錄已成功存入雲端！`);
         }
+      } catch (finalErr) {
+        reportCloudSyncError(finalErr);
+      } finally {
+        inFlightCriticalSaves = Math.max(0, inFlightCriticalSaves - 1);
+        delete pendingAdminRoleSnapshots[kidId];
+        renderReviewCenter();
       }
-      delete pendingAdminRoleSnapshots[kidId];
-      renderReviewCenter();
     };
 
     window.kingAddNewQuest = async function() {
