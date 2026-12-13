@@ -1379,7 +1379,8 @@
       ]);
       const renamedTasks = {
         '當天晚上 10:15 前上床睡覺': '當天或前一點晚上10:15 前上床睡覺',
-        '使用電腦、手機或平板超過 45 分鐘休息 30 秒(1次就可以)': '使用電腦、手機或平板超過 45 分鐘休息 1 分鐘(1次就可以)'
+        '使用電腦、手機或平板超過 45 分鐘休息 30 秒(1次就可以)': '使用電腦、手機或平板超過 45 分鐘休息 1 分鐘(1次就可以)',
+        '使用GEMINI生成 1 個伊索寓言故事並說給大人聽': '使用GEMINI生成 1 個伊索寓言故事，不看文字下講給大人聽'
       };
 
       let migrated = false;
@@ -1890,7 +1891,8 @@
             '當天或前一點晚上10:15 前上床睡覺',
             '使用電腦、手機或平板超過 45 分鐘休息 1 分鐘(1次就可以)',
             '補習時間前 15 分鐘自動提醒家長並準備出門',
-            '吃晚餐飯前洗澡且在睡前刷牙'
+            '吃晚餐飯前洗澡且在睡前刷牙',
+            '自己剔牙並給大人檢查通過'
           ],
           skill: [
             '當天跳繩累計完成 200 下',
@@ -1901,7 +1903,7 @@
             '完成一幅畫作(紙或平板都可以)並說明作畫動機',
             '動手製作一個作品（摺紙、立體卡片、黏土或紙娃娃配件）',
             '練習硬筆書法或毛筆字 20 分鐘（注意筆順與結構）',
-            '使用GEMINI生成 1 個伊索寓言故事並說給大人聽',
+            '使用GEMINI生成 1 個伊索寓言故事，不看文字下講給大人聽',
             '練習中英文打字(國語或英語課本1~2面)',
             '完成一題數獨',
             '拍攝並剪輯一段 10 秒以上的生活小短片（並加上字幕或配樂）'
@@ -4830,25 +4832,57 @@
             }
           </div>
 
-          <!-- 3. 顯示自己已經完成了哪些任務 -->
+          <!-- 3. 顯示自己已經完成了哪些任務（國王額外顯示所有小朋友今日任務與完成進度監督總覽） -->
           <div class="bg-emerald-950 text-white border-2 border-emerald-400 rounded-2xl p-3.5 space-y-2">
             <div class="flex items-center justify-between">
-              <div class="font-black text-sm sm:text-base text-emerald-300">🏅 我已經完成的任務紀錄（今日 ${completedTodayList.length} 項 · 累計 ${me.totalCompletedTasks || completedTodayList.length} 項）</div>
+              <div class="font-black text-sm sm:text-base text-emerald-300">
+                ${currentRoleId === 'parent' ? '👑 國王監督總覽：大家今日任務與完成狀態' : `🏅 我已經完成的任務紀錄（今日 ${completedTodayList.length} 項 · 累計 ${me.totalCompletedTasks || completedTodayList.length} 項）`}
+              </div>
             </div>
             ${
-              completedTodayList.length === 0
-                ? `<div class="text-xs text-emerald-200/80 font-bold">目前尚未有已核准完成的任務，完成任務並請國王核准後會自動列在這裡喔！</div>`
-                : `<div class="space-y-1.5 max-h-40 overflow-y-auto pr-1">
-                    ${completedTodayList.map(item => {
-                      const zTag = item.zone === 'daily' ? '🧸 日常' : item.zone === 'skill' ? '⚒️ 專業' : '🦉 課業';
-                      return `
-                        <div class="bg-emerald-900/75 border border-emerald-500/40 rounded-xl px-3 py-1.5 flex items-center justify-between gap-2 text-xs">
-                          <div class="font-black text-white truncate">✅ <span class="text-amber-300">[${item.timeSlot}]</span> ${zTag} · ${item.title}</div>
-                          <span class="text-emerald-300 font-black shrink-0">已核准</span>
-                        </div>
-                      `;
-                    }).join('')}
-                  </div>`
+              currentRoleId === 'parent'
+                ? (() => {
+                    const kids = Object.entries(roomData.roles || {}).filter(([id]) => id !== 'parent');
+                    if (kids.length === 0) return `<div class="text-xs text-emerald-200/80 font-bold">目前房間內尚無小朋友角色</div>`;
+                    return `<div class="space-y-2 max-h-56 overflow-y-auto pr-1">
+                      ${kids.map(([, k]) => {
+                        const kSched = Array.isArray(k.schedule) ? k.schedule : [];
+                        const doneList = kSched.filter(s => s.status === 'completed');
+                        const pendList = kSched.filter(s => s.status === 'pending_review');
+                        const planList = kSched.filter(s => s.status === 'planned');
+                        return `
+                          <div class="bg-emerald-900/75 border border-emerald-500/40 rounded-xl p-2.5 space-y-1 text-xs">
+                            <div class="flex flex-wrap items-center justify-between gap-1">
+                              <span class="font-black text-amber-300 text-sm">🧒 ${k.customName}</span>
+                              <span class="font-bold text-emerald-200">今日已核准 ${doneList.length} 項 · 待審核 ${pendList.length} 項 · 進行中 ${planList.length} 項（累計 ${k.totalCompletedTasks || doneList.length} 項）</span>
+                            </div>
+                            ${
+                              kSched.length === 0
+                                ? `<div class="text-[11px] text-slate-300">今日尚未排入任何任務</div>`
+                                : kSched.map(s => {
+                                    const zTag = s.zone === 'daily' ? '🧸日常' : s.zone === 'skill' ? '⚒️專業' : '🦉課業';
+                                    const stTag = s.status === 'completed' ? '✅已核准' : s.status === 'pending_review' ? '⏳待審核' : '📌進行中';
+                                    return `<div class="text-[11px] text-white/95 truncate">${stTag} <span class="text-amber-300">[${s.timeSlot}]</span> ${zTag} · ${s.title}</div>`;
+                                  }).join('')
+                            }
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>`;
+                  })()
+                : completedTodayList.length === 0
+                  ? `<div class="text-xs text-emerald-200/80 font-bold">目前尚未有已核准完成的任務，完成任務並請國王核准後會自動列在這裡喔！</div>`
+                  : `<div class="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                      ${completedTodayList.map(item => {
+                        const zTag = item.zone === 'daily' ? '🧸 日常' : item.zone === 'skill' ? '⚒️ 專業' : '🦉 課業';
+                        return `
+                          <div class="bg-emerald-900/75 border border-emerald-500/40 rounded-xl px-3 py-1.5 flex items-center justify-between gap-2 text-xs">
+                            <div class="font-black text-white truncate">✅ <span class="text-amber-300">[${item.timeSlot}]</span> ${zTag} · ${item.title}</div>
+                            <span class="text-emerald-300 font-black shrink-0">已核准</span>
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>`
             }
           </div>
         `;
@@ -4920,6 +4954,55 @@
                   }).join('')
             }
           </div>
+
+          ${
+            currentRoleId === 'parent'
+              ? (() => {
+                  const kids = Object.entries(roomData.roles || {}).filter(([id]) => id !== 'parent');
+                  return `
+                    <div class="bg-slate-900 text-white border-2 border-cyan-400 rounded-2xl p-3.5 space-y-2.5">
+                      <div class="font-black text-cyan-300 text-sm sm:text-base">👑 國王監督總覽 · 大家的銀行儲存與定存狀況</div>
+                      ${
+                        kids.length === 0
+                          ? `<div class="text-xs text-slate-400">目前房間內尚無小朋友角色</div>`
+                          : kids.map(([kId, k]) => {
+                              const kDeps = Array.isArray(k.deposits) ? k.deposits : [];
+                              const totalLocked = kDeps.reduce((sum, d) => sum + (Number(d.principal) || 0), 0);
+                              return `
+                                <div class="bg-slate-800/95 border border-slate-700 rounded-xl p-2.5 space-y-1.5 text-xs">
+                                  <div class="flex flex-wrap items-center justify-between gap-1.5">
+                                    <span class="font-black text-sm text-amber-300">🧒 ${k.customName}</span>
+                                    <span class="font-black text-emerald-300">💰 身上可用：${k.gold || 0} 🪙 ｜ 🏦 定存本金：${totalLocked} 🪙（${kDeps.length} 筆）</span>
+                                  </div>
+                                  ${
+                                    kDeps.length === 0
+                                      ? `<div class="text-[11px] text-slate-400">目前無定存單</div>`
+                                      : kDeps.map(dep => {
+                                          const dInfo = calcDepositStatus(dep);
+                                          return `
+                                            <div class="bg-slate-950/90 border border-indigo-400/40 rounded-lg px-2.5 py-1.5 space-y-1">
+                                              <div class="flex flex-wrap items-center justify-between gap-1.5">
+                                                <span class="font-bold text-slate-100">
+                                                  ${dep.principal}🪙 ➔ ${dep.maturityAmount}🪙（存入 ${dInfo.startDateStr} · 到期 <span class="text-cyan-300">${dInfo.maturityDateStr}</span> · ${dInfo.isMatured ? '<span class="text-emerald-400">🎉 已滿期</span>' : `剩 ${dInfo.remainingDays} 天`}）
+                                                </span>
+                                                ${!dInfo.isMatured ? `<button type="button" onclick="kingAccelerateChildDeposit('${kId}', '${dep.id}').then(() => openZoneModal('bank', true))" class="rpg-btn bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[10px] px-2 py-0.5 rounded cursor-pointer">👑 加速 +${dep.termDays}天</button>` : ''}
+                                              </div>
+                                              <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                                                <div class="h-full ${dInfo.isMatured ? 'bg-emerald-500' : 'bg-cyan-400'}" style="width: ${dInfo.progressPct}%"></div>
+                                              </div>
+                                            </div>
+                                          `;
+                                        }).join('')
+                                  }
+                                </div>
+                              `;
+                            }).join('')
+                      }
+                    </div>
+                  `;
+                })()
+              : ''
+          }
         `;
       } else if (zoneId === 'gacha') {
         document.getElementById('zoneModalSubtitle').textContent = '🎰 300🪙 / 次 · 全套 100 顆（重複退 150🪙）';
@@ -4985,6 +5068,33 @@
               }).join('')}
             </div>
           </div>
+
+          ${
+            currentRoleId === 'parent'
+              ? (() => {
+                  const kids = Object.entries(roomData.roles || {}).filter(([id]) => id !== 'parent');
+                  return `
+                    <div class="bg-slate-900 text-white border-2 border-fuchsia-400 rounded-2xl p-3 space-y-1.5 text-xs">
+                      <div class="font-black text-amber-300 text-sm">👑 國王監督總覽 · 大家的扭蛋收集狀態</div>
+                      ${
+                        kids.length === 0
+                          ? `<div class="text-slate-400">目前房間內尚無小朋友角色</div>`
+                          : kids.map(([, k]) => {
+                              const kGachas = Array.isArray(k.ownedGachas) ? k.ownedGachas : [];
+                              const buddy = k.equippedGacha ? GACHA_CAPSULES_100.find(x => x.id === k.equippedGacha) : null;
+                              return `
+                                <div class="bg-slate-800 rounded-xl px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-1">
+                                  <span class="font-black text-white">🧒 ${k.customName}</span>
+                                  <span class="font-bold text-pink-200">🔮 已收集 ${kGachas.length}/100 顆 ｜ 陪伴中：${buddy ? `${buddy.icon} ${buddy.name}` : '無'}</span>
+                                </div>
+                              `;
+                            }).join('')
+                      }
+                    </div>
+                  `;
+                })()
+              : ''
+          }
         `;
       } else if (zoneId === 'weapon' || zoneId === 'costume') {
         document.getElementById('zoneModalSubtitle').textContent = '👀 先試穿 ➔ 🪙 喜歡再買！';
@@ -5061,6 +5171,37 @@
               }).join('')}
             </div>
           </div>
+
+          ${
+            currentRoleId === 'parent'
+              ? (() => {
+                  const kids = Object.entries(roomData.roles || {}).filter(([id]) => id !== 'parent');
+                  return `
+                    <div class="bg-slate-900 text-white border-2 border-amber-400 rounded-2xl p-3 space-y-1.5 text-xs">
+                      <div class="font-black text-amber-300 text-sm">👑 國王監督總覽 · 大家的裝備與穿搭狀態</div>
+                      ${
+                        kids.length === 0
+                          ? `<div class="text-slate-400">目前房間內尚無小朋友角色</div>`
+                          : kids.map(([, k]) => {
+                              const kOwned = Array.isArray(k.ownedItems) ? k.ownedItems : [];
+                              const kEqNames = Object.values(k.equipped || {})
+                                .filter(Boolean)
+                                .map(id => PAPER_DOLL_ITEMS.find(x => x.id === id))
+                                .filter(Boolean)
+                                .map(it => `${it.icon}${it.name}`);
+                              return `
+                                <div class="bg-slate-800 rounded-xl px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-1">
+                                  <span class="font-black text-white">🧒 ${k.customName}（持有 ${kOwned.length} 件）</span>
+                                  <span class="font-bold text-amber-200">${kEqNames.length > 0 ? kEqNames.join('、') : '尚未穿戴額外裝備'}</span>
+                                </div>
+                              `;
+                            }).join('')
+                      }
+                    </div>
+                  `;
+                })()
+              : ''
+          }
         `;
       } else if (zoneId === 'pc') {
         document.getElementById('zoneModalSubtitle').textContent = '完成專業／課業任務解鎖電腦時間，發亮點擊再領 +10 金幣！';
@@ -5143,6 +5284,54 @@
               <div>• <strong>第 3 階段起：</strong>與第 2 階段相同，每完成 1 個專業或課業任務即可點亮「電腦時間 1 小時」＋<strong>+10 金幣</strong>！</div>
             </div>
           </div>
+
+          ${
+            currentRoleId === 'parent'
+              ? (() => {
+                  const kids = Object.entries(roomData.roles || {}).filter(([id]) => id !== 'parent');
+                  return `
+                    <div class="bg-slate-900 text-white border-2 border-amber-400 rounded-2xl p-3.5 space-y-2.5">
+                      <div class="font-black text-amber-300 text-sm sm:text-base">👑 國王監督總覽 · 大家的桌上型電腦任務完成度</div>
+                      ${
+                        kids.length === 0
+                          ? `<div class="text-xs text-slate-400">目前房間內尚無小朋友角色</div>`
+                          : kids.map(([, k]) => {
+                              const kp = ensurePcStageState(k);
+                              const kReq = kp.stage === 1 ? 2 : 1;
+                              const kHrs = kp.stage === 1 ? 2 : 1;
+                              const kDone = Math.min(kReq, kp.completedInStage || 0);
+                              const kReady = kDone >= kReq;
+                              const kSess = k.pcSession || { active: false, remainingSeconds: 0 };
+                              const kMin = Math.floor((kSess.remainingSeconds || 0) / 60);
+                              const kSec = (kSess.remainingSeconds || 0) % 60;
+                              const kTitles = Array.isArray(kp.stageTaskTitles) ? kp.stageTaskTitles : [];
+                              return `
+                                <div class="bg-slate-800/95 border border-slate-700 rounded-xl p-2.5 space-y-1.5 text-xs">
+                                  <div class="flex flex-wrap items-center justify-between gap-1.5">
+                                    <span class="font-black text-sm text-white">🧒 ${k.customName}</span>
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                      <span class="px-2 py-0.5 rounded-lg font-black ${kReady ? 'bg-emerald-500 text-slate-950' : 'bg-indigo-600 text-white'}">
+                                        第 ${kp.stage} 階段 · 完成度 ${kDone}/${kReq}（${kReady ? `✨ 已點亮 ${kHrs} 小時可領取` : `尚差 ${kReq - kDone} 個任務`}）
+                                      </span>
+                                      ${
+                                        kSess.active && kSess.remainingSeconds > 0
+                                          ? `<span class="px-2 py-0.5 rounded-lg bg-cyan-500/25 border border-cyan-400 text-cyan-200 font-game font-black">⏱️ 使用中 ${String(kMin).padStart(2, '0')}:${String(kSec).padStart(2, '0')}</span>`
+                                          : `<span class="px-2 py-0.5 rounded-lg bg-slate-900 text-slate-400 font-bold">目前未開啟電腦</span>`
+                                      }
+                                    </div>
+                                  </div>
+                                  <div class="text-[11px] text-slate-300">
+                                    ${kTitles.length > 0 ? `✅ 本階段已完成點亮任務：${kTitles.join('、')}` : '🌑 本階段尚未完成專業或課業任務'}
+                                  </div>
+                                </div>
+                              `;
+                            }).join('')
+                      }
+                    </div>
+                  `;
+                })()
+              : ''
+          }
         `;
       } else if (zoneId === 'playground') {
         document.getElementById('zoneModalSubtitle').textContent = '🎲 下注 100～1000 🪙 · 猜中獲得 5 倍獎金！';
@@ -6706,8 +6895,13 @@
             kidEntries.length === 0
               ? `<div class="text-xs sm:text-sm text-slate-400">目前還沒有小朋友角色加入此房間喔！</div>`
               : kidEntries.map(([kId, k]) => {
-                  const pending = (k.schedule || []).filter(s => s.status === 'pending_review');
+                  const todayStr = getTodayDateString();
+                  const allTodaySched = (k.schedule || []).filter(s => !s.date || s.date === todayStr);
+                  const pending = allTodaySched.filter(s => s.status === 'pending_review');
+                  const completedToday = allTodaySched.filter(s => s.status === 'completed');
+                  const plannedToday = allTodaySched.filter(s => s.status === 'planned');
                   const kStats = getKidTotalStats(k);
+                  const zoneLabelMap = { daily: '🧸日常(+5🪙)', skill: '⚒️專業(+10🪙)', study: '🦉課業(+20🪙)' };
                   return `
                     <div class="bg-slate-900 border border-slate-700 rounded-2xl p-3.5 space-y-2.5">
                       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -6750,20 +6944,74 @@
                             </div>`
                           : ''
                       }
-                      ${
-                        pending.length > 0
-                          ? `<div class="space-y-1.5 pt-1">
-                              ${pending.map(p => `
-                                <div class="bg-amber-500/15 border border-amber-400/50 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
-                                  <span class="text-xs sm:text-sm font-black text-amber-200">⏰ ${p.timeSlot} · ${p.title}</span>
-                                  <button onclick="approveKidTask('${kId}', '${p.timeSlot}')" class="rpg-btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs px-3 py-1.5 rounded-xl cursor-pointer">
-                                    ✅ 核准發獎
-                                  </button>
-                                </div>
-                              `).join('')}
-                            </div>`
-                          : `<div class="text-xs text-slate-400">目前無待審核任務</div>`
-                      }
+                      <div class="bg-slate-950/90 border border-slate-700/90 rounded-xl p-3 space-y-2 pt-2">
+                        <div class="flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-800 pb-1.5">
+                          <span class="font-black text-xs sm:text-sm text-cyan-300">📋 當天任務明細與目標審核（${todayStr}）</span>
+                          <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-black">
+                            <span class="bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded">⏳ 待審核 ${pending.length}</span>
+                            <span class="bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded">✅ 已核准 ${completedToday.length}</span>
+                            <span class="bg-sky-500/20 text-sky-300 px-2 py-0.5 rounded">📌 進行中 ${plannedToday.length}</span>
+                          </div>
+                        </div>
+
+                        ${
+                          allTodaySched.length === 0
+                            ? `<div class="text-xs text-slate-400">今天尚未排入或完成任何任務</div>`
+                            : `<div class="space-y-1.5">
+                                ${allTodaySched.map(item => {
+                                  const zTag = zoneLabelMap[item.zone] || '📌任務';
+                                  if (item.status === 'pending_review') {
+                                    return `
+                                      <div class="bg-amber-500/15 border-2 border-amber-400/70 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                                        <div class="min-w-0 flex-1 space-y-0.5">
+                                          <div class="flex flex-wrap items-center gap-1.5">
+                                            <span class="text-[11px] font-black bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded">⏳ 待國王確認達標</span>
+                                            <span class="text-[11px] font-bold text-amber-200">${zTag}</span>
+                                            <span class="text-xs font-game text-slate-300">⏰ ${item.timeSlot}</span>
+                                          </div>
+                                          <div class="text-xs sm:text-sm font-black text-white">${item.title}</div>
+                                        </div>
+                                        <div class="flex items-center gap-1.5 shrink-0">
+                                          <button onclick="approveKidTask('${kId}', '${item.timeSlot}')" class="rpg-btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs px-3 py-1.5 rounded-xl cursor-pointer">
+                                            ✅ 達到目標·核准發獎
+                                          </button>
+                                          <button onclick="rejectKidTask('${kId}', '${item.timeSlot}')" class="rpg-btn bg-rose-600/80 hover:bg-rose-500 text-white font-black text-xs px-2.5 py-1.5 rounded-xl cursor-pointer" title="未達目標，退回給孩子繼續完成">
+                                            ↩️ 未達標退回
+                                          </button>
+                                        </div>
+                                      </div>
+                                    `;
+                                  } else if (item.status === 'completed') {
+                                    return `
+                                      <div class="bg-emerald-950/70 border border-emerald-500/50 rounded-xl px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
+                                        <div class="min-w-0 flex-1">
+                                          <span class="text-[11px] font-black text-emerald-300 mr-1.5">✅ 已確認達標發獎</span>
+                                          <span class="text-[11px] font-bold text-slate-300 mr-1.5">${zTag}</span>
+                                          <span class="text-xs font-game text-slate-400 mr-1.5">⏰ ${item.timeSlot}</span>
+                                          <span class="text-xs sm:text-sm font-bold text-white">${item.title}</span>
+                                        </div>
+                                        <span class="text-[11px] font-black bg-emerald-600/40 text-emerald-200 border border-emerald-400/40 px-2 py-0.5 rounded-lg shrink-0">已核准</span>
+                                      </div>
+                                    `;
+                                  } else {
+                                    return `
+                                      <div class="bg-slate-900/95 border border-slate-700/80 rounded-xl px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
+                                        <div class="min-w-0 flex-1">
+                                          <span class="text-[11px] font-black text-sky-300 mr-1.5">📌 已排程進行中</span>
+                                          <span class="text-[11px] font-bold text-slate-400 mr-1.5">${zTag}</span>
+                                          <span class="text-xs font-game text-slate-400 mr-1.5">⏰ ${item.timeSlot}</span>
+                                          <span class="text-xs sm:text-sm font-bold text-slate-200">${item.title}</span>
+                                        </div>
+                                        <button onclick="approveKidTask('${kId}', '${item.timeSlot}')" class="rpg-btn bg-slate-700 hover:bg-emerald-500 hover:text-slate-950 text-emerald-300 font-black text-[11px] px-2.5 py-1 rounded-lg cursor-pointer shrink-0" title="孩子已完成但忘記按送審時，國王可直接核准">
+                                          ⚡ 直接核准
+                                        </button>
+                                      </div>
+                                    `;
+                                  }
+                                }).join('')}
+                              </div>`
+                        }
+                      </div>
                     </div>
                   `;
                 }).join('')
@@ -7196,6 +7444,17 @@
       await saveRoomState(true);
       renderReviewCenter();
       showToast(`🗑️ 已刪除角色【${name}】`);
+    };
+
+    window.rejectKidTask = async function(kidId, slot) {
+      const k = roomData.roles[kidId];
+      const item = k?.schedule?.find(s => s.timeSlot === slot);
+      if (!k || !item) return;
+      item.status = 'planned';
+      sfx.playNav();
+      await saveRoomState(true);
+      renderReviewCenter();
+      showToast(`↩️ 已將【${k.customName}】的「${item.title}」退回，請孩子確認達到目標後再送審！`);
     };
 
     window.approveKidTask = async function(kidId, slot) {
