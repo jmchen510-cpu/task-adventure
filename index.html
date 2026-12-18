@@ -3191,6 +3191,7 @@
       });
 
       drawParticlesAndTexts();
+      drawDriftingClouds(timestamp);
       if (player.isChargingJump) {
         const barW = 46;
         const barH = 7;
@@ -4536,6 +4537,35 @@
       targetCtx.restore();
     }
 
+    const TOWN_CLOUDS = [
+      { x: 180, y: 120, scale: 0.9, speed: 12, alpha: 0.28 },
+      { x: 760, y: 210, scale: 0.75, speed: 9, alpha: 0.24 },
+      { x: 1280, y: 460, scale: 0.85, speed: 11, alpha: 0.22 },
+      { x: 420, y: 760, scale: 0.8, speed: 10, alpha: 0.22 }
+    ];
+
+    function drawDriftingClouds(timestamp) {
+      const tSec = timestamp * 0.001;
+      ctx.save();
+      TOWN_CLOUDS.forEach(cl => {
+        const cx = ((cl.x + tSec * cl.speed) % (WORLD_W + 260)) - 130;
+        const cy = cl.y + Math.sin(tSec * 0.35 + cl.x * 0.01) * 8;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(cl.scale, cl.scale);
+        ctx.globalAlpha = cl.alpha;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 0, 26, 0, Math.PI * 2);
+        ctx.arc(28, -8, 22, 0, Math.PI * 2);
+        ctx.arc(52, 2, 20, 0, Math.PI * 2);
+        ctx.arc(-24, 4, 18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+      ctx.restore();
+    }
+
     function drawParticlesAndTexts() {
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
@@ -5336,11 +5366,16 @@
         selectedDiceBet = parsedBet;
       }
       const bet = selectedDiceBet;
-      if (currentRoleId !== 'parent') {
-        if ((me.gold || 0) < bet) return showToast(`🪙 金幣不足 ${bet} 枚，無法下注！`);
-        me.gold -= bet;
+      const activeRoleId = currentRoleId;
+      const guessAtStart = Number(selectedDiceGuess);
+      if (activeRoleId !== 'parent') {
+        if ((Number(me.gold) || 0) < bet) return showToast(`🪙 金幣不足 ${bet} 枚，無法下注！`);
+        me.gold = (Number(me.gold) || 0) - bet;
+        me._rev = (Number(me._rev) || 0) + 1;
+        me.updatedAt = Date.now();
       }
       isDiceRolling = true;
+      updateHud();
       await saveRoomState(false);
       sfx.playDice();
 
@@ -5367,15 +5402,21 @@
             diceEl.style.transform = 'rotate(0deg) scale(1.25)';
             setTimeout(() => { if (diceEl) diceEl.style.transform = 'rotate(0deg) scale(1)'; }, 260);
           }
-          if (rolled === selectedDiceGuess) {
+          const latestMe = roomData.roles[activeRoleId] || me;
+          if (rolled === guessAtStart) {
             const winAmount = bet * 5;
-            if (currentRoleId !== 'parent') me.gold += winAmount;
+            if (activeRoleId !== 'parent') {
+              latestMe.gold = (Number(latestMe.gold) || 0) + winAmount;
+              latestMe._rev = (Number(latestMe._rev) || 0) + 1;
+              latestMe.updatedAt = Date.now();
+            }
             sfx.playCoin();
             spawnBurstParticles(player.x, player.y, '#facc15', 26);
             showToast(`🎉 擲出了【${rolled}】點！猜中 5 倍獎金，獲得 ${winAmount} 枚金幣！`);
           } else {
-            showToast(`🎲 擲出了【${rolled}】點（你猜 ${selectedDiceGuess}），沒猜中輸掉 ${bet} 金幣！`);
+            showToast(`🎲 擲出了【${rolled}】點（你猜 ${guessAtStart}），沒猜中輸掉 ${bet} 金幣！`);
           }
+          updateHud();
           await saveRoomState(false);
         }
       }, 85);
@@ -6618,6 +6659,15 @@
                             <span class="bg-orange-500/15 text-orange-200 px-2 py-0.5 rounded-lg">⚒️ 技術 ${kStats.skill}</span>
                             <span class="bg-indigo-500/15 text-indigo-200 px-2 py-0.5 rounded-lg">🦉 課業 ${kStats.study}</span>
                           </div>
+                          ${(() => {
+                            const kDeps = Array.isArray(k.deposits) ? k.deposits : [];
+                            if (kDeps.length === 0) return '<div class="text-[11px] font-bold text-slate-400">🏦 定存：目前無定存單</div>';
+                            const depBadges = kDeps.map(dep => {
+                              const info = calcDepositStatus(dep);
+                              return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[11px] font-black ${info.isMatured ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50' : 'bg-indigo-500/20 text-indigo-200 border-indigo-400/50'}">${dep.principal}🪙➔${dep.maturityAmount}🪙 (${info.isMatured ? '🎉已滿期' : `剩${info.remainingDays}天`})</span>`;
+                            }).join(' ');
+                            return `<div class="flex flex-wrap items-center gap-1 pt-0.5"><span class="text-[11px] font-black text-indigo-300">🏦 定存(${kDeps.length})：</span>${depBadges}</div>`;
+                          })()}
                         </div>
                         <div class="flex flex-wrap items-center gap-1.5">
                           <button onclick="kingGrantReward('${kId}', 10, 0)" class="rpg-btn bg-amber-400 text-slate-950 font-black text-xs px-2.5 py-1 rounded-lg cursor-pointer">+10 🪙</button>
