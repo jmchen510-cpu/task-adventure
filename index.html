@@ -6262,8 +6262,21 @@
       const me = roomData.roles[currentRoleId];
       const item = me?.schedule?.find(s => s.timeSlot === slot);
       if (!me || !item) return;
-      item.date = item.date || me.scheduleDate || getTodayDateString();
+      const itemDateStr = item.date || me.scheduleDate || getTodayDateString();
+      item.date = itemDateStr;
       item.status = 'pending_review';
+      if (!roomData.pendingReviews) roomData.pendingReviews = {};
+      const prKey = `${currentRoleId}__${itemDateStr}__${slot}`;
+      roomData.pendingReviews[prKey] = {
+        key: prKey,
+        kidId: currentRoleId,
+        kidName: me.customName || currentRoleId,
+        timeSlot: slot,
+        date: itemDateStr,
+        zone: item.zone,
+        title: item.title,
+        submittedAt: Date.now()
+      };
       markRecentRoleTaskGuard(currentRoleId, 5000);
       sfx.playInteract();
       renderScheduleModal();
@@ -6279,6 +6292,7 @@
         try {
           const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId);
           await setDoc(docRef, sanitizeForFirestore({
+            pendingReviews: { [prKey]: roomData.pendingReviews[prKey] },
             roles: { [currentRoleId]: me }
           }), { merge: true });
           markCloudSyncHealthy();
@@ -6687,6 +6701,49 @@
             </div>
           </div>
         </div>
+
+        ${(() => {
+          const zoneLabelMapAll = { daily: '🧸日常(+5🪙)', skill: '⚒️專業(+10🪙)', study: '🦉課業(+20🪙)' };
+          const allPendingList = [];
+          const seenKeys = new Set();
+          Object.values(roomData.pendingReviews || {}).forEach(pr => {
+            if (!pr || !pr.kidId || !pr.timeSlot) return;
+            const dStr = pr.date || getTodayDateString();
+            const k = `${pr.kidId}__${dStr}__${pr.timeSlot}`;
+            if (seenKeys.has(k)) return;
+            if (roomData.kingApprovedMarks && roomData.kingApprovedMarks[k]) return;
+            seenKeys.add(k);
+            allPendingList.push({ ...pr, date: dStr });
+          });
+          kidEntries.forEach(([kId, k]) => {
+            (k.schedule || []).forEach(s => {
+              if (!s || s.status !== 'pending_review') return;
+              const dStr = s.date || k.scheduleDate || getTodayDateString();
+              const kKey = `${kId}__${dStr}__${s.timeSlot}`;
+              if (seenKeys.has(kKey)) return;
+              seenKeys.add(kKey);
+              allPendingList.push({ kidId: kId, kidName: k.customName || kId, timeSlot: s.timeSlot, date: dStr, zone: s.zone, title: s.title });
+            });
+          });
+          if (allPendingList.length === 0) return '';
+          return `
+            <div class="bg-amber-500/15 border-2 border-amber-400 rounded-2xl p-4 space-y-2.5">
+              <div class="font-black text-amber-300 text-base flex items-center justify-between">
+                <span>⏳ 所有待審核任務暫存專區（共 ${allPendingList.length} 筆 · 不限日期）</span>
+              </div>
+              <div class="space-y-2">
+                ${allPendingList.map(p => `
+                  <div class="bg-slate-900/95 border border-amber-400/70 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs sm:text-sm font-black text-amber-100">👤 ${p.kidName} · 📅 ${p.date} · ⏰ ${p.timeSlot} · ${zoneLabelMapAll[p.zone] || '📌任務'} · ${p.title}</span>
+                    <button onclick="approveKidTask('${p.kidId}', '${p.timeSlot}')" class="rpg-btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs px-3 py-1.5 rounded-xl cursor-pointer shrink-0">
+                      ✅ 核准發獎
+                    </button>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        })()}
 
         <div class="bg-slate-800 border border-amber-400/50 rounded-2xl p-4 space-y-3">
           <div class="font-black text-amber-300 text-base">👧👦 冒險者角色管理 · 個人累計次數 · 任務審核</div>
@@ -7250,8 +7307,18 @@
 
     window.approveKidTask = async function(kidId, slot) {
       const k = roomData.roles[kidId];
-      const item = k?.schedule?.find(s => s.timeSlot === slot);
-      if (!k || !item) return;
+      if (!k) return;
+      let item = k.schedule?.find(s => s.timeSlot === slot && s.status === 'pending_review') || k.schedule?.find(s => s.timeSlot === slot);
+      // 若 schedule 裡暫時找不到該筆（例如跨日或同步延遲），從 pendingReviews 暫存佇列救回
+      const prMap = roomData.pendingReviews || {};
+      const matchedPrKey = Object.keys(prMap).find(pk => prMap[pk] && prMap[pk].kidId === kidId && prMap[pk].timeSlot === slot);
+      if (!item && matchedPrKey) {
+        const prObj = prMap[matchedPrKey];
+        item = { timeSlot: prObj.timeSlot, date: prObj.date || getTodayDateString(), zone: prObj.zone, title: prObj.title, status: 'pending_review' };
+        if (!Array.isArray(k.schedule)) k.schedule = [];
+        k.schedule.push(item);
+      }
+      if (!item) return;
       item.status = 'completed';
       markRecentRoleTaskGuard(kidId, 6000);
 
@@ -7349,6 +7416,10 @@
       };
       roomData.kingApprovedMarks[markKey] = markObj;
       saveLocalApprovedMark(currentRoomId, markKey, markObj);
+      if (roomData.pendingReviews) {
+        delete roomData.pendingReviews[markKey];
+        if (matchedPrKey && matchedPrKey !== markKey) delete roomData.pendingReviews[matchedPrKey];
+      }
 
       sfx.playLevelUp();
       renderReviewCenter();
@@ -7365,6 +7436,11 @@
             kingApprovedMarks: { [markKey]: markObj },
             roles: { [kidId]: k }
           }), { merge: true });
+          try {
+            await updateDoc(docRef, {
+              [`pendingReviews.${markKey}`]: deleteField()
+            });
+          } catch (delErr) {}
           markCloudSyncHealthy();
         } catch (err) {
           reportCloudSyncError(err);
