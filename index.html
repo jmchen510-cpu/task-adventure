@@ -6686,11 +6686,11 @@
     function getKidTotalStats(k) {
       ensureKidCompletionSchema(k);
       const today = getTodayDateString();
-      const schedTodayDone = (k.schedule || []).filter(s => s && s.status === 'completed' && (!s.date || s.date === today));
-      const todayTotal = Math.max(Number(k.dailyCompletedStats?.count || 0), schedTodayDone.length);
+      const schedTodayDone = (k.schedule || []).filter(s => s && s.status === 'completed' && (!s.date || s.date === today || s.approvedDate === today));
       const daily = Math.max(Number(k.dailyCompletedStats?.daily || 0), schedTodayDone.filter(s => s.zone === 'daily').length);
       const skill = Math.max(Number(k.dailyCompletedStats?.skill || 0), schedTodayDone.filter(s => s.zone === 'skill').length);
       const study = Math.max(Number(k.dailyCompletedStats?.study || 0), schedTodayDone.filter(s => s.zone === 'study').length);
+      const todayTotal = Math.max(Number(k.dailyCompletedStats?.count || 0), schedTodayDone.length, daily + skill + study);
       const total = Number(k.totalCompletedTasks || 0);
       return { total, todayTotal, daily, skill, study };
     }
@@ -6834,7 +6834,7 @@
                       </div>
                       ${(() => {
                         const todayStr = getTodayDateString();
-                        const todayList = (k.schedule || []).filter(s => !s.date || s.date === todayStr);
+                        const todayList = (k.schedule || []).filter(s => !s.date || s.date === todayStr || s.approvedDate === todayStr);
                         const doneList = todayList.filter(s => s.status === 'completed');
                         const planList = todayList.filter(s => s.status === 'planned');
                         const zoneLabelMap = { daily: '🧸日常(+5🪙)', skill: '⚒️專業(+10🪙)', study: '🦉課業(+20🪙)' };
@@ -7379,7 +7379,7 @@
         k.completedByZone[item.zone] += 1;
       }
       if (k.dailyCompletedStats[item.zone] !== undefined) {
-        k.dailyCompletedStats[item.zone] += 1;
+        k.dailyCompletedStats[item.zone] = (Number(k.dailyCompletedStats[item.zone]) || 0) + 1;
       }
       if (!roomData.questStats) roomData.questStats = {};
       const statKey = `${item.zone}::${item.title}`;
@@ -7457,6 +7457,7 @@
 
       const itemDateStr = item.date || k.scheduleDate || getTodayDateString();
       item.date = itemDateStr;
+      item.approvedDate = getTodayDateString();
       if (!roomData.kingApprovedMarks) roomData.kingApprovedMarks = {};
       const taskTokenForMark = item.questId || item.title || '';
       const markKey = taskTokenForMark ? `${kidId}__${itemDateStr}__${slot}__${taskTokenForMark}` : `${kidId}__${itemDateStr}__${slot}`;
