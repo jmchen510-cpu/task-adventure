@@ -7305,6 +7305,9 @@
       });
       markRecentRoleTaskGuard(kidId, 6000);
       sfx.playCoin();
+      renderReviewCenter();
+      updateHud();
+      showToast(`👑 已發送獎勵給【${k.customName}】（+${goldDelta}🪙 / +${coinDelta}🎖️）！`);
       try {
         localStorage.setItem(`starlight_room_${currentRoomId}`, JSON.stringify(roomData));
       } catch (e) {}
@@ -7321,9 +7324,7 @@
           reportCloudSyncError(err);
         }
       }
-      renderReviewCenter();
-      updateHud();
-      showToast(`👑 已發送獎勵給【${k.customName}】（+${goldDelta}🪙 / +${coinDelta}🎖️）！`);
+      lastSyncPush = Date.now();
     };
 
     window.kingDeleteChildRole = async function(kidId) {
