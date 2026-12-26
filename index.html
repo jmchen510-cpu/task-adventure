@@ -322,6 +322,10 @@
           <span id="hudTotalPendingBadge" class="font-game bg-amber-300 text-slate-950 px-1.5 py-0.5 rounded-full text-[11px] font-black">0</span>
         </button>
 
+        <button id="btnTogglePause" onclick="toggleGamePause()" class="rpg-btn bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs px-2.5 py-2 rounded-xl border-b-4 border-amber-700 shadow-lg cursor-pointer">
+          ⏸️ 暫停
+        </button>
+
         <button id="btnToggleBgm" onclick="toggleBgm()" class="rpg-btn bg-slate-800/95 hover:bg-slate-700 text-amber-300 font-black text-xs px-2.5 py-2 rounded-xl border-b-4 border-slate-950 shadow-lg cursor-pointer">
           🎵 音樂開
         </button>
@@ -389,6 +393,18 @@
       <div id="kingApprovalAlertList" class="space-y-2 max-h-60 overflow-y-auto text-left"></div>
       <button onclick="dismissKingApprovalAlerts()" class="rpg-btn w-full py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-400 text-slate-950 font-black text-base border-b-4 border-amber-700 cursor-pointer">
         🎁 太棒了！收下獎勵
+      </button>
+    </div>
+  </div>
+
+  <!-- 遊戲暫停遮罩 -->
+  <div id="gamePauseOverlay" class="absolute inset-0 z-40 bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-slate-900 border-4 border-amber-400 rounded-3xl max-w-sm w-full p-6 text-center text-white shadow-2xl space-y-4">
+      <div class="text-5xl">⏸️</div>
+      <h2 class="font-black text-2xl text-amber-300">遊戲已暫停</h2>
+      <p class="text-xs sm:text-sm text-slate-300 font-bold">角色移動、粒子特效與電腦倒數已暫停，準備好隨時繼續！</p>
+      <button onclick="toggleGamePause()" class="rpg-btn w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-lime-400 text-slate-950 font-black text-base border-b-4 border-emerald-700 cursor-pointer">
+        ▶️ 開始繼續
       </button>
     </div>
   </div>
@@ -2988,8 +3004,30 @@
       }
     });
 
+    let isGamePaused = false;
+    window.toggleGamePause = function() {
+      isGamePaused = !isGamePaused;
+      sfx.playNav();
+      const btn = document.getElementById('btnTogglePause');
+      const overlay = document.getElementById('gamePauseOverlay');
+      if (btn) {
+        if (isGamePaused) {
+          btn.textContent = '▶️ 開始';
+          btn.className = 'rpg-btn bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs px-2.5 py-2 rounded-xl border-b-4 border-emerald-700 shadow-lg cursor-pointer';
+        } else {
+          btn.textContent = '⏸️ 暫停';
+          btn.className = 'rpg-btn bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs px-2.5 py-2 rounded-xl border-b-4 border-amber-700 shadow-lg cursor-pointer';
+        }
+      }
+      if (overlay) {
+        overlay.classList.toggle('hidden', !isGamePaused);
+        overlay.classList.toggle('flex', isGamePaused);
+      }
+      showToast(isGamePaused ? '⏸️ 遊戲已暫停' : '▶️ 繼續遊戲！');
+    };
+
     function updateSimulation(dt) {
-      if (!isLoggedIn) return;
+      if (!isLoggedIn || isGamePaused) return;
       ensurePlayerUnstuck();
 
       const mechInfo = getCurrentPlayerMechanic();
@@ -4627,19 +4665,21 @@
 
       updateSimulation(dt);
 
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        p.vy += 220 * dt;
-        p.life -= dt;
-        if (p.life <= 0) particles.splice(i, 1);
-      }
-      for (let i = floatingTexts.length - 1; i >= 0; i--) {
-        const ft = floatingTexts[i];
-        ft.y -= 34 * dt;
-        ft.life -= dt;
-        if (ft.life <= 0) floatingTexts.splice(i, 1);
+      if (!isGamePaused) {
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 220 * dt;
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const ft = floatingTexts[i];
+          ft.y -= 34 * dt;
+          ft.life -= dt;
+          if (ft.life <= 0) floatingTexts.splice(i, 1);
+        }
       }
       drawWorld(timestamp, dt);
       if (!mzState.running && mzState.grid && !document.getElementById('parkourModal').classList.contains('hidden') && !document.getElementById('arcadeMazePanel').classList.contains('hidden')) {
@@ -9319,6 +9359,20 @@
       }, 3200);
     }
 
+    setInterval(() => {
+      if (!isLoggedIn || isGamePaused) return;
+      const me = roomData.roles[currentRoleId];
+      if (me && me.pcSession && me.pcSession.active && me.pcSession.remainingSeconds > 0) {
+        me.pcSession.remainingSeconds -= 1;
+        if (me.pcSession.remainingSeconds <= 0) {
+          me.pcSession.active = false;
+          showToast('⏰ 電腦時間已結束囉！');
+          saveRoomState(false);
+        }
+        updateHud();
+      }
+    }, 1000);
+
     document.getElementById('roomCodeInput')?.addEventListener('input', () => {
       const val = document.getElementById('roomCodeInput')?.value.trim().toUpperCase() || 'HAPPY888';
       if (val && isCloudConnected && db) {
@@ -9340,11 +9394,7 @@
       requestAnimationFrame(gameLoop);
     });
 
-    if (window.__pcCountdownIntervalId) {
-      clearInterval(window.__pcCountdownIntervalId);
-      window.__pcCountdownIntervalId = null;
-    }
-    window.__pcCountdownIntervalId = setInterval(() => {
+    setInterval(() => {
       if (!isLoggedIn) return;
       const me = roomData.roles?.[currentRoleId];
       if (!me || !me.pcSession || !me.pcSession.active) return;
@@ -9363,17 +9413,9 @@
         if (pcBox) pcBox.classList.remove('hidden');
         if (nextRem <= 0) {
           me.pcSession.active = false;
-          me.pcSession.remainingSeconds = 0;
-          me.pcSession.isExtendedPhase = false;
           if (pcBox) pcBox.classList.add('hidden');
-          sfx.playBigFlash();
-          showToast('⏰🖥️ 桌上型電腦使用時間已結束！已回到初始狀態。');
-          alert('⏰ 電腦使用時間已結束！\n\n即將回到初始狀態，下次完成任務可再解鎖電腦時間喔！');
+          showToast('⏰ 桌上型電腦使用時間已結束！');
           saveRoomState(false);
-          if (currentOpenZoneId === 'pc' && !document.getElementById('zoneModal').classList.contains('hidden')) {
-            openZoneModal('pc');
-          }
-          updateHud();
         }
       }
     }, 1000);
