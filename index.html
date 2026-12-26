@@ -6298,6 +6298,9 @@
       const me = roomData.roles[currentRoleId];
       const item = me?.schedule?.find(s => s.timeSlot === slot);
       if (!me || !item) return;
+      if (item.status === 'pending_review' || item.status === 'completed') {
+        return showToast('⚠️ 這個任務已經送出審核過了，不能重複送出喔！');
+      }
       const itemDateStr = item.date || me.scheduleDate || getTodayDateString();
       item.date = itemDateStr;
       item.status = 'pending_review';
@@ -6744,27 +6747,28 @@
           const zoneLabelMapAll = { daily: '🧸日常(+5🪙)', skill: '⚒️專業(+10🪙)', study: '🦉課業(+20🪙)' };
           const allPendingList = [];
           const seenKeys = new Set();
+          const makeDedupKey = (kidId, dStr, timeSlot, title) => `${kidId}__${dStr}__${timeSlot}__${(title || '').trim()}`;
           Object.values(roomData.pendingReviews || {}).forEach(pr => {
             if (!pr || !pr.kidId || !pr.timeSlot) return;
             const dStr = pr.date || getTodayDateString();
+            const dedupKey = makeDedupKey(pr.kidId, dStr, pr.timeSlot, pr.title);
+            if (seenKeys.has(dedupKey)) return;
             const tTok = pr.questId || pr.title || '';
             const k = tTok ? `${pr.kidId}__${dStr}__${pr.timeSlot}__${tTok}` : `${pr.kidId}__${dStr}__${pr.timeSlot}`;
-            if (seenKeys.has(k)) return;
             const legK = `${pr.kidId}__${dStr}__${pr.timeSlot}`;
             const legApproved = roomData.kingApprovedMarks && roomData.kingApprovedMarks[legK] && (!roomData.kingApprovedMarks[legK].title || roomData.kingApprovedMarks[legK].title === pr.title);
             if ((roomData.kingApprovedMarks && roomData.kingApprovedMarks[k]) || legApproved) return;
-            seenKeys.add(k);
+            seenKeys.add(dedupKey);
             allPendingList.push({ ...pr, date: dStr });
           });
           kidEntries.forEach(([kId, k]) => {
             (k.schedule || []).forEach(s => {
               if (!s || s.status !== 'pending_review') return;
               const dStr = s.date || k.scheduleDate || getTodayDateString();
-              const tTok = s.questId || s.title || '';
-              const kKey = tTok ? `${kId}__${dStr}__${s.timeSlot}__${tTok}` : `${kId}__${dStr}__${s.timeSlot}`;
-              if (seenKeys.has(kKey)) return;
-              seenKeys.add(kKey);
-              allPendingList.push({ kidId: kId, kidName: k.customName || kId, timeSlot: s.timeSlot, date: dStr, zone: s.zone, title: s.title });
+              const dedupKey = makeDedupKey(kId, dStr, s.timeSlot, s.title);
+              if (seenKeys.has(dedupKey)) return;
+              seenKeys.add(dedupKey);
+              allPendingList.push({ kidId: kId, kidName: k.customName || kId, timeSlot: s.timeSlot, date: dStr, zone: s.zone, questId: s.questId || null, title: s.title });
             });
           });
           if (allPendingList.length === 0) return '';
