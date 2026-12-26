@@ -321,8 +321,7 @@
           <span>國王後台</span>
           <span id="hudTotalPendingBadge" class="font-game bg-amber-300 text-slate-950 px-1.5 py-0.5 rounded-full text-[11px] font-black">0</span>
         </button>
-
-        <button id="btnToggleBgm" onclick="toggleBgm()" class="rpg-btn bg-slate-800/95 hover:bg-slate-700 text-amber-300 font-black text-xs px-2.5 py-2 rounded-xl border-b-4 border-slate-950 shadow-lg cursor-pointer">
+<button id="btnToggleBgm" onclick="toggleBgm()" class="rpg-btn bg-slate-800/95 hover:bg-slate-700 text-amber-300 font-black text-xs px-2.5 py-2 rounded-xl border-b-4 border-slate-950 shadow-lg cursor-pointer">
           🎵 音樂開
         </button>
 
@@ -392,8 +391,7 @@
       </button>
     </div>
   </div>
-
-  <!-- 提示橫幅 -->
+<!-- 提示橫幅 -->
   <div id="toastBanner" class="absolute top-24 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-300 opacity-0 -translate-y-4">
     <div class="bg-slate-900/95 text-white border-2 border-amber-400 px-4 py-2 rounded-2xl shadow-2xl font-black text-xs sm:text-sm flex items-center gap-2">
       <span>✨</span>
@@ -1943,8 +1941,11 @@
         rObj.schedule.forEach(s => {
           if (!s || !s.timeSlot) return;
           const dStr = s.date || fallbackDate;
-          const key = `${rId}__${dStr}__${s.timeSlot}`;
-          if (marks[key] && s.status !== 'completed') {
+          const taskToken = s.questId || s.title || '';
+          const specificKey = taskToken ? `${rId}__${dStr}__${s.timeSlot}__${taskToken}` : null;
+          const legacyKey = `${rId}__${dStr}__${s.timeSlot}`;
+          const legacyMatch = marks[legacyKey] && (!marks[legacyKey].title || marks[legacyKey].title === s.title);
+          if (((specificKey && marks[specificKey]) || legacyMatch) && s.status !== 'completed') {
             s.status = 'completed';
           }
         });
@@ -6301,7 +6302,8 @@
       item.date = itemDateStr;
       item.status = 'pending_review';
       if (!roomData.pendingReviews) roomData.pendingReviews = {};
-      const prKey = `${currentRoleId}__${itemDateStr}__${slot}`;
+      const taskToken = item.questId || item.title || '';
+      const prKey = taskToken ? `${currentRoleId}__${itemDateStr}__${slot}__${taskToken}` : `${currentRoleId}__${itemDateStr}__${slot}`;
       roomData.pendingReviews[prKey] = {
         key: prKey,
         kidId: currentRoleId,
@@ -6309,6 +6311,7 @@
         timeSlot: slot,
         date: itemDateStr,
         zone: item.zone,
+        questId: item.questId || null,
         title: item.title,
         submittedAt: Date.now()
       };
@@ -6744,9 +6747,12 @@
           Object.values(roomData.pendingReviews || {}).forEach(pr => {
             if (!pr || !pr.kidId || !pr.timeSlot) return;
             const dStr = pr.date || getTodayDateString();
-            const k = `${pr.kidId}__${dStr}__${pr.timeSlot}`;
+            const tTok = pr.questId || pr.title || '';
+            const k = tTok ? `${pr.kidId}__${dStr}__${pr.timeSlot}__${tTok}` : `${pr.kidId}__${dStr}__${pr.timeSlot}`;
             if (seenKeys.has(k)) return;
-            if (roomData.kingApprovedMarks && roomData.kingApprovedMarks[k]) return;
+            const legK = `${pr.kidId}__${dStr}__${pr.timeSlot}`;
+            const legApproved = roomData.kingApprovedMarks && roomData.kingApprovedMarks[legK] && (!roomData.kingApprovedMarks[legK].title || roomData.kingApprovedMarks[legK].title === pr.title);
+            if ((roomData.kingApprovedMarks && roomData.kingApprovedMarks[k]) || legApproved) return;
             seenKeys.add(k);
             allPendingList.push({ ...pr, date: dStr });
           });
@@ -6754,7 +6760,8 @@
             (k.schedule || []).forEach(s => {
               if (!s || s.status !== 'pending_review') return;
               const dStr = s.date || k.scheduleDate || getTodayDateString();
-              const kKey = `${kId}__${dStr}__${s.timeSlot}`;
+              const tTok = s.questId || s.title || '';
+              const kKey = tTok ? `${kId}__${dStr}__${s.timeSlot}__${tTok}` : `${kId}__${dStr}__${s.timeSlot}`;
               if (seenKeys.has(kKey)) return;
               seenKeys.add(kKey);
               allPendingList.push({ kidId: kId, kidName: k.customName || kId, timeSlot: s.timeSlot, date: dStr, zone: s.zone, title: s.title });
@@ -6770,7 +6777,7 @@
                 ${allPendingList.map(p => `
                   <div class="bg-slate-900/95 border border-amber-400/70 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
                     <span class="text-xs sm:text-sm font-black text-amber-100">👤 ${p.kidName} · 📅 ${p.date} · ⏰ ${p.timeSlot} · ${zoneLabelMapAll[p.zone] || '📌任務'} · ${p.title}</span>
-                    <button onclick="approveKidTask('${p.kidId}', '${p.timeSlot}')" class="rpg-btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs px-3 py-1.5 rounded-xl cursor-pointer shrink-0">
+                    <button onclick="approveKidTask('${p.kidId}', '${p.timeSlot}', '${escJsAttr(p.questId || p.title || '')}')" class="rpg-btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs px-3 py-1.5 rounded-xl cursor-pointer shrink-0">
                       ✅ 核准發獎
                     </button>
                   </div>
@@ -6851,7 +6858,7 @@
                                         return `
                                           <div class="bg-amber-500/15 border border-amber-400/60 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
                                             <span class="text-xs sm:text-sm font-black text-amber-200">⏳ ⏰ ${item.timeSlot} · ${zTag} · ${item.title}</span>
-                                            <button onclick="approveKidTask('${kId}', '${item.timeSlot}')" class="rpg-btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs px-3 py-1.5 rounded-xl cursor-pointer shrink-0">
+                                            <button onclick="approveKidTask('${kId}', '${item.timeSlot}', '${escJsAttr(item.questId || item.title || '')}')" class="rpg-btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs px-3 py-1.5 rounded-xl cursor-pointer shrink-0">
                                               ✅ 核准發獎
                                             </button>
                                           </div>
@@ -7340,20 +7347,28 @@
       showToast(`🗑️ 已刪除角色【${name}】`);
     };
 
-    window.approveKidTask = async function(kidId, slot) {
+    window.approveKidTask = async function(kidId, slot, taskTokenParam = '') {
       const k = roomData.roles[kidId];
       if (!k) return;
-      let item = k.schedule?.find(s => s.timeSlot === slot && s.status === 'pending_review') || k.schedule?.find(s => s.timeSlot === slot);
+      const matchesToken = (s) => {
+        if (!taskTokenParam) return true;
+        return (s.questId || s.title || '') === taskTokenParam || s.title === taskTokenParam;
+      };
+      let item = k.schedule?.find(s => s.timeSlot === slot && s.status === 'pending_review' && matchesToken(s));
       // 若 schedule 裡暫時找不到該筆（例如跨日或同步延遲），從 pendingReviews 暫存佇列救回
       const prMap = roomData.pendingReviews || {};
-      const matchedPrKey = Object.keys(prMap).find(pk => prMap[pk] && prMap[pk].kidId === kidId && prMap[pk].timeSlot === slot);
+      const matchedPrKey = Object.keys(prMap).find(pk => {
+        const pr = prMap[pk];
+        return pr && pr.kidId === kidId && pr.timeSlot === slot && matchesToken(pr);
+      });
       if (!item && matchedPrKey) {
         const prObj = prMap[matchedPrKey];
-        item = { timeSlot: prObj.timeSlot, date: prObj.date || getTodayDateString(), zone: prObj.zone, title: prObj.title, status: 'pending_review' };
+        item = { timeSlot: prObj.timeSlot, date: prObj.date || getTodayDateString(), zone: prObj.zone, questId: prObj.questId || null, title: prObj.title, status: 'pending_review' };
         if (!Array.isArray(k.schedule)) k.schedule = [];
         k.schedule.push(item);
       }
-      if (!item) return;
+      // 防呆：找不到或已經是 completed 就直接擋掉，避免連點或重複核准
+      if (!item || item.status === 'completed') return;
       item.status = 'completed';
       markRecentRoleTaskGuard(kidId, 6000);
 
@@ -7443,7 +7458,8 @@
       const itemDateStr = item.date || k.scheduleDate || getTodayDateString();
       item.date = itemDateStr;
       if (!roomData.kingApprovedMarks) roomData.kingApprovedMarks = {};
-      const markKey = `${kidId}__${itemDateStr}__${slot}`;
+      const taskTokenForMark = item.questId || item.title || '';
+      const markKey = taskTokenForMark ? `${kidId}__${itemDateStr}__${slot}__${taskTokenForMark}` : `${kidId}__${itemDateStr}__${slot}`;
       const markObj = {
         approvedAt: Date.now(),
         title: item.title,
