@@ -2108,6 +2108,8 @@
         if (isLoggedIn) {
           checkAndShowKingApprovalAlerts();
           updateHud();
+          if (!document.getElementById('scheduleModal')?.classList.contains('hidden')) renderScheduleModal();
+          if (!document.getElementById('reviewModal')?.classList.contains('hidden')) renderReviewCenter();
         }
       }, (snapErr) => {
         reportCloudSyncError(snapErr);
@@ -6290,28 +6292,46 @@
       const quest = roomData.quests.find(q => q.id === questId);
       if (!me || !quest) return;
       if (!Array.isArray(me.schedule)) me.schedule = [];
+      const todayStr = getTodayDateString();
       me.schedule = me.schedule.filter(s => s.timeSlot !== slot);
       me.schedule.push({
         timeSlot: slot,
+        date: todayStr,
         questId: quest.id,
         zone: quest.zone,
         title: quest.title,
         status: 'planned'
       });
+      me._rev = (Number(me._rev) || 0) + 1;
+      me.updatedAt = Date.now();
+      me.lastSeen = Date.now();
+      markRecentRoleTaskGuard(currentRoleId, 6000);
       sfx.playInteract();
-      await saveRoomState(false);
       renderScheduleModal();
+      updateHud();
       showToast(`📅 已將【${quest.title}】排入 ${slot}！`);
+      try {
+        localStorage.setItem(`starlight_room_${currentRoomId}`, JSON.stringify(roomData));
+      } catch (e) {}
+      await saveRoomState(false);
     };
 
     window.removeScheduleSlot = async function(slot) {
       const me = roomData.roles[currentRoleId];
       if (!me || !Array.isArray(me.schedule)) return;
       me.schedule = me.schedule.filter(s => s.timeSlot !== slot);
+      me._rev = (Number(me._rev) || 0) + 1;
+      me.updatedAt = Date.now();
+      me.lastSeen = Date.now();
+      markRecentRoleTaskGuard(currentRoleId, 6000);
       sfx.playNav();
-      await saveRoomState(false);
       renderScheduleModal();
+      updateHud();
       showToast(`🗑️ 已取消 ${slot} 的任務安排！`);
+      try {
+        localStorage.setItem(`starlight_room_${currentRoomId}`, JSON.stringify(roomData));
+      } catch (e) {}
+      await saveRoomState(false);
     };
 
     window.submitScheduleForReview = async function(slot) {
