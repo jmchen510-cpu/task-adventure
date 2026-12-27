@@ -2037,9 +2037,13 @@
               roomData.kingApprovedMarks = { ...(incoming.kingApprovedMarks || {}), ...(roomData.kingApprovedMarks || {}) };
             }
             if (incoming.pendingReviews) {
-              const mergedPR = { ...(incoming.pendingReviews || {}), ...(roomData.pendingReviews || {}) };
+              const mergedPR = { ...(roomData.pendingReviews || {}), ...(incoming.pendingReviews || {}) };
               Object.keys(roomData.kingApprovedMarks || {}).forEach(mk => {
-                delete mergedPR[mk];
+                const mkObj = roomData.kingApprovedMarks[mk];
+                const prObj = mergedPR[mk];
+                if (prObj && (!mkObj || !mkObj.approvedAt || Number(prObj.submittedAt || 0) <= Number(mkObj.approvedAt))) {
+                  delete mergedPR[mk];
+                }
               });
               roomData.pendingReviews = mergedPR;
             }
@@ -5079,8 +5083,10 @@
         document.getElementById('zoneModalSubtitle').textContent = '完成專業／課業任務解鎖電腦時間，發亮點擊再領 +10 金幣！';
         const pcProg = ensurePcStageState(me);
         const sess = me.pcSession || { active: false, remainingSeconds: 0 };
-        const mins = Math.floor((sess.remainingSeconds || 0) / 60);
-        const secs = (sess.remainingSeconds || 0) % 60;
+        const liveRem = getPcRemainingSeconds(sess);
+        sess.remainingSeconds = liveRem;
+        const mins = Math.floor(liveRem / 60);
+        const secs = liveRem % 60;
 
         const stageNum = pcProg.stage; // 1, 2, 3...
         const reqCount = stageNum === 1 ? 2 : 1;
@@ -5341,6 +5347,18 @@
       return roleObj.pcStageProgress;
     }
 
+    function getPcRemainingSeconds(sess) {
+      if (!sess || !sess.active) return 0;
+      if (typeof sess.endTime === 'number' && sess.endTime > 0) {
+        return Math.max(0, Math.ceil((sess.endTime - Date.now()) / 1000));
+      }
+      const rem = Math.max(0, Number(sess.remainingSeconds || 0));
+      if (rem > 0) {
+        sess.endTime = Date.now() + rem * 1000;
+      }
+      return rem;
+    }
+
     window.claimPcStageReward = async function() {
       const me = roomData.roles[currentRoleId];
       if (!me) return;
@@ -5355,10 +5373,12 @@
       }
 
       const addSeconds = rewardHours * 3600;
-      const curRem = (me.pcSession && me.pcSession.active && me.pcSession.remainingSeconds > 0) ? me.pcSession.remainingSeconds : 0;
+      const curRem = getPcRemainingSeconds(me.pcSession);
+      const totalSeconds = curRem + addSeconds;
       me.pcSession = {
         active: true,
-        remainingSeconds: curRem + addSeconds,
+        remainingSeconds: totalSeconds,
+        endTime: Date.now() + totalSeconds * 1000,
         isExtendedPhase: false
       };
 
@@ -6756,8 +6776,12 @@
             const tTok = pr.questId || pr.title || '';
             const k = tTok ? `${pr.kidId}__${dStr}__${pr.timeSlot}__${tTok}` : `${pr.kidId}__${dStr}__${pr.timeSlot}`;
             const legK = `${pr.kidId}__${dStr}__${pr.timeSlot}`;
-            const legApproved = roomData.kingApprovedMarks && roomData.kingApprovedMarks[legK] && (!roomData.kingApprovedMarks[legK].title || roomData.kingApprovedMarks[legK].title === pr.title);
-            if ((roomData.kingApprovedMarks && roomData.kingApprovedMarks[k]) || legApproved) return;
+            const markSpec = roomData.kingApprovedMarks && roomData.kingApprovedMarks[k];
+            const markLeg = roomData.kingApprovedMarks && roomData.kingApprovedMarks[legK];
+            const prSubAt = Number(pr.submittedAt || 0);
+            const specApproved = markSpec && (!markSpec.approvedAt || prSubAt <= Number(markSpec.approvedAt));
+            const legApproved = markLeg && (!markLeg.title || markLeg.title === pr.title) && (!markLeg.approvedAt || prSubAt <= Number(markLeg.approvedAt));
+            if (specApproved || legApproved) return;
             seenKeys.add(dedupKey);
             allPendingList.push({ ...pr, date: dStr });
           });
@@ -7719,10 +7743,12 @@
 
       const pcBox = document.getElementById('hudPcTimerBox');
       const sess = me.pcSession;
-      if (pcBox && sess && sess.active && sess.remainingSeconds > 0) {
+      const hudRem = getPcRemainingSeconds(sess);
+      if (sess) sess.remainingSeconds = hudRem;
+      if (pcBox && sess && sess.active && hudRem > 0) {
         pcBox.classList.remove('hidden');
-        const m = Math.floor(sess.remainingSeconds / 60);
-        const s = sess.remainingSeconds % 60;
+        const m = Math.floor(hudRem / 60);
+        const s = hudRem % 60;
         document.getElementById('hudPcCountdown').textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
       } else if (pcBox) {
         pcBox.classList.add('hidden');
@@ -9371,10 +9397,9 @@
       if (!isLoggedIn) return;
       const me = roomData.roles?.[currentRoleId];
       if (!me || !me.pcSession || !me.pcSession.active) return;
-      const rem = Number(me.pcSession.remainingSeconds || 0);
-      if (rem > 0) {
-        me.pcSession.remainingSeconds = Math.max(0, rem - 1);
-        const nextRem = me.pcSession.remainingSeconds;
+      const nextRem = getPcRemainingSeconds(me.pcSession);
+      me.pcSession.remainingSeconds = nextRem;
+      if (true) {
         const m = Math.floor(nextRem / 60);
         const s = nextRem % 60;
         const fmt = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
