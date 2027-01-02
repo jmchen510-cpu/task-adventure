@@ -551,13 +551,7 @@
           🟡 閃子彈
         </button>
 
-        <!-- 遊戲排行榜：滑鼠移上去查看第一名與第二名創紀錄者 -->
-        <div class="relative group inline-block">
-          <button type="button" class="px-2.5 py-1.5 rounded-xl font-black text-xs bg-indigo-900/90 text-amber-300 border border-amber-400/60 cursor-default">
-            🏆 排行榜 (第1·2名)
-          </button>
-          <div id="arcadeLeaderboardHoverCard" class="hidden group-hover:block fixed right-3 top-1/2 -translate-y-1/2 w-72 sm:w-80 bg-slate-950/98 border-2 border-amber-400 rounded-2xl p-3 text-left shadow-[0_20px_50px_rgba(0,0,0,0.95)] z-[70] space-y-2 text-xs max-h-[75vh] overflow-y-auto">
-            <div class="font-black text-amber-300 border-b border-slate-800 pb-1">👑 遊玩場排名榜（第 1 名 & 第 2 名）</div>
+
 <!-- 遊戲排行榜：滑鼠移上去查看第一名與第二名創紀錄者 -->
         <div class="relative group inline-block">
           <button type="button" class="px-2.5 py-1.5 rounded-xl font-black text-xs bg-indigo-900/90 text-amber-300 border border-amber-400/60 cursor-default">
@@ -567,14 +561,20 @@
             <div class="font-black text-amber-300 border-b border-slate-800 pb-1">
               👑 遊玩場排名榜（第 1 名 & 第 2 名）
               <div id="arcadeResetCountdownCard" class="text-[11px] text-emerald-300 font-bold mt-0.5"></div>
+<div class="font-black text-amber-300 border-b border-slate-800 pb-1 flex items-center justify-between gap-2">
+              <div>
+                👑 遊玩場排名榜（第 1 名 & 第 2 名）
+                <div id="arcadeResetCountdownCard" class="text-[11px] text-emerald-300 font-bold mt-0.5"></div>
+              </div>
+              <button id="btnManualResetLeaderboard" type="button" onclick="manualResetArcadeLeaderboard()" class="hidden px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-black cursor-pointer shrink-0">
+                🔄 重製
+              </button>
+            </div>
             </div>
             <div id="leaderboardHoverRows" class="space-y-2 text-slate-200 font-bold"></div>
           </div>
         </div>
-            <div id="leaderboardHoverRows" class="space-y-2 text-slate-200 font-bold"></div>
-          </div>
-        </div>
-      </div>
+
 
       <div id="arcadeStairsPanel" class="p-2.5 sm:p-3 flex flex-col items-center gap-2 overflow-y-auto flex-1">
         <div class="w-full flex flex-wrap items-center justify-between gap-2 bg-slate-950/90 border border-slate-700 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-black">
