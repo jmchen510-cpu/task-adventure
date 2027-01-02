@@ -321,7 +321,12 @@
           <span>國王後台</span>
           <span id="hudTotalPendingBadge" class="font-game bg-amber-300 text-slate-950 px-1.5 py-0.5 rounded-full text-[11px] font-black">0</span>
         </button>
-<button id="btnToggleBgm" onclick="toggleBgm()" class="rpg-btn bg-slate-800/95 hover:bg-slate-700 text-amber-300 font-black text-xs px-2.5 py-2 rounded-xl border-b-4 border-slate-950 shadow-lg cursor-pointer">
+
+        <button id="btnTogglePause" onclick="toggleGamePause()" class="rpg-btn bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs px-2.5 py-2 rounded-xl border-b-4 border-amber-700 shadow-lg cursor-pointer">
+          ⏸️ 暫停
+        </button>
+
+        <button id="btnToggleBgm" onclick="toggleBgm()" class="rpg-btn bg-slate-800/95 hover:bg-slate-700 text-amber-300 font-black text-xs px-2.5 py-2 rounded-xl border-b-4 border-slate-950 shadow-lg cursor-pointer">
           🎵 音樂開
         </button>
 
@@ -391,7 +396,20 @@
       </button>
     </div>
   </div>
-<!-- 提示橫幅 -->
+
+  <!-- 遊戲暫停遮罩 -->
+  <div id="gamePauseOverlay" class="absolute inset-0 z-40 bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-slate-900 border-4 border-amber-400 rounded-3xl max-w-sm w-full p-6 text-center text-white shadow-2xl space-y-4">
+      <div class="text-5xl">⏸️</div>
+      <h2 class="font-black text-2xl text-amber-300">遊戲已暫停</h2>
+      <p class="text-xs sm:text-sm text-slate-300 font-bold">角色移動、粒子特效與電腦倒數已暫停，準備好隨時繼續！</p>
+      <button onclick="toggleGamePause()" class="rpg-btn w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-lime-400 text-slate-950 font-black text-base border-b-4 border-emerald-700 cursor-pointer">
+        ▶️ 開始繼續
+      </button>
+    </div>
+  </div>
+
+  <!-- 提示橫幅 -->
   <div id="toastBanner" class="absolute top-24 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-300 opacity-0 -translate-y-4">
     <div class="bg-slate-900/95 text-white border-2 border-amber-400 px-4 py-2 rounded-2xl shadow-2xl font-black text-xs sm:text-sm flex items-center gap-2">
       <span>✨</span>
@@ -554,18 +572,10 @@
         <!-- 遊戲排行榜：滑鼠移上去查看第一名與第二名創紀錄者 -->
         <div class="relative group inline-block">
           <button type="button" class="px-2.5 py-1.5 rounded-xl font-black text-xs bg-indigo-900/90 text-amber-300 border border-amber-400/60 cursor-default">
-            🏆 排行榜 (第1·2名) <span id="arcadeResetCountdownBtn" class="text-[11px] text-emerald-300 ml-1"></span>
+            🏆 排行榜 (第1·2名)
           </button>
           <div id="arcadeLeaderboardHoverCard" class="hidden group-hover:block fixed right-3 top-1/2 -translate-y-1/2 w-72 sm:w-80 bg-slate-950/98 border-2 border-amber-400 rounded-2xl p-3 text-left shadow-[0_20px_50px_rgba(0,0,0,0.95)] z-[70] space-y-2 text-xs max-h-[75vh] overflow-y-auto">
-            <div class="font-black text-amber-300 border-b border-slate-800 pb-1 flex items-center justify-between gap-2">
-              <div>
-                👑 遊玩場排名榜（第 1 名 & 第 2 名）
-                <div id="arcadeResetCountdownCard" class="text-[11px] text-emerald-300 font-bold mt-0.5"></div>
-              </div>
-              <button id="btnManualResetLeaderboard" type="button" onclick="manualResetArcadeLeaderboard()" class="hidden px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-black cursor-pointer shrink-0">
-                🔄 重製
-              </button>
-            </div>
+            <div class="font-black text-amber-300 border-b border-slate-800 pb-1">👑 遊玩場排名榜（第 1 名 & 第 2 名）</div>
             <div id="leaderboardHoverRows" class="space-y-2 text-slate-200 font-bold"></div>
           </div>
         </div>
@@ -754,6 +764,7 @@
 
   </div><!-- end #appViewportFrame -->
 
+  <!-- ==================== FIREBASE & GAME ENGINE SCRIPT ==================== -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
@@ -1358,9 +1369,7 @@
       ]);
       const renamedTasks = {
         '當天晚上 10:15 前上床睡覺': '當天或前一點晚上10:15 前上床睡覺',
-        '使用電腦、手機或平板超過 45 分鐘休息 30 秒(1次就可以)': '使用電腦、手機或平板超過 45 分鐘休息 1 分鐘(1次就可以)',
-        '練習硬筆書法或毛筆字 20 分鐘（注意筆順與結構）': '練習寫字 抄課文1面 並注意大小及美觀',
-        '使用GEMINI生成 1 個伊索寓言故事並說給大人聽': '使用Gemini生成1個伊索寓言故事的漫畫(4格漫畫或長篇漫畫都可以),然後說給大人聽'
+        '使用電腦、手機或平板超過 45 分鐘休息 30 秒(1次就可以)': '使用電腦、手機或平板超過 45 分鐘休息 1 分鐘(1次就可以)'
       };
 
       let migrated = false;
@@ -1527,187 +1536,6 @@
         second: uniqueRanked[1] || { ...def }
       };
     }
-// ==================== 排行榜固定每 14 天自動重置邏輯 ====================
-    const ARCADE_RESET_BASE_MS = new Date(2027, 0, 3, 0, 0, 0).getTime(); // 2027/1/3 00:00 第一次洗掉
-    const ARCADE_RESET_PERIOD_MS = 14 * 24 * 60 * 60 * 1000; // 每 14 天重置一次
-
-    function getArcadeResetInfo() {
-      const now = Date.now();
-      let currentCycleId = 0;
-      let nextResetMs = ARCADE_RESET_BASE_MS;
-
-      if (now >= ARCADE_RESET_BASE_MS) {
-        const elapsed = now - ARCADE_RESET_BASE_MS;
-        currentCycleId = Math.floor(elapsed / ARCADE_RESET_PERIOD_MS) + 1;
-        nextResetMs = ARCADE_RESET_BASE_MS + currentCycleId * ARCADE_RESET_PERIOD_MS;
-      }
-
-      const diffMs = Math.max(0, nextResetMs - now);
-      const days = Math.floor(diffMs / 86400000);
-      const hours = Math.floor((diffMs % 86400000) / 3600000);
-      const mins = Math.floor((diffMs % 3600000) / 60000);
-      const secs = Math.floor((diffMs % 60000) / 1000);
-      const nextDate = new Date(nextResetMs);
-      const nextDateStr = `${nextDate.getMonth() + 1}/${nextDate.getDate()}`;
-
-      return {
-        currentCycleId,
-        nextResetMs,
-        nextDateStr,
-        countdownText: `${days}天 ${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
-      };
-    }
-
-    function createEmptyArcadeLeaderboard() {
-      return {
-        stairs: {
-          first: { name: '尚未紀錄', score: 0, label: 'B0' },
-          second: { name: '尚未紀錄', score: 0, label: 'B0' }
-        },
-        match: {
-          first: { name: '尚未紀錄', score: 999, label: '尚未完成' },
-          second: { name: '尚未紀錄', score: 999, label: '尚未完成' }
-        },
-        icecream: {
-          first: { name: '尚未紀錄', score: 0, label: '0 球' },
-          second: { name: '尚未紀錄', score: 0, label: '0 球' }
-        },
-        maze: {
-          first: { name: '尚未紀錄', score: 999999, label: '尚未通關' },
-          second: { name: '尚未紀錄', score: 999999, label: '尚未通關' }
-        },
-        dodge: {
-          first: { name: '尚未紀錄', score: 0, label: '0.0 秒' },
-          second: { name: '尚未紀錄', score: 0, label: '0.0 秒' }
-        }
-      };
-    }
-
-    function checkAndResetArcadeLeaderboardIfNeeded() {
-      const info = getArcadeResetInfo();
-      const savedCycle = Number(roomData.arcadeLeaderboardCycle || 0);
-      if (info.currentCycleId > savedCycle) {
-        roomData.arcadeLeaderboardCycle = info.currentCycleId;
-        roomData.arcadeLeaderboard = createEmptyArcadeLeaderboard();
-        if (typeof arcadeRecords !== 'undefined') {
-          Object.assign(arcadeRecords, roomData.arcadeLeaderboard);
-        }
-        try {
-          localStorage.setItem(`starlight_room_${currentRoomId}`, JSON.stringify(roomData));
-        } catch (e) {}
-        if (typeof renderLeaderboardHoverRows === 'function') {
-          renderLeaderboardHoverRows();
-        }
-        if (typeof showToast === 'function' && isLoggedIn) {
-          showToast(`🔄 排行榜每 14 天定期重置完成！下次重置：${info.nextDateStr}`);
-        }
-        return true;
-      }
-      return false;
-    }
-
-    function updateArcadeResetCountdownUI() {
-      const info = getArcadeResetInfo();
-      const btnEl = document.getElementById('arcadeResetCountdownBtn');
-      const cardEl = document.getElementById('arcadeResetCountdownCard');
-      if (btnEl) btnEl.textContent = `(重置倒數 ${info.countdownText})`;
-      if (cardEl) cardEl.textContent = `⏳ 下次重置：${info.nextDateStr}（倒數 ${info.countdownText}）`;
-      checkAndResetArcadeLeaderboardIfNeeded();
-    }
-
-    setInterval(updateArcadeResetCountdownUI, 1000);
-    // ==================== 排行榜固定每 14 天倒數顯示 + 國王手動重製 ====================
-    const ARCADE_RESET_BASE_MS = new Date(2027, 0, 3, 0, 0, 0).getTime(); // 2027/1/3 00:00 基準
-    const ARCADE_RESET_PERIOD_MS = 14 * 24 * 60 * 60 * 1000; // 每 14 天週期
-
-    function getArcadeResetInfo() {
-      const now = Date.now();
-      let currentCycleId = 0;
-      let nextResetMs = ARCADE_RESET_BASE_MS;
-
-      if (now >= ARCADE_RESET_BASE_MS) {
-        const elapsed = now - ARCADE_RESET_BASE_MS;
-        currentCycleId = Math.floor(elapsed / ARCADE_RESET_PERIOD_MS) + 1;
-        nextResetMs = ARCADE_RESET_BASE_MS + currentCycleId * ARCADE_RESET_PERIOD_MS;
-      }
-
-      const diffMs = Math.max(0, nextResetMs - now);
-      const days = Math.floor(diffMs / 86400000);
-      const hours = Math.floor((diffMs % 86400000) / 3600000);
-      const mins = Math.floor((diffMs % 3600000) / 60000);
-      const secs = Math.floor((diffMs % 60000) / 1000);
-      const nextDate = new Date(nextResetMs);
-      const nextDateStr = `${nextDate.getMonth() + 1}/${nextDate.getDate()}`;
-
-      return {
-        currentCycleId,
-        nextResetMs,
-        nextDateStr,
-        countdownText: `${days}天 ${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
-      };
-    }
-
-    function createEmptyArcadeLeaderboard() {
-      return {
-        stairs: {
-          first: { name: '尚未紀錄', score: 0, label: 'B0' },
-          second: { name: '尚未紀錄', score: 0, label: 'B0' }
-        },
-        match: {
-          first: { name: '尚未紀錄', score: 999, label: '尚未完成' },
-          second: { name: '尚未紀錄', score: 999, label: '尚未完成' }
-        },
-        icecream: {
-          first: { name: '尚未紀錄', score: 0, label: '0 球' },
-          second: { name: '尚未紀錄', score: 0, label: '0 球' }
-        },
-        maze: {
-          first: { name: '尚未紀錄', score: 999999, label: '尚未通關' },
-          second: { name: '尚未紀錄', score: 999999, label: '尚未通關' }
-        },
-        dodge: {
-          first: { name: '尚未紀錄', score: 0, label: '0.0 秒' },
-          second: { name: '尚未紀錄', score: 0, label: '0.0 秒' }
-        }
-      };
-    }
-
-    function updateArcadeResetCountdownUI() {
-      const info = getArcadeResetInfo();
-      const btnEl = document.getElementById('arcadeResetCountdownBtn');
-      const cardEl = document.getElementById('arcadeResetCountdownCard');
-      const resetBtn = document.getElementById('btnManualResetLeaderboard');
-      if (btnEl) btnEl.textContent = `(重置倒數 ${info.countdownText})`;
-      if (cardEl) cardEl.textContent = `⏳ 下次重置：${info.nextDateStr}（倒數 ${info.countdownText}）`;
-      if (resetBtn) resetBtn.classList.toggle('hidden', currentRoleId !== 'parent');
-    }
-
-    window.manualResetArcadeLeaderboard = async function() {
-      if (currentRoleId !== 'parent') return;
-      if (!window.confirm('確定要現在重製遊戲排行榜嗎？（會清空目前紀錄）')) return;
-
-      const info = getArcadeResetInfo();
-      roomData.arcadeLeaderboardCycle = info.currentCycleId;
-      roomData.arcadeLeaderboard = createEmptyArcadeLeaderboard();
-      if (typeof arcadeRecords !== 'undefined') {
-        Object.assign(arcadeRecords, roomData.arcadeLeaderboard);
-      }
-      if (typeof renderLeaderboardHoverRows === 'function') {
-        renderLeaderboardHoverRows();
-      }
-      try {
-        localStorage.setItem(`starlight_room_${currentRoomId}`, JSON.stringify(roomData));
-      } catch (e) {}
-      if (typeof saveRoomState === 'function') {
-        await saveRoomState(true);
-      }
-      if (typeof showToast === 'function') {
-        showToast('🔄 已手動重製遊戲排行榜！');
-      }
-    };
-
-    setInterval(updateArcadeResetCountdownUI, 1000);
-    setTimeout(updateArcadeResetCountdownUI, 0);
 
     function mergeArcadeLeaderboard(incomingBoard) {
       const defaults = createDefaultArcadeLeaderboard();
@@ -1727,9 +1555,9 @@
         const incPair = incomingBoard ? normalizeBoardGameEntry(incomingBoard[k], defPair, meta[k].lower) : curPair;
         let merged = mergeTopTwoSlots(curPair, incPair, meta[k].lower, meta[k].sentinel);
         // 若合併後第一名仍為預設「尚未紀錄」且有找回的第一名紀錄，自動補回
-        //if ((!merged.first || merged.first.name === '尚未紀錄' || !merged.first.score) && defPair.first && defPair.first.name !== '尚未紀錄') {
-        //  merged.first = { ...defPair.first };
-        // }
+        if ((!merged.first || merged.first.name === '尚未紀錄' || !merged.first.score) && defPair.first && defPair.first.name !== '尚未紀錄') {
+          merged.first = { ...defPair.first };
+        }
         roomData.arcadeLeaderboard[k] = merged;
       });
       Object.assign(arcadeRecords, roomData.arcadeLeaderboard);
@@ -1945,9 +1773,7 @@
             '當天或前一點晚上10:15 前上床睡覺',
             '使用電腦、手機或平板超過 45 分鐘休息 1 分鐘(1次就可以)',
             '補習時間前 15 分鐘自動提醒家長並準備出門',
-            '吃晚餐飯前洗澡且在睡前刷牙',
-            '寫完作業後自己從頭到尾檢查一遍再交給家長',
-            '寫作業時保持正確坐姿（眼睛離桌面 30 公分）且字跡工整不潦草'
+            '吃晚餐飯前洗澡且在睡前刷牙'
           ],
           skill: [
             '當天跳繩累計完成 200 下',
@@ -1957,8 +1783,8 @@
             '專心練習樂器（鋼琴、爵士鼓）10~15 分鐘',
             '完成一幅畫作(紙或平板都可以)並說明作畫動機',
             '動手製作一個作品（摺紙、立體卡片、黏土或紙娃娃配件）',
-            '練習寫字 抄課文1面 並注意大小及美觀',
-            '使用Gemini生成1個伊索寓言故事的漫畫(4格漫畫或長篇漫畫都可以),然後說給大人聽',
+            '練習硬筆書法或毛筆字 20 分鐘（注意筆順與結構）',
+            '使用GEMINI生成 1 個伊索寓言故事並說給大人聽',
             '練習中英文打字(國語或英語課本1~2面)',
             '完成一題數獨',
             '拍攝並剪輯一段 10 秒以上的生活小短片（並加上字幕或配樂）'
@@ -1980,6 +1806,8 @@
             '把今天學到的一個課業觀念講給家人聽',
             '展示一張考卷或作業上的所有錯誤，在課本上找到對應的地方',
             '自己列出上課聽不懂的 1個問題，並讓大人上課',
+            '寫作業時保持正確坐姿（眼睛離桌面 30 公分）且字跡工整不潦草',
+            '寫完作業後自己從頭到尾檢查一遍再交給家長',
             '複習上課內容 20 分鐘'
           ],
           pendingUnlock: [
@@ -2077,7 +1905,7 @@
         const prev = remotePlayerLocalRx[rId];
         const sig = `${rData.x}_${rData.y}_${rData.dir}_${rData._heartbeat || 0}_${rData._rev || 0}`;
         if (!prev) {
-          if (true) {
+          if ((rData.lastSeen || 0) > 0 || (rData._rev || 0) > 0) {
             remotePlayerLocalRx[rId] = { rxAt: now, sig };
             remotePlayerSmoothPos[rId] = { x: rData.x || 740, y: rData.y || 520 };
           }
@@ -2129,11 +1957,8 @@
         rObj.schedule.forEach(s => {
           if (!s || !s.timeSlot) return;
           const dStr = s.date || fallbackDate;
-          const taskToken = s.questId || s.title || '';
-          const specificKey = taskToken ? `${rId}__${dStr}__${s.timeSlot}__${taskToken}` : null;
-          const legacyKey = `${rId}__${dStr}__${s.timeSlot}`;
-          const legacyMatch = marks[legacyKey] && (!marks[legacyKey].title || marks[legacyKey].title === s.title);
-          if (((specificKey && marks[specificKey]) || legacyMatch) && s.status !== 'completed') {
+          const key = `${rId}__${dStr}__${s.timeSlot}`;
+          if (marks[key] && s.status !== 'completed') {
             s.status = 'completed';
           }
         });
@@ -2225,13 +2050,9 @@
               roomData.kingApprovedMarks = { ...(incoming.kingApprovedMarks || {}), ...(roomData.kingApprovedMarks || {}) };
             }
             if (incoming.pendingReviews) {
-              const mergedPR = { ...(roomData.pendingReviews || {}), ...(incoming.pendingReviews || {}) };
+              const mergedPR = { ...(incoming.pendingReviews || {}), ...(roomData.pendingReviews || {}) };
               Object.keys(roomData.kingApprovedMarks || {}).forEach(mk => {
-                const mkObj = roomData.kingApprovedMarks[mk];
-                const prObj = mergedPR[mk];
-                if (prObj && (!mkObj || !mkObj.approvedAt || Number(prObj.submittedAt || 0) <= Number(mkObj.approvedAt))) {
-                  delete mergedPR[mk];
-                }
+                delete mergedPR[mk];
               });
               roomData.pendingReviews = mergedPR;
             }
@@ -2296,8 +2117,6 @@
         if (isLoggedIn) {
           checkAndShowKingApprovalAlerts();
           updateHud();
-          if (!document.getElementById('scheduleModal')?.classList.contains('hidden')) renderScheduleModal();
-          if (!document.getElementById('reviewModal')?.classList.contains('hidden')) renderReviewCenter();
         }
       }, (snapErr) => {
         reportCloudSyncError(snapErr);
@@ -3401,8 +3220,8 @@
           });
         } else {
           const rxInfo = remotePlayerLocalRx[rId];
-          const isOnlineLocalRx = rxInfo && (now - rxInfo.rxAt < 180000);
-          const isOnlineWallClock = Math.abs(now - (rData.lastSeen || 0)) < 120000;
+          const isOnlineLocalRx = rxInfo && (now - rxInfo.rxAt < 120000);
+          const isOnlineWallClock = Math.abs(now - (rData.lastSeen || 0)) < 60000;
           if (isOnlineLocalRx || isOnlineWallClock) {
             const targetX = typeof rData.x === 'number' ? rData.x : 740;
             const targetY = typeof rData.y === 'number' ? rData.y : 520;
@@ -5273,10 +5092,8 @@
         document.getElementById('zoneModalSubtitle').textContent = '完成專業／課業任務解鎖電腦時間，發亮點擊再領 +10 金幣！';
         const pcProg = ensurePcStageState(me);
         const sess = me.pcSession || { active: false, remainingSeconds: 0 };
-        const liveRem = getPcRemainingSeconds(sess);
-        sess.remainingSeconds = liveRem;
-        const mins = Math.floor(liveRem / 60);
-        const secs = liveRem % 60;
+        const mins = Math.floor((sess.remainingSeconds || 0) / 60);
+        const secs = (sess.remainingSeconds || 0) % 60;
 
         const stageNum = pcProg.stage; // 1, 2, 3...
         const reqCount = stageNum === 1 ? 2 : 1;
@@ -5537,18 +5354,6 @@
       return roleObj.pcStageProgress;
     }
 
-    function getPcRemainingSeconds(sess) {
-      if (!sess || !sess.active) return 0;
-      if (typeof sess.endTime === 'number' && sess.endTime > 0) {
-        return Math.max(0, Math.ceil((sess.endTime - Date.now()) / 1000));
-      }
-      const rem = Math.max(0, Number(sess.remainingSeconds || 0));
-      if (rem > 0) {
-        sess.endTime = Date.now() + rem * 1000;
-      }
-      return rem;
-    }
-
     window.claimPcStageReward = async function() {
       const me = roomData.roles[currentRoleId];
       if (!me) return;
@@ -5563,12 +5368,10 @@
       }
 
       const addSeconds = rewardHours * 3600;
-      const curRem = getPcRemainingSeconds(me.pcSession);
-      const totalSeconds = curRem + addSeconds;
+      const curRem = (me.pcSession && me.pcSession.active && me.pcSession.remainingSeconds > 0) ? me.pcSession.remainingSeconds : 0;
       me.pcSession = {
         active: true,
-        remainingSeconds: totalSeconds,
-        endTime: Date.now() + totalSeconds * 1000,
+        remainingSeconds: curRem + addSeconds,
         isExtendedPhase: false
       };
 
@@ -6480,61 +6283,39 @@
       const quest = roomData.quests.find(q => q.id === questId);
       if (!me || !quest) return;
       if (!Array.isArray(me.schedule)) me.schedule = [];
-      const todayStr = getTodayDateString();
       me.schedule = me.schedule.filter(s => s.timeSlot !== slot);
       me.schedule.push({
         timeSlot: slot,
-        date: todayStr,
         questId: quest.id,
         zone: quest.zone,
         title: quest.title,
         status: 'planned'
       });
-      me._rev = (Number(me._rev) || 0) + 1;
-      me.updatedAt = Date.now();
-      me.lastSeen = Date.now();
-      markRecentRoleTaskGuard(currentRoleId, 6000);
       sfx.playInteract();
-      renderScheduleModal();
-      updateHud();
-      showToast(`📅 已將【${quest.title}】排入 ${slot}！`);
-      try {
-        localStorage.setItem(`starlight_room_${currentRoomId}`, JSON.stringify(roomData));
-      } catch (e) {}
       await saveRoomState(false);
+      renderScheduleModal();
+      showToast(`📅 已將【${quest.title}】排入 ${slot}！`);
     };
 
     window.removeScheduleSlot = async function(slot) {
       const me = roomData.roles[currentRoleId];
       if (!me || !Array.isArray(me.schedule)) return;
       me.schedule = me.schedule.filter(s => s.timeSlot !== slot);
-      me._rev = (Number(me._rev) || 0) + 1;
-      me.updatedAt = Date.now();
-      me.lastSeen = Date.now();
-      markRecentRoleTaskGuard(currentRoleId, 6000);
       sfx.playNav();
-      renderScheduleModal();
-      updateHud();
-      showToast(`🗑️ 已取消 ${slot} 的任務安排！`);
-      try {
-        localStorage.setItem(`starlight_room_${currentRoomId}`, JSON.stringify(roomData));
-      } catch (e) {}
       await saveRoomState(false);
+      renderScheduleModal();
+      showToast(`🗑️ 已取消 ${slot} 的任務安排！`);
     };
 
     window.submitScheduleForReview = async function(slot) {
       const me = roomData.roles[currentRoleId];
       const item = me?.schedule?.find(s => s.timeSlot === slot);
       if (!me || !item) return;
-      if (item.status === 'pending_review' || item.status === 'completed') {
-        return showToast('⚠️ 這個任務已經送出審核過了，不能重複送出喔！');
-      }
       const itemDateStr = item.date || me.scheduleDate || getTodayDateString();
       item.date = itemDateStr;
       item.status = 'pending_review';
       if (!roomData.pendingReviews) roomData.pendingReviews = {};
-      const taskToken = item.questId || item.title || '';
-      const prKey = taskToken ? `${currentRoleId}__${itemDateStr}__${slot}__${taskToken}` : `${currentRoleId}__${itemDateStr}__${slot}`;
+      const prKey = `${currentRoleId}__${itemDateStr}__${slot}`;
       roomData.pendingReviews[prKey] = {
         key: prKey,
         kidId: currentRoleId,
@@ -6542,7 +6323,6 @@
         timeSlot: slot,
         date: itemDateStr,
         zone: item.zone,
-        questId: item.questId || null,
         title: item.title,
         submittedAt: Date.now()
       };
@@ -6917,11 +6697,11 @@
     function getKidTotalStats(k) {
       ensureKidCompletionSchema(k);
       const today = getTodayDateString();
-      const schedTodayDone = (k.schedule || []).filter(s => s && s.status === 'completed' && (!s.date || s.date === today || s.approvedDate === today));
+      const schedTodayDone = (k.schedule || []).filter(s => s && s.status === 'completed' && (!s.date || s.date === today));
+      const todayTotal = Math.max(Number(k.dailyCompletedStats?.count || 0), schedTodayDone.length);
       const daily = Math.max(Number(k.dailyCompletedStats?.daily || 0), schedTodayDone.filter(s => s.zone === 'daily').length);
       const skill = Math.max(Number(k.dailyCompletedStats?.skill || 0), schedTodayDone.filter(s => s.zone === 'skill').length);
       const study = Math.max(Number(k.dailyCompletedStats?.study || 0), schedTodayDone.filter(s => s.zone === 'study').length);
-      const todayTotal = Math.max(Number(k.dailyCompletedStats?.count || 0), schedTodayDone.length, daily + skill + study);
       const total = Number(k.totalCompletedTasks || 0);
       return { total, todayTotal, daily, skill, study };
     }
@@ -6975,32 +6755,23 @@
           const zoneLabelMapAll = { daily: '🧸日常(+5🪙)', skill: '⚒️專業(+10🪙)', study: '🦉課業(+20🪙)' };
           const allPendingList = [];
           const seenKeys = new Set();
-          const makeDedupKey = (kidId, dStr, timeSlot, title) => `${kidId}__${dStr}__${timeSlot}__${(title || '').trim()}`;
           Object.values(roomData.pendingReviews || {}).forEach(pr => {
             if (!pr || !pr.kidId || !pr.timeSlot) return;
             const dStr = pr.date || getTodayDateString();
-            const dedupKey = makeDedupKey(pr.kidId, dStr, pr.timeSlot, pr.title);
-            if (seenKeys.has(dedupKey)) return;
-            const tTok = pr.questId || pr.title || '';
-            const k = tTok ? `${pr.kidId}__${dStr}__${pr.timeSlot}__${tTok}` : `${pr.kidId}__${dStr}__${pr.timeSlot}`;
-            const legK = `${pr.kidId}__${dStr}__${pr.timeSlot}`;
-            const markSpec = roomData.kingApprovedMarks && roomData.kingApprovedMarks[k];
-            const markLeg = roomData.kingApprovedMarks && roomData.kingApprovedMarks[legK];
-            const prSubAt = Number(pr.submittedAt || 0);
-            const specApproved = markSpec && (!markSpec.approvedAt || prSubAt <= Number(markSpec.approvedAt));
-            const legApproved = markLeg && (!markLeg.title || markLeg.title === pr.title) && (!markLeg.approvedAt || prSubAt <= Number(markLeg.approvedAt));
-            if (specApproved || legApproved) return;
-            seenKeys.add(dedupKey);
+            const k = `${pr.kidId}__${dStr}__${pr.timeSlot}`;
+            if (seenKeys.has(k)) return;
+            if (roomData.kingApprovedMarks && roomData.kingApprovedMarks[k]) return;
+            seenKeys.add(k);
             allPendingList.push({ ...pr, date: dStr });
           });
           kidEntries.forEach(([kId, k]) => {
             (k.schedule || []).forEach(s => {
               if (!s || s.status !== 'pending_review') return;
               const dStr = s.date || k.scheduleDate || getTodayDateString();
-              const dedupKey = makeDedupKey(kId, dStr, s.timeSlot, s.title);
-              if (seenKeys.has(dedupKey)) return;
-              seenKeys.add(dedupKey);
-              allPendingList.push({ kidId: kId, kidName: k.customName || kId, timeSlot: s.timeSlot, date: dStr, zone: s.zone, questId: s.questId || null, title: s.title });
+              const kKey = `${kId}__${dStr}__${s.timeSlot}`;
+              if (seenKeys.has(kKey)) return;
+              seenKeys.add(kKey);
+              allPendingList.push({ kidId: kId, kidName: k.customName || kId, timeSlot: s.timeSlot, date: dStr, zone: s.zone, title: s.title });
             });
           });
           if (allPendingList.length === 0) return '';
@@ -7013,7 +6784,7 @@
                 ${allPendingList.map(p => `
                   <div class="bg-slate-900/95 border border-amber-400/70 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
                     <span class="text-xs sm:text-sm font-black text-amber-100">👤 ${p.kidName} · 📅 ${p.date} · ⏰ ${p.timeSlot} · ${zoneLabelMapAll[p.zone] || '📌任務'} · ${p.title}</span>
-                    <button onclick="approveKidTask('${p.kidId}', '${p.timeSlot}', '${escJsAttr(p.questId || p.title || '')}')" class="rpg-btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs px-3 py-1.5 rounded-xl cursor-pointer shrink-0">
+                    <button onclick="approveKidTask('${p.kidId}', '${p.timeSlot}')" class="rpg-btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs px-3 py-1.5 rounded-xl cursor-pointer shrink-0">
                       ✅ 核准發獎
                     </button>
                   </div>
@@ -7070,7 +6841,7 @@
                       </div>
                       ${(() => {
                         const todayStr = getTodayDateString();
-                        const todayList = (k.schedule || []).filter(s => !s.date || s.date === todayStr || s.approvedDate === todayStr);
+                        const todayList = (k.schedule || []).filter(s => !s.date || s.date === todayStr);
                         const doneList = todayList.filter(s => s.status === 'completed');
                         const planList = todayList.filter(s => s.status === 'planned');
                         const zoneLabelMap = { daily: '🧸日常(+5🪙)', skill: '⚒️專業(+10🪙)', study: '🦉課業(+20🪙)' };
@@ -7094,7 +6865,7 @@
                                         return `
                                           <div class="bg-amber-500/15 border border-amber-400/60 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
                                             <span class="text-xs sm:text-sm font-black text-amber-200">⏳ ⏰ ${item.timeSlot} · ${zTag} · ${item.title}</span>
-                                            <button onclick="approveKidTask('${kId}', '${item.timeSlot}', '${escJsAttr(item.questId || item.title || '')}')" class="rpg-btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs px-3 py-1.5 rounded-xl cursor-pointer shrink-0">
+                                            <button onclick="approveKidTask('${kId}', '${item.timeSlot}')" class="rpg-btn bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs px-3 py-1.5 rounded-xl cursor-pointer shrink-0">
                                               ✅ 核准發獎
                                             </button>
                                           </div>
@@ -7541,9 +7312,6 @@
       });
       markRecentRoleTaskGuard(kidId, 6000);
       sfx.playCoin();
-      renderReviewCenter();
-      updateHud();
-      showToast(`👑 已發送獎勵給【${k.customName}】（+${goldDelta}🪙 / +${coinDelta}🎖️）！`);
       try {
         localStorage.setItem(`starlight_room_${currentRoomId}`, JSON.stringify(roomData));
       } catch (e) {}
@@ -7560,7 +7328,9 @@
           reportCloudSyncError(err);
         }
       }
-      lastSyncPush = Date.now();
+      renderReviewCenter();
+      updateHud();
+      showToast(`👑 已發送獎勵給【${k.customName}】（+${goldDelta}🪙 / +${coinDelta}🎖️）！`);
     };
 
     window.kingDeleteChildRole = async function(kidId) {
@@ -7584,28 +7354,20 @@
       showToast(`🗑️ 已刪除角色【${name}】`);
     };
 
-    window.approveKidTask = async function(kidId, slot, taskTokenParam = '') {
+    window.approveKidTask = async function(kidId, slot) {
       const k = roomData.roles[kidId];
       if (!k) return;
-      const matchesToken = (s) => {
-        if (!taskTokenParam) return true;
-        return (s.questId || s.title || '') === taskTokenParam || s.title === taskTokenParam;
-      };
-      let item = k.schedule?.find(s => s.timeSlot === slot && s.status === 'pending_review' && matchesToken(s));
+      let item = k.schedule?.find(s => s.timeSlot === slot && s.status === 'pending_review') || k.schedule?.find(s => s.timeSlot === slot);
       // 若 schedule 裡暫時找不到該筆（例如跨日或同步延遲），從 pendingReviews 暫存佇列救回
       const prMap = roomData.pendingReviews || {};
-      const matchedPrKey = Object.keys(prMap).find(pk => {
-        const pr = prMap[pk];
-        return pr && pr.kidId === kidId && pr.timeSlot === slot && matchesToken(pr);
-      });
+      const matchedPrKey = Object.keys(prMap).find(pk => prMap[pk] && prMap[pk].kidId === kidId && prMap[pk].timeSlot === slot);
       if (!item && matchedPrKey) {
         const prObj = prMap[matchedPrKey];
-        item = { timeSlot: prObj.timeSlot, date: prObj.date || getTodayDateString(), zone: prObj.zone, questId: prObj.questId || null, title: prObj.title, status: 'pending_review' };
+        item = { timeSlot: prObj.timeSlot, date: prObj.date || getTodayDateString(), zone: prObj.zone, title: prObj.title, status: 'pending_review' };
         if (!Array.isArray(k.schedule)) k.schedule = [];
         k.schedule.push(item);
       }
-      // 防呆：找不到或已經是 completed 就直接擋掉，避免連點或重複核准
-      if (!item || item.status === 'completed') return;
+      if (!item) return;
       item.status = 'completed';
       markRecentRoleTaskGuard(kidId, 6000);
 
@@ -7616,7 +7378,7 @@
         k.completedByZone[item.zone] += 1;
       }
       if (k.dailyCompletedStats[item.zone] !== undefined) {
-        k.dailyCompletedStats[item.zone] = (Number(k.dailyCompletedStats[item.zone]) || 0) + 1;
+        k.dailyCompletedStats[item.zone] += 1;
       }
       if (!roomData.questStats) roomData.questStats = {};
       const statKey = `${item.zone}::${item.title}`;
@@ -7694,10 +7456,8 @@
 
       const itemDateStr = item.date || k.scheduleDate || getTodayDateString();
       item.date = itemDateStr;
-      item.approvedDate = getTodayDateString();
       if (!roomData.kingApprovedMarks) roomData.kingApprovedMarks = {};
-      const taskTokenForMark = item.questId || item.title || '';
-      const markKey = taskTokenForMark ? `${kidId}__${itemDateStr}__${slot}__${taskTokenForMark}` : `${kidId}__${itemDateStr}__${slot}`;
+      const markKey = `${kidId}__${itemDateStr}__${slot}`;
       const markObj = {
         approvedAt: Date.now(),
         title: item.title,
@@ -7738,7 +7498,7 @@
           reportCloudSyncError(err);
         }
       }
-      lastSyncPush = Date.now();
+      await saveRoomState(false);
       if (!document.getElementById('reviewModal')?.classList.contains('hidden')) {
         renderReviewCenter();
       }
@@ -7937,26 +7697,6 @@
       document.getElementById('hudOwnedItemsCount').textContent = isKing ? 100 : (me.ownedItems || []).length;
       document.getElementById('hudOwnedGachaCount').textContent = isKing ? 100 : (me.ownedGachas || []).length;
       document.getElementById('hudExploreCount').textContent = (me.exploreCollectedSlots || []).length;
-      const onlineEl = document.getElementById('onlinePlayersList');
-      if (onlineEl) {
-        const nowTs = Date.now();
-        const entries = Object.entries(roomData.roles || {}).filter(([rId, rObj]) => {
-          if (!rObj) return false;
-          if (rId === currentRoleId) return true;
-          const rx = remotePlayerLocalRx[rId];
-          const recentRx = rx && (nowTs - rx.rxAt < 180000);
-          const recentSeen = Math.abs(nowTs - (rObj.lastSeen || 0)) < 120000;
-          return Boolean(recentRx || recentSeen);
-        });
-        onlineEl.innerHTML = entries.map(([rId, rObj]) => {
-          const isMe = rId === currentRoleId;
-          const isKingRole = rId === 'parent';
-          const jObj = JOBS_DATA.find(j => j.id === (rObj.currentJobId || 'M-01')) || JOBS_DATA[0];
-          const badge = isKingRole ? '👑' : jObj.icon;
-          return `<span class="px-1.5 py-0.5 rounded-md ${isMe ? 'bg-amber-400/25 text-amber-200 border border-amber-400/50' : 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/40'}">${badge} ${rObj.customName || rId}${isMe ? '(你)' : ''}</span>`;
-        }).join('');
-      }
-
 
       const depWrap = document.getElementById('hudBankDepositWrap');
       if (depWrap) {
@@ -7971,12 +7711,10 @@
 
       const pcBox = document.getElementById('hudPcTimerBox');
       const sess = me.pcSession;
-      const hudRem = getPcRemainingSeconds(sess);
-      if (sess) sess.remainingSeconds = hudRem;
-      if (pcBox && sess && sess.active && hudRem > 0) {
+      if (pcBox && sess && sess.active && sess.remainingSeconds > 0) {
         pcBox.classList.remove('hidden');
-        const m = Math.floor(hudRem / 60);
-        const s = hudRem % 60;
+        const m = Math.floor(sess.remainingSeconds / 60);
+        const s = sess.remainingSeconds % 60;
         document.getElementById('hudPcCountdown').textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
       } else if (pcBox) {
         pcBox.classList.add('hidden');
@@ -9622,27 +9360,13 @@
     }
 
     setInterval(() => {
-      if (!isLoggedIn) return;
-      const me = roomData.roles?.[currentRoleId];
-      if (!me || !me.pcSession || !me.pcSession.active) return;
-      const nextRem = getPcRemainingSeconds(me.pcSession);
-      me.pcSession.remainingSeconds = nextRem;
-      if (true) {
-        const m = Math.floor(nextRem / 60);
-        const s = nextRem % 60;
-        const fmt = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-        const hudEl = document.getElementById('hudPcCountdown');
-        if (hudEl) hudEl.textContent = fmt;
-        const modalEl = document.getElementById('pcCountdownLiveDisplay');
-        if (modalEl) modalEl.textContent = fmt;
-        const pcBox = document.getElementById('hudPcTimerBox');
-        if (pcBox) pcBox.classList.remove('hidden');
-        if (nextRem <= 0) {
+      if (!isLoggedIn || isGamePaused) return;
+      const me = roomData.roles[currentRoleId];
+      if (me && me.pcSession && me.pcSession.active && me.pcSession.remainingSeconds > 0) {
+        me.pcSession.remainingSeconds -= 1;
+        if (me.pcSession.remainingSeconds <= 0) {
           me.pcSession.active = false;
-          if (pcBox) pcBox.classList.add('hidden');
-          const endMsg = `⏰ 【${me.customName || '冒險者'}】的桌上型電腦使用時間已結束！`;
-          showToast(endMsg);
-          try { alert(endMsg); } catch (e) {}
+          showToast('⏰ 電腦時間已結束囉！');
           saveRoomState(false);
         }
         updateHud();
@@ -9670,7 +9394,31 @@
       requestAnimationFrame(gameLoop);
     });
 
-
+    setInterval(() => {
+      if (!isLoggedIn) return;
+      const me = roomData.roles?.[currentRoleId];
+      if (!me || !me.pcSession || !me.pcSession.active) return;
+      const rem = Number(me.pcSession.remainingSeconds || 0);
+      if (rem > 0) {
+        me.pcSession.remainingSeconds = Math.max(0, rem - 1);
+        const nextRem = me.pcSession.remainingSeconds;
+        const m = Math.floor(nextRem / 60);
+        const s = nextRem % 60;
+        const fmt = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        const hudEl = document.getElementById('hudPcCountdown');
+        if (hudEl) hudEl.textContent = fmt;
+        const modalEl = document.getElementById('pcCountdownLiveDisplay');
+        if (modalEl) modalEl.textContent = fmt;
+        const pcBox = document.getElementById('hudPcTimerBox');
+        if (pcBox) pcBox.classList.remove('hidden');
+        if (nextRem <= 0) {
+          me.pcSession.active = false;
+          if (pcBox) pcBox.classList.add('hidden');
+          showToast('⏰ 桌上型電腦使用時間已結束！');
+          saveRoomState(false);
+        }
+      }
+    }, 1000);
   </script>
 </body>
 </html>
